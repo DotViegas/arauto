@@ -186,6 +186,10 @@ pub async fn start_with<P: Purposes>(
     )
     .await
     .unwrap();
+    // No test reaches Meta: every hub of the tests asks a fake Meta until a test gives its own.
+    running
+        .hub()
+        .replace_graph(Arc::new(crate::meta::FakeMeta::new()));
     TestHub {
         running,
         hub_key: installation.hub_key,

@@ -216,3 +216,45 @@ pub fn ticked(step: Step) -> Report {
         ResultKey::Ticked.sentence(&Found::none())
     ))
 }
+
+/// An official number, after `add`, `register` or `move`: its alias and state, never its
+/// telephone or Meta's ids.
+#[must_use]
+pub fn official_number(number: &crate::repo::number::Number, what: &str) -> Report {
+    Report::done(format!(
+        "{what}: {} ({}).\n",
+        escape(number.alias.as_str()),
+        number.state.as_str()
+    ))
+}
+
+/// The move of a number from WAHA, with what became of its session of WAHA.
+#[must_use]
+pub fn moved(
+    number: &crate::repo::number::Number,
+    left: crate::admin::official::WahaSession,
+) -> Report {
+    use crate::admin::official::WahaSession;
+    let session = match left {
+        WahaSession::Stopped => "its session of WAHA was stopped; its history stays in WAHA",
+        WahaSession::Erased => "its session of WAHA was logged out and deleted with its history",
+        WahaSession::NotReached => {
+            "WAHA did not answer: stop its session there by hand (`arauto-hub admin number \
+             disconnect` no longer reaches it)"
+        }
+        WahaSession::None => "it had no session of WAHA",
+    };
+    Report::done(format!(
+        "{} moved to the official engine, the same alias and accesses; {session}. It is \
+         unpaired until Meta registers it: `arauto-hub admin whatsapp official number register \
+         {}`.\n",
+        escape(number.alias.as_str()),
+        escape(number.alias.as_str())
+    ))
+}
+
+/// A call to Meta for a number that worked and changes nothing in the hub.
+#[must_use]
+pub fn asked(what: &str) -> Report {
+    Report::done(format!("{what}\n"))
+}

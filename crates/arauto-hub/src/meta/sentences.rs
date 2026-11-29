@@ -85,6 +85,9 @@ results! {
     /// A signed event arrived.
     SignedEventReceived => "signed_event_received",
         "Arauto received a signed event from Meta: the app secret and the address work.";
+    /// The answer to the test message of the guide arrived.
+    TestMessageAnswered => "test_message_answered",
+        "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.";
     /// The display name is approved, or needs no review.
     DisplayNameApproved => "display_name_approved",
         "The display name is set ({status}).";

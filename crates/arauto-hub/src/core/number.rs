@@ -34,6 +34,18 @@ pub enum NumberState {
     Failed,
     /// The admin removed it. Final.
     Removed,
+    /// Meta restricted the number or its account (an official number only, decision 0057):
+    /// supervision brings it back to connected when Meta lifts it.
+    Restricted,
+    /// Meta refused the keys of the official engine for this number (190, 200, 10): the admin
+    /// replaces them (an official number only).
+    KeysRefused,
+    /// Meta refused a send for a payment problem of the account (131042): the admin fixes the
+    /// payment method (an official number only).
+    PaymentProblem,
+    /// Meta says the number is not registered on the Cloud API (133010): the admin registers it
+    /// again, with its PIN (an official number only).
+    NotRegistered,
 }
 
 impl NumberState {
@@ -47,6 +59,10 @@ impl NumberState {
         NumberState::NumberSwapped,
         NumberState::Failed,
         NumberState::Removed,
+        NumberState::Restricted,
+        NumberState::KeysRefused,
+        NumberState::PaymentProblem,
+        NumberState::NotRegistered,
     ];
 
     /// The text stored in `number.state`.
@@ -61,6 +77,10 @@ impl NumberState {
             NumberState::NumberSwapped => "number_swapped",
             NumberState::Failed => "failed",
             NumberState::Removed => "removed",
+            NumberState::Restricted => "restricted",
+            NumberState::KeysRefused => "keys_refused",
+            NumberState::PaymentProblem => "payment_problem",
+            NumberState::NotRegistered => "not_registered",
         }
     }
 
@@ -197,7 +217,10 @@ mod tests {
             assert_eq!(NumberState::parse(state.as_str()), Some(*state));
         }
         assert_eq!(NumberState::parse("CONNECTED"), None);
-        const MIGRATION: &str = include_str!("../../migrations/0010_whatsapp.sql");
+        const MIGRATION: &str = concat!(
+            include_str!("../../migrations/0010_whatsapp.sql"),
+            include_str!("../../migrations/0028_meta_cloud_numbers.sql")
+        );
         for state in NumberState::ALL {
             assert!(
                 MIGRATION.contains(&format!("'{}'", state.as_str())),

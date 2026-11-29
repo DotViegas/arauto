@@ -2306,10 +2306,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "आपके हब का https पता, और messages फ़ील्ड।",
     ),
     (
-        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
-        "टेस्ट संदेश Arauto के अगले संस्करण में, भेजने के साथ आएगा। अगले मिशन जारी रखें: किसी को भी इसकी ज़रूरत नहीं।",
-    ),
-    (
         "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
         "Meta बातचीत शुरू करने वाले संदेशों के पैसे लेता है। भुगतान के तरीके के बिना Meta उन्हें ठुकरा देता है।",
     ),
@@ -2450,10 +2446,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("{done} done · {left} left", "{done} हो गए · {left} बाकी"),
     ("Stop here", "यहीं रुकें"),
     ("Start", "शुरू करें"),
-    (
-        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
-        "मिशन 13 से 18 Arauto के अगले संस्करण के साथ आएँगे। आपका किया हुआ सुरक्षित रहता है।",
-    ),
     ("See the list", "सूची देखें"),
     ("Next mission", "अगला मिशन"),
     (
@@ -2511,5 +2503,603 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "सिर्फ़ वही ऐप इस्तेमाल करें जो मिशन 2 में Arauto के लिए बनाया गया था। एक ऐप अपनी WhatsApp इवेंट सिर्फ़ एक पते पर भेजता है: किसी दूसरे सिस्टम के ऐप को Arauto की ओर मोड़ने से वह सिस्टम कट जाएगा।",
+    ),
+    // push 2 of the official engine: the test message and the move
+    (
+        "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
+        "आपका जवाब Arauto में पहुँच गया: Meta इस नंबर के संदेश हब तक पहुँचाता है।",
+    ),
+    ("A test message answered", "एक टेस्ट संदेश का जवाब मिला"),
+    (
+        "Meta's test number writes only to phones on its test list. Add your phone in To, on API Setup, then send again.",
+        "Meta का टेस्ट नंबर सिर्फ़ अपनी टेस्ट सूची के फ़ोन पर लिखता है। API Setup में To के अंदर अपना फ़ोन जोड़ें, फिर दोबारा भेजें।",
+    ),
+    (
+        "{a} → {b}: add your own phone. WhatsApp sends a code to it; type the code there.",
+        "{a} → {b}: अपना फ़ोन जोड़ें। WhatsApp उस पर एक कोड भेजता है; कोड वहीं टाइप करें।",
+    ),
+    ("Meta|To", "To"),
+    ("Come back here.", "यहाँ वापस आएँ।"),
+    ("Send from Arauto", "Arauto से भेजें"),
+    (
+        "Your phone (the one on Meta's test list)",
+        "आपका फ़ोन (जो Meta की टेस्ट सूची में है)",
+    ),
+    ("Send test message", "टेस्ट संदेश भेजें"),
+    (
+        "Meta took the test message from its test number.",
+        "Meta ने अपने टेस्ट नंबर से टेस्ट संदेश ले लिया।",
+    ),
+    (
+        "Now answer it on your phone with any word.",
+        "अब अपने फ़ोन पर किसी भी शब्द से इसका जवाब दें।",
+    ),
+    (
+        "The proof that everything works: Arauto sends, Meta delivers, your answer comes back.",
+        "सब कुछ चल रहा है, इसका सबूत: Arauto भेजता है, Meta पहुँचाता है, आपका जवाब लौटता है।",
+    ),
+    (
+        "A short message from Meta's test number.",
+        "Meta के टेस्ट नंबर से एक छोटा संदेश।",
+    ),
+    ("Approved", "मंज़ूर"),
+    (
+        "Approved, but this version cannot send it",
+        "मंज़ूर, लेकिन यह संस्करण इसे भेज नहीं सकता",
+    ),
+    ("Meta is reviewing", "Meta जाँच रहा है"),
+    ("Rejected", "अस्वीकृत"),
+    ("Paused", "रुका हुआ"),
+    ("Disabled", "बंद"),
+    (
+        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "आपका कैंपेन चलाने वाला सिस्टम टेम्पलेट बनाता है; Meta उसकी समीक्षा करता है। Arauto सिर्फ़ Meta से सूची पढ़ता है और मंज़ूर टेम्पलेट भेजता है।",
+    ),
+    (
+        "Templates Meta has for this account",
+        "इस अकाउंट के लिए Meta के पास मौजूद टेम्पलेट",
+    ),
+    (
+        "No template yet. When the template system creates one, it shows here.",
+        "अभी कोई टेम्पलेट नहीं है। जब टेम्पलेट सिस्टम कोई बनाएगा, वह यहाँ दिखेगा।",
+    ),
+    ("Category", "श्रेणी"),
+    (
+        "The list was read from Meta {when}.",
+        "सूची Meta से {when} पढ़ी गई थी।",
+    ),
+    ("Refresh from Meta", "Meta से ताज़ा करें"),
+    (
+        "Meta rejected {name}. The template system must change it and send it again.",
+        "Meta ने {name} अस्वीकार कर दिया। टेम्पलेट सिस्टम को इसे बदलकर दोबारा भेजना होगा।",
+    ),
+    (
+        "No approved template yet. The next mission opens when Meta approves one.",
+        "अभी कोई मंज़ूर टेम्पलेट नहीं है। जब Meta एक मंज़ूर करेगा, अगला मिशन खुलेगा।",
+    ),
+    (
+        "A fixed message Meta approves beforehand. Only templates may start a conversation.",
+        "एक तय संदेश जिसे Meta पहले से मंज़ूर करता है। बातचीत सिर्फ़ टेम्पलेट से शुरू हो सकती है।",
+    ),
+    (
+        "A name, a language and a state.",
+        "एक नाम, एक भाषा और एक स्थिति।",
+    ),
+    (
+        "Keys and app secret accepted by Meta (missions 4, 5).",
+        "कुंजियाँ और ऐप की गुप्त कुंजी Meta ने स्वीकार कर लीं (मिशन 4 और 5)।",
+    ),
+    (
+        "Webhook connected and tested (mission 7).",
+        "वेबहुक जुड़ा और जाँचा गया (मिशन 7)।",
+    ),
+    (
+        "Test message sent and answered (mission 8).",
+        "टेस्ट संदेश भेजा गया और उसका जवाब मिला (मिशन 8)।",
+    ),
+    (
+        "Payment method: you said it is done (mission 9).",
+        "भुगतान का तरीका: आपने कहा कि यह हो गया (मिशन 9)।",
+    ),
+    (
+        "App published: you said it is done (mission 10).",
+        "ऐप पब्लिश हो गया: आपने कहा कि यह हो गया (मिशन 10)।",
+    ),
+    (
+        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
+        "डिस्प्ले नाम: नंबर जुड़ने पर Meta इसे जाँचता है; आप आगे बढ़ सकते हैं (मिशन 11)।",
+    ),
+    (
+        "Campaign template approved (mission 13).",
+        "कैंपेन का टेम्पलेट मंज़ूर (मिशन 13)।",
+    ),
+    (
+        "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
+        "हरा: Arauto ने इसे Meta पर देखा। घेरा: आपने कहा कि यह हो गया। एम्बर: एक सूचना, यह आपको रोकती नहीं।",
+    ),
+    (
+        "Move {alias} to the official API?",
+        "{alias} को आधिकारिक API पर ले जाएँ?",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA:",
+        "नंबर {alias} WhatsApp ऐप और WAHA से हट जाता है:",
+    ),
+    (
+        "You delete its WhatsApp account on the phone. Its history on the phone and in WAHA is lost.",
+        "आप फ़ोन पर उसका WhatsApp अकाउंट डिलीट करते हैं। फ़ोन और WAHA में उसका इतिहास खो जाता है।",
+    ),
+    (
+        "WAHA stops serving it. The Hermes with access must not send until the end.",
+        "WAHA उसे चलाना बंद कर देता है। पहुँच वाले Hermes अंत तक कुछ न भेजें।",
+    ),
+    (
+        "Kept: the alias, the accesses, each contact's Hermes session. Not kept: groups.",
+        "बना रहता है: उपनाम, पहुँच, हर संपर्क का Hermes सेशन। नहीं रहता: ग्रुप।",
+    ),
+    (
+        "The Hermes that send on this number have stopped, and nobody is in the middle of a conversation",
+        "इस नंबर से भेजने वाले Hermes रुक गए हैं, और कोई बातचीत के बीच में नहीं है",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed.",
+        "पुष्टि के लिए बॉक्स पर निशान लगाएँ। कुछ नहीं बदला।",
+    ),
+    ("Type the alias to confirm:", "पुष्टि के लिए उपनाम टाइप करें:"),
+    (
+        "The alias typed is not the alias of this number. Nothing was changed.",
+        "टाइप किया गया उपनाम इस नंबर का उपनाम नहीं है। कुछ नहीं बदला।",
+    ),
+    ("Move the number", "नंबर बदलें"),
+    (
+        "Choose the number to move. It leaves the WhatsApp app and WAHA, and comes to Meta. Its alias, its accesses and each contact's Hermes session stay.",
+        "जिस नंबर को ले जाना है उसे चुनें। वह WhatsApp ऐप और WAHA से हटकर Meta पर आता है। उसका उपनाम, उसकी पहुँच और हर संपर्क का Hermes सेशन बने रहते हैं।",
+    ),
+    ("Numbers of WAHA", "WAHA के नंबर"),
+    (
+        "No number of WAHA to move. Add and pair one with Connect WhatsApp (WAHA) first.",
+        "ले जाने के लिए WAHA का कोई नंबर नहीं है। पहले WhatsApp कनेक्ट करें (WAHA) से एक जोड़ें और पेयर करें।",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "नंबर {alias} WhatsApp ऐप और WAHA से हटकर Meta पर आता है। इससे पहले:",
+    ),
+    (
+        "{alias} is not a number of WAHA of this hub.",
+        "{alias} इस हब का WAHA नंबर नहीं है।",
+    ),
+    ("Start the move", "बदलाव शुरू करें"),
+    (
+        "A number can be on the WhatsApp app or on Meta's platform, not both.",
+        "एक नंबर WhatsApp ऐप पर हो सकता है या Meta के प्लेटफ़ॉर्म पर, दोनों पर नहीं।",
+    ),
+    ("The list above, all green.", "ऊपर की सूची, पूरी हरी।"),
+    (
+        "On the phone of {alias}. Its chat history on the phone is lost. Messages sent to the number until mission 17 wait at Meta.",
+        "{alias} के फ़ोन पर। फ़ोन पर उसकी चैट का इतिहास खो जाता है। मिशन 17 तक नंबर पर भेजे गए संदेश Meta पर इंतज़ार करते हैं।",
+    ),
+    ("On the phone", "फ़ोन पर"),
+    (
+        "Open WhatsApp (or WhatsApp Business).",
+        "WhatsApp (या WhatsApp Business) खोलें।",
+    ),
+    ("Meta|Account", "Account"),
+    ("Meta|Delete my account", "Delete my account"),
+    ("Type the number and confirm.", "नंबर टाइप करें और पुष्टि करें।"),
+    ("Then", "फिर"),
+    (
+        "I deleted the WhatsApp account",
+        "मैंने WhatsApp अकाउंट डिलीट कर दिया",
+    ),
+    (
+        "Arauto cannot see the phone: your tick is what it keeps.",
+        "Arauto फ़ोन नहीं देख सकता: वह सिर्फ़ आपका निशान रखता है।",
+    ),
+    (
+        "Meta needs a few minutes before the number is free. Wait:",
+        "नंबर के खाली होने में Meta को कुछ मिनट लगते हैं। इंतज़ार करें:",
+    ),
+    ("Time left: {left}", "बचा समय: {left}"),
+    ("The number should be free now.", "नंबर अब खाली होना चाहिए।"),
+    (
+        "Meta refuses a number that is still on a WhatsApp app.",
+        "Meta ऐसे नंबर को ठुकरा देता है जो अब भी किसी WhatsApp ऐप पर है।",
+    ),
+    (
+        "WhatsApp's own menus, on the phone. They may differ by phone and version.",
+        "WhatsApp के अपने मेनू, फ़ोन पर। ये फ़ोन और संस्करण के हिसाब से अलग हो सकते हैं।",
+    ),
+    ("Send code by SMS", "कोड SMS से भेजें"),
+    ("Send code by call", "कोड कॉल से भेजें"),
+    ("Code Meta sent to the phone", "वह कोड जो Meta ने फ़ोन पर भेजा"),
+    ("Verify", "सत्यापित करें"),
+    (
+        "Open Phone numbers in WhatsApp Manager",
+        "WhatsApp Manager में Phone numbers खोलें",
+    ),
+    ("{a} → {b} → {c} → {d}.", "{a} → {b} → {c} → {d}।"),
+    ("Meta|Account tools", "Account tools"),
+    ("Meta|Add phone number", "Add phone number"),
+    (
+        "Type the display name of mission 11, then the number. Meta sends a code by SMS or call to the phone: type it there.",
+        "मिशन 11 का डिस्प्ले नाम टाइप करें, फिर नंबर। Meta फ़ोन पर SMS या कॉल से कोड भेजता है: उसे वहीं टाइप करें।",
+    ),
+    (
+        "Open the new number and copy its {a}.",
+        "नया नंबर खोलें और उसकी {a} कॉपी करें।",
+    ),
+    (
+        "Found the number of {alias}: its code is verified.",
+        "{alias} का नंबर मिल गया: उसका कोड सत्यापित है।",
+    ),
+    (
+        "Meta has not verified the display name yet; you can go on.",
+        "Meta ने डिस्प्ले नाम अभी सत्यापित नहीं किया; आप आगे बढ़ सकते हैं।",
+    ),
+    (
+        "Same telephone as {alias}. Next, Arauto registers it.",
+        "{alias} जैसा ही फ़ोन। इसके बाद Arauto इसे रजिस्टर करता है।",
+    ),
+    (
+        "Meta declined the display name (DECLINED). Change it (mission 11), then Check again.",
+        "Meta ने डिस्प्ले नाम अस्वीकार कर दिया (DECLINED)। उसे बदलें (मिशन 11), फिर दोबारा जाँचें।",
+    ),
+    (
+        "The number Meta shows is different from the number of {alias}.",
+        "Meta जो नंबर दिखा रहा है वह {alias} के नंबर से अलग है।",
+    ),
+    ("This id", "यह ID"),
+    (
+        "Copy the id of the right number, or add the right number in Meta.",
+        "सही नंबर की ID कॉपी करें, या Meta में सही नंबर जोड़ें।",
+    ),
+    (
+        "Meta has not verified that this number is yours yet.",
+        "Meta ने अभी यह सत्यापित नहीं किया कि यह नंबर आपका है।",
+    ),
+    (
+        "Meta sent the code to the phone. Type it below.",
+        "Meta ने कोड फ़ोन पर भेज दिया। उसे नीचे टाइप करें।",
+    ),
+    (
+        "Meta refused the code (code {code}). Check it, or ask for another.",
+        "Meta ने कोड अस्वीकार कर दिया (कोड {code})। उसे जाँचें, या दूसरा माँगें।",
+    ),
+    (
+        "The number of your telephone inside Meta. Different from the telephone itself.",
+        "Meta के अंदर आपके फ़ोन का नंबर। यह फ़ोन से अलग है।",
+    ),
+    ("Digits only, about 15.", "सिर्फ़ अंक, लगभग 15।"),
+    ("Registered", "रजिस्टर हो गया"),
+    (
+        "Registered on Meta's platform.",
+        "Meta के प्लेटफ़ॉर्म पर रजिस्टर हो गया।",
+    ),
+    (
+        "{alias} is official now: same alias and accesses.",
+        "{alias} अब आधिकारिक है: वही उपनाम और वही पहुँच।",
+    ),
+    (
+        "The WAHA session of {alias} was stopped. Its history stays in WAHA.",
+        "{alias} का WAHA सेशन रोक दिया गया। उसका इतिहास WAHA में रहता है।",
+    ),
+    (
+        "The WAHA session of {alias} was logged out and deleted.",
+        "{alias} का WAHA सेशन लॉग आउट करके हटा दिया गया।",
+    ),
+    (
+        "WAHA did not answer. Ask whoever runs the hub to stop the WAHA session of {alias} by hand.",
+        "WAHA ने जवाब नहीं दिया। हब चलाने वाले से कहें कि {alias} का WAHA सेशन हाथ से रोक दें।",
+    ),
+    (
+        "When Meta approves the display name later, register again, with the same PIN, for people to see the name. Keep the PIN outside Arauto: Arauto does not keep it.",
+        "जब Meta बाद में डिस्प्ले नाम मंज़ूर करे, तो उसी PIN से दोबारा रजिस्टर करें, ताकि लोग नाम देख सकें। PIN को Arauto के बाहर रखें: Arauto उसे नहीं रखता।",
+    ),
+    (
+        "Meta refused the registration (code {code}). Nothing was moved.",
+        "Meta ने रजिस्ट्रेशन अस्वीकार कर दिया (कोड {code})। कुछ नहीं बदला गया।",
+    ),
+    ("The way back", "वापसी का रास्ता"),
+    (
+        "{alias} is still on WAHA, as it was. Its alias and accesses are as before.",
+        "{alias} अब भी WAHA पर है, जैसा था। उसका उपनाम और पहुँच पहले जैसी हैं।",
+    ),
+    (
+        "Install WhatsApp on the phone again and verify the number.",
+        "फ़ोन पर WhatsApp दोबारा इंस्टॉल करें और नंबर सत्यापित करें।",
+    ),
+    (
+        "In WhatsApps, on the line {alias}: Actions → Pair again.",
+        "WhatsApps में, {alias} की पंक्ति पर: कार्रवाइयाँ → फिर से पेयर करें।",
+    ),
+    ("Two-step PIN", "दो-चरणीय PIN"),
+    ("PIN (6 digits)", "PIN (6 अंक)"),
+    ("Register the number", "नंबर रजिस्टर करें"),
+    (
+        "Also delete the WAHA session of this number with its history",
+        "इस नंबर का WAHA सेशन भी उसके इतिहास सहित हटाएँ",
+    ),
+    (
+        "Left unticked, WAHA only stops the session and keeps its history.",
+        "निशान न लगाएँ तो WAHA सिर्फ़ सेशन रोकता है और उसका इतिहास रखता है।",
+    ),
+    (
+        "If the number already has a two-step PIN, type it. If not, choose 6 digits: they become its PIN. Keep them outside Arauto: Meta asks for them to register again. Arauto does not keep them.",
+        "अगर नंबर में पहले से दो-चरणीय PIN है, तो वही टाइप करें। अगर नहीं, तो 6 अंक चुनें: वही उसका PIN बन जाएँगे। उन्हें Arauto के बाहर रखें: दोबारा रजिस्टर करने के लिए Meta उन्हें माँगता है। Arauto उन्हें नहीं रखता।",
+    ),
+    (
+        "Registering turns the number on in Meta's platform, for Arauto.",
+        "रजिस्टर करने से नंबर Meta के प्लेटफ़ॉर्म पर Arauto के लिए चालू हो जाता है।",
+    ),
+    (
+        "Arauto does it; Meta has no button for it.",
+        "यह Arauto करता है; Meta में इसके लिए कोई बटन नहीं है।",
+    ),
+    ("{alias} is official", "{alias} आधिकारिक है"),
+    (
+        "Your message arrived and Arauto's answer reached you. The Hermes with access use it as before.",
+        "आपका संदेश पहुँचा और Arauto का जवाब आप तक आया। पहुँच वाले Hermes इसे पहले की तरह इस्तेमाल करते हैं।",
+    ),
+    ("1. From your phone", "1. आपके फ़ोन से"),
+    (
+        "Write any word to {alias} on WhatsApp.",
+        "WhatsApp पर {alias} को कोई भी शब्द लिखें।",
+    ),
+    (
+        "Your message arrived, signed by Meta.",
+        "आपका संदेश पहुँच गया, Meta के हस्ताक्षर के साथ।",
+    ),
+    (
+        "Nothing has arrived yet. Check that the app is published (mission 10), then write again.",
+        "अभी कुछ नहीं पहुँचा। जाँचें कि ऐप पब्लिश है (मिशन 10), फिर दोबारा लिखें।",
+    ),
+    ("Waiting for your message…", "आपके संदेश की प्रतीक्षा…"),
+    ("2. Arauto answers", "2. Arauto जवाब देता है"),
+    ("Send an answer", "जवाब भेजें"),
+    (
+        "This is not a telephone. Type it with the country code, digits only after the +.",
+        "यह फ़ोन नंबर नहीं है। इसे देश के कोड के साथ टाइप करें, + के बाद सिर्फ़ अंक।",
+    ),
+    (
+        "The PIN has 6 digits. Nothing was sent.",
+        "PIN में 6 अंक होते हैं। कुछ नहीं भेजा गया।",
+    ),
+    (
+        "The code has 6 digits. Nothing was sent.",
+        "कोड में 6 अंक होते हैं। कुछ नहीं भेजा गया।",
+    ),
+    (
+        "This is not a number of WAHA of this hub. Nothing was changed.",
+        "यह इस हब का WAHA नंबर नहीं है। कुछ नहीं बदला।",
+    ),
+    (
+        "This phone number ID already belongs to another number of the hub. Nothing was changed.",
+        "यह फ़ोन नंबर ID इस हब के किसी दूसरे नंबर की है। कुछ नहीं बदला।",
+    ),
+    (
+        "The chat of that message is not in the hub any more. Nothing was sent.",
+        "उस संदेश की चैट अब हब में नहीं है। कुछ नहीं भेजा गया।",
+    ),
+    ("Restricted number", "प्रतिबंधित नंबर"),
+    (
+        "Meta restricted an official number or its account: it cannot send until Meta lifts it. See the alerts of the account in Meta's Business settings.",
+        "Meta ने किसी आधिकारिक नंबर या उसके अकाउंट पर प्रतिबंध लगा दिया: जब तक Meta हटाए, वह भेज नहीं सकता। Meta की Business settings में अकाउंट के अलर्ट देखें।",
+    ),
+    ("Meta keys", "Meta की कुंजियाँ"),
+    (
+        "Meta refused the keys of the official engine. Replace them in the setup guide of the official engine, missions 4 and 5.",
+        "Meta ने आधिकारिक इंजन की कुंजियाँ अस्वीकार कर दीं। उन्हें आधिकारिक इंजन की सेटअप गाइड के मिशन 4 और 5 में बदलें।",
+    ),
+    ("Payment", "भुगतान"),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method in the setup guide of the official engine, mission 9.",
+        "Meta ने अकाउंट की भुगतान समस्या के कारण एक भेजना अस्वीकार कर दिया। आधिकारिक इंजन की सेटअप गाइड के मिशन 9 में भुगतान का तरीका जाँचें।",
+    ),
+    ("Not registered", "रजिस्टर नहीं"),
+    (
+        "Meta says an official number is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "Meta कहता है कि एक आधिकारिक नंबर Cloud API पर रजिस्टर नहीं है। उसे दोबारा रजिस्टर करें: Arauto एक बार फिर PIN माँगता है।",
+    ),
+    ("Restricted", "प्रतिबंधित"),
+    ("Keys refused", "कुंजियाँ अस्वीकृत"),
+    ("Payment problem", "भुगतान की समस्या"),
+    ("Quality high", "गुणवत्ता ऊँची"),
+    ("Quality medium", "गुणवत्ता मध्यम"),
+    ("Quality low", "गुणवत्ता कम"),
+    ("Quality not rated", "गुणवत्ता का आकलन नहीं"),
+    ("limit 250 people a day, shared", "सीमा रोज़ 250 लोग, साझा"),
+    (
+        "limit 2,000 people a day, shared",
+        "सीमा रोज़ 2,000 लोग, साझा",
+    ),
+    (
+        "limit 10,000 people a day, shared",
+        "सीमा रोज़ 10,000 लोग, साझा",
+    ),
+    (
+        "limit 100,000 people a day, shared",
+        "सीमा रोज़ 1,00,000 लोग, साझा",
+    ),
+    ("no limit on people a day", "रोज़ लोगों की कोई सीमा नहीं"),
+    ("name approved", "नाम मंज़ूर"),
+    ("name declined", "नाम अस्वीकृत"),
+    ("name in review", "नाम समीक्षा में"),
+    (
+        "Same alias and accesses; the number leaves the phone app and WAHA. Opens the official guide at its last stage.",
+        "वही उपनाम और पहुँच; नंबर फ़ोन ऐप और WAHA से हट जाता है। आधिकारिक गाइड को उसके आख़िरी चरण पर खोलता है।",
+    ),
+    ("Move to the official API", "आधिकारिक API पर ले जाएँ"),
+    // push 2 of the official engine: the test message and the move
+    (
+        "WhatsApp restricted {alias}: it cannot send now.",
+        "WhatsApp ने {alias} पर प्रतिबंध लगा दिया: वह अभी भेज नहीं सकता।",
+    ),
+    (
+        "Meta refused the keys of {alias}. Replace them.",
+        "Meta ने {alias} की कुंजियाँ अस्वीकार कर दीं। उन्हें बदलें।",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method (mission 9).",
+        "Meta ने अकाउंट की भुगतान समस्या के कारण {alias} से एक भेजना अस्वीकार कर दिया। भुगतान का तरीका जाँचें (मिशन 9)।",
+    ),
+    (
+        "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "{alias} Cloud API पर रजिस्टर नहीं है। उसे दोबारा रजिस्टर करें: Arauto एक बार फिर PIN माँगता है।",
+    ),
+    // push 2 of the official engine: the test message and the move
+    ("High", "ऊँची"),
+    ("Medium", "मध्यम"),
+    ("Low", "कम"),
+    ("Unknown", "अज्ञात"),
+    (
+        "250 people a day, shared by every number of this business portfolio",
+        "रोज़ 250 लोग, इस बिज़नेस पोर्टफ़ोलियो के सभी नंबरों में साझा",
+    ),
+    (
+        "2,000 people a day, shared by every number of this business portfolio",
+        "रोज़ 2,000 लोग, इस बिज़नेस पोर्टफ़ोलियो के सभी नंबरों में साझा",
+    ),
+    (
+        "10,000 people a day, shared by every number of this business portfolio",
+        "रोज़ 10,000 लोग, इस बिज़नेस पोर्टफ़ोलियो के सभी नंबरों में साझा",
+    ),
+    (
+        "100,000 people a day, shared by every number of this business portfolio",
+        "रोज़ 1,00,000 लोग, इस बिज़नेस पोर्टफ़ोलियो के सभी नंबरों में साझा",
+    ),
+    (
+        "No limit on people a day, shared by every number of this business portfolio",
+        "रोज़ लोगों की कोई सीमा नहीं, इस बिज़नेस पोर्टफ़ोलियो के सभी नंबरों में साझा",
+    ),
+    (
+        "Meta refused the keys of this number. Use Replace keys below.",
+        "Meta ने इस नंबर की कुंजियाँ अस्वीकार कर दीं। नीचे कुंजियाँ बदलें इस्तेमाल करें।",
+    ),
+    (
+        "Meta says this number is not registered on the Cloud API. Use Register again below.",
+        "Meta कहता है कि यह नंबर Cloud API पर रजिस्टर नहीं है। नीचे फिर से रजिस्टर करें इस्तेमाल करें।",
+    ),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method (mission 9 of the setup guide).",
+        "Meta ने अकाउंट की भुगतान समस्या के कारण एक भेजना अस्वीकार कर दिया। भुगतान का तरीका जाँचें (सेटअप गाइड का मिशन 9)।",
+    ),
+    (
+        "WhatsApp restricted this number: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp ने इस नंबर पर प्रतिबंध लगा दिया: वह अभी भेज नहीं सकता। Meta की Business settings में अकाउंट के अलर्ट देखें।",
+    ),
+    (
+        "Meta refused the registration (code {code}). The number stays as it was.",
+        "Meta ने रजिस्ट्रेशन अस्वीकार कर दिया (कोड {code})। नंबर जैसा था वैसा ही रहता है।",
+    ),
+    (
+        "Registered again. The number answers as before.",
+        "दोबारा रजिस्टर हो गया। नंबर पहले की तरह जवाब देता है।",
+    ),
+    (
+        "The templates were read from Meta.",
+        "टेम्पलेट Meta से पढ़ लिए गए।",
+    ),
+    ("Quality", "गुणवत्ता"),
+    ("Messaging limit", "संदेश सीमा"),
+    ("Not read from Meta yet", "अभी Meta से पढ़ा नहीं गया"),
+    ("Display name", "डिस्प्ले नाम"),
+    ("Declined", "अस्वीकृत"),
+    ("In review", "समीक्षा में"),
+    ("Templates", "टेम्पलेट"),
+    (
+        "No template yet. Press Refresh from Meta to read the list.",
+        "अभी कोई टेम्पलेट नहीं है। सूची पढ़ने के लिए Meta से ताज़ा करें दबाएँ।",
+    ),
+    ("Header", "हेडर"),
+    ("Values", "मान"),
+    ("text", "टेक्स्ट"),
+    ("image", "इमेज"),
+    ("not supported", "समर्थित नहीं"),
+    (
+        "Templates are created in Meta's tools. Only approved ones can be sent.",
+        "टेम्पलेट Meta के टूल में बनते हैं। सिर्फ़ मंज़ूर वाले भेजे जा सकते हैं।",
+    ),
+    ("Replace keys", "कुंजियाँ बदलें"),
+    (
+        "Opens mission 4 with an empty field. Mission 5 does the same for the app secret.",
+        "खाली फ़ील्ड के साथ मिशन 4 खोलता है। मिशन 5 ऐप की गुप्त कुंजी के लिए यही करता है।",
+    ),
+    ("Setup guide", "सेटअप गाइड"),
+    (
+        "The 18 missions and what Meta says now.",
+        "18 मिशन और Meta अभी क्या कहता है।",
+    ),
+    ("Register again", "फिर से रजिस्टर करें"),
+    (
+        "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
+        "नया डिस्प्ले नाम मंज़ूर होने के बाद Meta यह माँगता है: PIN दोबारा टाइप करें, वही जो पहले था। Arauto उसे नहीं रखता।",
+    ),
+    (
+        "These WhatsApp command chats end with the move, and Arauto stops protecting them:",
+        "WhatsApp की ये कमांड चैट बदलाव के साथ खत्म हो जाती हैं, और Arauto इन्हें सुरक्षित रखना बंद कर देता है:",
+    ),
+    (
+        "{hermes}: its own WhatsApp runs on this number. Its record of who gives it orders is removed; it then takes orders from another Hermes by notes.",
+        "{hermes}: उसका अपना WhatsApp इसी नंबर पर चलता है। उसे कौन आदेश देता है, इसका रिकॉर्ड हटा दिया जाता है; इसके बाद वह दूसरे Hermes से नोट्स के ज़रिए आदेश लेता है।",
+    ),
+    (
+        "{hermes}: this number gives it orders on WhatsApp. This number leaves its record.",
+        "{hermes}: यह नंबर उसे WhatsApp पर आदेश देता है। यह नंबर उसके रिकॉर्ड से हट जाता है।",
+    ),
+    ("Template", "टेम्पलेट"),
+    (
+        "The quality Meta gives {alias} dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Meta ने {alias} को जो गुणवत्ता दी है वह घटकर कम हो गई। Meta इस पर प्रतिबंध लगा सकता है: ऐसे संदेश कम भेजें जिनकी लोग उम्मीद नहीं करते।",
+    ),
+    (
+        "The quality Meta gives an official number dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Meta ने एक आधिकारिक नंबर को जो गुणवत्ता दी है वह घटकर कम हो गई। Meta इस पर प्रतिबंध लगा सकता है: ऐसे संदेश कम भेजें जिनकी लोग उम्मीद नहीं करते।",
+    ),
+    (
+        "The quality Meta gives {alias} dropped to medium. Send fewer messages that people do not expect.",
+        "Meta ने {alias} को जो गुणवत्ता दी है वह घटकर मध्यम हो गई। ऐसे संदेश कम भेजें जिनकी लोग उम्मीद नहीं करते।",
+    ),
+    (
+        "The quality Meta gives an official number dropped to medium. Send fewer messages that people do not expect.",
+        "Meta ने एक आधिकारिक नंबर को जो गुणवत्ता दी है वह घटकर मध्यम हो गई। ऐसे संदेश कम भेजें जिनकी लोग उम्मीद नहीं करते।",
+    ),
+    (
+        "Meta paused the template {template}: it cannot be sent until Meta lifts the pause. See it in the Actions of an official number.",
+        "Meta ने टेम्पलेट {template} को रोक दिया: जब तक Meta रोक नहीं हटाता, इसे भेजा नहीं जा सकता। इसे आधिकारिक नंबर की कार्रवाइयाँ में देखें।",
+    ),
+    (
+        "Meta disabled the template {template}: it cannot be sent any more. See it in the Actions of an official number.",
+        "Meta ने टेम्पलेट {template} को बंद कर दिया: इसे अब भेजा नहीं जा सकता। इसे आधिकारिक नंबर की कार्रवाइयाँ में देखें।",
+    ),
+    (
+        "Meta paused or disabled a template of the official numbers. See it in the Actions of an official number.",
+        "Meta ने आधिकारिक नंबरों के एक टेम्पलेट को रोक दिया या बंद कर दिया। इसे आधिकारिक नंबर की कार्रवाइयाँ में देखें।",
+    ),
+    (
+        "The number {alias} ({phone}) leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "नंबर {alias} ({phone}) WhatsApp ऐप और WAHA से हटकर Meta पर आता है। इससे पहले:",
+    ),
+    ("Keys", "कुंजियाँ"),
+    (
+        "Set {set} · Meta accepted them {ok}",
+        "{set} को सेट की गईं · Meta ने {ok} को स्वीकार किया",
+    ),
+    ("Set {set}", "{set} को सेट की गईं"),
+    ("Not set", "सेट नहीं"),
+    (
+        "Meta refused the keys of {alias}. Replace them in its Actions, Replace keys.",
+        "Meta ने {alias} की कुंजियाँ अस्वीकार कर दीं। उन्हें उसकी कार्रवाइयाँ में, कुंजियाँ बदलें से बदलें।",
+    ),
+    (
+        "Meta says {alias} is not registered on the Cloud API. Register it again in its Actions, Register again.",
+        "Meta कहता है कि {alias} Cloud API पर रजिस्टर नहीं है। उसे उसकी कार्रवाइयाँ में, फिर से रजिस्टर करें से दोबारा रजिस्टर करें।",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method in mission 9 of the setup guide.",
+        "Meta ने अकाउंट की भुगतान समस्या के कारण {alias} से एक भेजना अस्वीकार कर दिया। सेटअप गाइड के मिशन 9 में भुगतान का तरीका जाँचें।",
+    ),
+    (
+        "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp ने {alias} पर प्रतिबंध लगा दिया: वह अभी भेज नहीं सकता। Meta की Business settings में अकाउंट के अलर्ट देखें।",
     ),
 ];

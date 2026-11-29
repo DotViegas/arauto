@@ -77,6 +77,18 @@ alert_kinds! {
     /// The engine refused the key of the hub. Its details say which engine and whether the
     /// installation brought it, which decides what the admin does about it.
     EngineKeyRefused => "engine_key_refused",
+    /// Meta restricted an official number or its account (131048, 368): it cannot send.
+    OfficialRestricted => "official_restricted",
+    /// Meta refused the keys of the official engine for a number (190, 200, 10).
+    OfficialKeysRefused => "official_keys_refused",
+    /// Meta refused a send of an official number for a payment problem (131042).
+    OfficialPaymentProblem => "official_payment_problem",
+    /// Meta says an official number is not registered on the Cloud API (133010).
+    OfficialNotRegistered => "official_not_registered",
+    /// The quality Meta gives an official number dropped (GREEN to YELLOW or RED, YELLOW to RED).
+    OfficialQualityDropped => "official_quality_dropped",
+    /// Meta paused or disabled a template of the Messaging account of the official engine.
+    OfficialTemplatePaused => "official_template_paused",
 }
 
 impl std::fmt::Display for AlertKind {
@@ -125,6 +137,26 @@ impl AlertDetails {
     pub(crate) fn address(mut self, key: &'static str, value: Option<IpAddr>) -> Self {
         if let Some(value) = value {
             self.0.insert(key.to_owned(), value.to_string().into());
+        }
+        self
+    }
+
+    /// The name of a template and its language, in the form Meta allows them (lowercase
+    /// letters, digits and `_`; a language code): data of the admin's own account, never of a
+    /// contact. Anything else is left out.
+    #[must_use]
+    pub(crate) fn template(mut self, name: &str, language: &str) -> Self {
+        let name_ok = (1..=512).contains(&name.len())
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_');
+        let language_ok = (2..=15).contains(&language.len())
+            && language
+                .bytes()
+                .all(|b| b.is_ascii_alphabetic() || b == b'_');
+        if name_ok && language_ok {
+            self.0.insert("template".to_owned(), name.into());
+            self.0.insert("language".to_owned(), language.into());
         }
         self
     }
@@ -188,6 +220,25 @@ pub(crate) async fn raised_since(
     .bind(kind.as_str())
     .bind(device)
     .bind(since)
+    .fetch_one(connection)
+    .await
+}
+
+/// Whether an alert of this kind about the number `number` is still unseen: Meta refusing an
+/// official number again does not repeat it.
+pub(crate) async fn unseen_about_number(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    kind: AlertKind,
+    number: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert WHERE organization_id = $1 AND kind = $2 \
+                        AND seen_at IS NULL AND details->>'number' = $3)",
+    )
+    .bind(organization.id())
+    .bind(kind.as_str())
+    .bind(number.as_hyphenated().to_string())
     .fetch_one(connection)
     .await
 }

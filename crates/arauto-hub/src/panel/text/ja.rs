@@ -2393,10 +2393,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "ハブの https アドレスと、messages フィールド。",
     ),
     (
-        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
-        "テストメッセージは、Arauto の次のバージョンで送信機能とともに提供されます。次のミッションに進んでください。どれもテストメッセージは必要ありません。",
-    ),
-    (
         "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
         "Meta は、会話を開始するメッセージに料金がかかります。支払い方法がないと、Meta はそれを拒否します。",
     ),
@@ -2537,10 +2533,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("{done} done · {left} left", "完了 {done} · 残り {left}"),
     ("Stop here", "ここで止める"),
     ("Start", "開始"),
-    (
-        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
-        "ミッション 13 から 18 は、Arauto の次のバージョンで提供されます。これまでの操作は保存されます。",
-    ),
     ("See the list", "一覧を見る"),
     ("Next mission", "次のミッション"),
     (
@@ -2595,5 +2587,612 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "ミッション 2 で Arauto 用に作成したアプリだけを使ってください。アプリは WhatsApp のイベントを 1 つのアドレスにしか送信しません。別のシステムのアプリを Arauto に向けると、そのシステムが切断されます。",
+    ),
+    // push 2 of the official engine: the test message and the move
+    (
+        "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
+        "あなたの返信が Arauto に届きました。Meta がこの番号のメッセージをハブに届けています。",
+    ),
+    ("A test message answered", "返信があったテストメッセージ"),
+    (
+        "Meta's test number writes only to phones on its test list. Add your phone in To, on API Setup, then send again.",
+        "Meta のテスト用番号は、テストリストにあるスマートフォンにしかメッセージを送れません。API Setup の To でご自身のスマートフォンを追加してから、もう一度送信してください。",
+    ),
+    (
+        "{a} → {b}: add your own phone. WhatsApp sends a code to it; type the code there.",
+        "{a} → {b}: ご自身のスマートフォンを追加します。WhatsApp がコードを送るので、そのスマートフォンで入力してください。",
+    ),
+    ("Meta|To", "To"),
+    ("Come back here.", "ここに戻ってください。"),
+    ("Send from Arauto", "Arauto から送信"),
+    (
+        "Your phone (the one on Meta's test list)",
+        "お使いのスマートフォン（Meta のテストリストにあるもの）",
+    ),
+    ("Send test message", "テストメッセージを送信"),
+    (
+        "Meta took the test message from its test number.",
+        "Meta はテスト用番号からのテストメッセージを受け取りました。",
+    ),
+    (
+        "Now answer it on your phone with any word.",
+        "今度は、スマートフォンから好きな言葉で返信してください。",
+    ),
+    (
+        "The proof that everything works: Arauto sends, Meta delivers, your answer comes back.",
+        "すべてが動いていることの証明: Arauto が送り、Meta が届け、あなたの返信が戻ってきます。",
+    ),
+    (
+        "A short message from Meta's test number.",
+        "Meta のテスト用番号からの短いメッセージ。",
+    ),
+    ("Approved", "承認済み"),
+    (
+        "Approved, but this version cannot send it",
+        "承認済みですが、このバージョンでは送信できません",
+    ),
+    ("Meta is reviewing", "Meta が審査中"),
+    ("Rejected", "却下"),
+    ("Paused", "一時停止"),
+    ("Disabled", "無効"),
+    (
+        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "キャンペーンを実行するシステムがテンプレートを作成し、Meta が審査します。Arauto は Meta から一覧を読み取り、承認済みのテンプレートを送るだけです。",
+    ),
+    (
+        "Templates Meta has for this account",
+        "このアカウントに対して Meta が持つテンプレート",
+    ),
+    (
+        "No template yet. When the template system creates one, it shows here.",
+        "テンプレートはまだありません。テンプレートのシステムが作成すると、ここに表示されます。",
+    ),
+    ("Category", "カテゴリ"),
+    (
+        "The list was read from Meta {when}.",
+        "一覧は {when} に Meta から読み取りました。",
+    ),
+    ("Refresh from Meta", "Meta から更新"),
+    (
+        "Meta rejected {name}. The template system must change it and send it again.",
+        "Meta は {name} を却下しました。テンプレートのシステムが修正して、もう一度送る必要があります。",
+    ),
+    (
+        "No approved template yet. The next mission opens when Meta approves one.",
+        "承認済みのテンプレートはまだありません。Meta が 1 つ承認すると、次のミッションが開きます。",
+    ),
+    (
+        "A fixed message Meta approves beforehand. Only templates may start a conversation.",
+        "Meta があらかじめ承認する定型メッセージです。会話を始められるのはテンプレートだけです。",
+    ),
+    ("A name, a language and a state.", "名前、言語、状態。"),
+    (
+        "Keys and app secret accepted by Meta (missions 4, 5).",
+        "キーとアプリシークレットを Meta が受け付けました（ミッション 4、5）。",
+    ),
+    (
+        "Webhook connected and tested (mission 7).",
+        "Webhook を接続してテストしました（ミッション 7）。",
+    ),
+    (
+        "Test message sent and answered (mission 8).",
+        "テストメッセージを送信し、返信がありました（ミッション 8）。",
+    ),
+    (
+        "Payment method: you said it is done (mission 9).",
+        "支払い方法: 完了したとのことです（ミッション 9）。",
+    ),
+    (
+        "App published: you said it is done (mission 10).",
+        "アプリを公開: 完了したとのことです（ミッション 10）。",
+    ),
+    (
+        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
+        "表示名: 番号を追加すると Meta が確認します。先に進めます（ミッション 11）。",
+    ),
+    (
+        "Campaign template approved (mission 13).",
+        "キャンペーン用テンプレートを承認済み（ミッション 13）。",
+    ),
+    (
+        "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
+        "緑: Arauto が Meta で確認しました。輪: 完了したとのことです。琥珀色: お知らせで、先に進むのは止めません。",
+    ),
+    (
+        "Move {alias} to the official API?",
+        "{alias} を公式 API に移しますか？",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA:",
+        "番号 {alias} は WhatsApp アプリと WAHA から外れます:",
+    ),
+    (
+        "You delete its WhatsApp account on the phone. Its history on the phone and in WAHA is lost.",
+        "スマートフォンで、その WhatsApp アカウントを削除します。スマートフォンと WAHA の履歴は失われます。",
+    ),
+    (
+        "WAHA stops serving it. The Hermes with access must not send until the end.",
+        "WAHA はこの番号の対応をやめます。アクセス権のある Hermes は、最後まで送信しないでください。",
+    ),
+    (
+        "Kept: the alias, the accesses, each contact's Hermes session. Not kept: groups.",
+        "残るもの: 別名、アクセス権、各連絡先の Hermes セッション。残らないもの: グループ。",
+    ),
+    (
+        "The Hermes that send on this number have stopped, and nobody is in the middle of a conversation",
+        "この番号で送信する Hermes は停止しており、会話の途中の人もいません",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed.",
+        "確認するにはチェックボックスにチェックを入れてください。何も変更していません。",
+    ),
+    (
+        "Type the alias to confirm:",
+        "確認のため、別名を入力してください:",
+    ),
+    (
+        "The alias typed is not the alias of this number. Nothing was changed.",
+        "入力した別名は、この番号の別名ではありません。何も変更していません。",
+    ),
+    ("Move the number", "番号を移す"),
+    (
+        "Choose the number to move. It leaves the WhatsApp app and WAHA, and comes to Meta. Its alias, its accesses and each contact's Hermes session stay.",
+        "移す番号を選んでください。WhatsApp アプリと WAHA から外れ、Meta に移ります。別名、アクセス権、各連絡先の Hermes セッションは残ります。",
+    ),
+    ("Numbers of WAHA", "WAHA の番号"),
+    (
+        "No number of WAHA to move. Add and pair one with Connect WhatsApp (WAHA) first.",
+        "移せる WAHA の番号がありません。先に「WhatsApp を接続 (WAHA)」で追加してペアリングしてください。",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "番号 {alias} は WhatsApp アプリと WAHA から外れ、Meta に移ります。その前に:",
+    ),
+    (
+        "{alias} is not a number of WAHA of this hub.",
+        "{alias} は、このハブの WAHA の番号ではありません。",
+    ),
+    ("Start the move", "移行を開始"),
+    (
+        "A number can be on the WhatsApp app or on Meta's platform, not both.",
+        "番号は WhatsApp アプリか Meta のプラットフォームのどちらか一方にだけ置けます。両方には置けません。",
+    ),
+    (
+        "The list above, all green.",
+        "上の一覧がすべて緑であること。",
+    ),
+    (
+        "On the phone of {alias}. Its chat history on the phone is lost. Messages sent to the number until mission 17 wait at Meta.",
+        "{alias} のスマートフォンで。スマートフォンのチャット履歴は失われます。ミッション 17 までにこの番号へ送られたメッセージは、Meta で待機します。",
+    ),
+    ("On the phone", "スマートフォンで"),
+    (
+        "Open WhatsApp (or WhatsApp Business).",
+        "WhatsApp（または WhatsApp Business）を開きます。",
+    ),
+    ("Meta|Account", "Account"),
+    ("Meta|Delete my account", "Delete my account"),
+    ("Type the number and confirm.", "番号を入力して確認します。"),
+    ("Then", "その後"),
+    (
+        "I deleted the WhatsApp account",
+        "WhatsApp アカウントを削除しました",
+    ),
+    (
+        "Arauto cannot see the phone: your tick is what it keeps.",
+        "Arauto はスマートフォンを見られません。保存するのはあなたのチェックだけです。",
+    ),
+    (
+        "Meta needs a few minutes before the number is free. Wait:",
+        "番号が空くまで、Meta で数分かかります。お待ちください:",
+    ),
+    ("Time left: {left}", "残り時間: {left}"),
+    (
+        "The number should be free now.",
+        "番号はもう空いているはずです。",
+    ),
+    (
+        "Meta refuses a number that is still on a WhatsApp app.",
+        "Meta は、まだ WhatsApp アプリにある番号を拒否します。",
+    ),
+    (
+        "WhatsApp's own menus, on the phone. They may differ by phone and version.",
+        "WhatsApp 自身のメニュー（スマートフォン上）です。機種やバージョンによって異なる場合があります。",
+    ),
+    ("Send code by SMS", "コードを SMS で送る"),
+    ("Send code by call", "コードを電話で送る"),
+    (
+        "Code Meta sent to the phone",
+        "Meta がスマートフォンに送ったコード",
+    ),
+    ("Verify", "確認"),
+    (
+        "Open Phone numbers in WhatsApp Manager",
+        "WhatsApp Manager で Phone numbers を開く",
+    ),
+    ("{a} → {b} → {c} → {d}.", "{a} → {b} → {c} → {d}。"),
+    ("Meta|Account tools", "Account tools"),
+    ("Meta|Add phone number", "Add phone number"),
+    (
+        "Type the display name of mission 11, then the number. Meta sends a code by SMS or call to the phone: type it there.",
+        "ミッション 11 の表示名を入力し、続けて番号を入力します。Meta が SMS または電話でスマートフォンにコードを送るので、そこで入力してください。",
+    ),
+    (
+        "Open the new number and copy its {a}.",
+        "新しい番号を開き、その {a} をコピーします。",
+    ),
+    (
+        "Found the number of {alias}: its code is verified.",
+        "{alias} の番号が見つかりました。コードは確認済みです。",
+    ),
+    (
+        "Meta has not verified the display name yet; you can go on.",
+        "Meta はまだ表示名を確認していません。先に進めます。",
+    ),
+    (
+        "Same telephone as {alias}. Next, Arauto registers it.",
+        "{alias} と同じ電話番号です。次に、Arauto が登録します。",
+    ),
+    (
+        "Meta declined the display name (DECLINED). Change it (mission 11), then Check again.",
+        "Meta が表示名を拒否しました (DECLINED)。変更して（ミッション 11）、もう一度確認してください。",
+    ),
+    (
+        "The number Meta shows is different from the number of {alias}.",
+        "Meta が示す番号は、{alias} の番号と異なります。",
+    ),
+    ("This id", "この ID"),
+    (
+        "Copy the id of the right number, or add the right number in Meta.",
+        "正しい番号の ID をコピーするか、正しい番号を Meta に追加してください。",
+    ),
+    (
+        "Meta has not verified that this number is yours yet.",
+        "Meta は、この番号があなたのものだとまだ確認していません。",
+    ),
+    (
+        "Meta sent the code to the phone. Type it below.",
+        "Meta がスマートフォンにコードを送りました。下に入力してください。",
+    ),
+    (
+        "Meta refused the code (code {code}). Check it, or ask for another.",
+        "Meta がコードを拒否しました（コード {code}）。確認するか、別のコードを依頼してください。",
+    ),
+    (
+        "The number of your telephone inside Meta. Different from the telephone itself.",
+        "Meta 内でのあなたの電話番号の番号です。電話番号そのものとは異なります。",
+    ),
+    ("Digits only, about 15.", "数字のみ、約 15 桁。"),
+    ("Registered", "登録済み"),
+    (
+        "Registered on Meta's platform.",
+        "Meta のプラットフォームに登録しました。",
+    ),
+    (
+        "{alias} is official now: same alias and accesses.",
+        "{alias} は公式になりました。別名とアクセス権は同じです。",
+    ),
+    (
+        "The WAHA session of {alias} was stopped. Its history stays in WAHA.",
+        "{alias} の WAHA セッションを停止しました。履歴は WAHA に残ります。",
+    ),
+    (
+        "The WAHA session of {alias} was logged out and deleted.",
+        "{alias} の WAHA セッションをログアウトして削除しました。",
+    ),
+    (
+        "WAHA did not answer. Ask whoever runs the hub to stop the WAHA session of {alias} by hand.",
+        "WAHA が応答しませんでした。ハブの運用者に、{alias} の WAHA セッションを手動で停止するよう依頼してください。",
+    ),
+    (
+        "When Meta approves the display name later, register again, with the same PIN, for people to see the name. Keep the PIN outside Arauto: Arauto does not keep it.",
+        "後で Meta が表示名を承認したら、同じ PIN でもう一度登録して、相手に名前が表示されるようにしてください。PIN は Arauto の外で保管してください。Arauto は保存しません。",
+    ),
+    (
+        "Meta refused the registration (code {code}). Nothing was moved.",
+        "Meta が登録を拒否しました（コード {code}）。何も移していません。",
+    ),
+    ("The way back", "元に戻す方法"),
+    (
+        "{alias} is still on WAHA, as it was. Its alias and accesses are as before.",
+        "{alias} は以前のまま WAHA にあります。別名とアクセス権も以前のとおりです。",
+    ),
+    (
+        "Install WhatsApp on the phone again and verify the number.",
+        "スマートフォンに WhatsApp をもう一度インストールして、番号を確認します。",
+    ),
+    (
+        "In WhatsApps, on the line {alias}: Actions → Pair again.",
+        "WhatsApps の {alias} の行で: 操作 → 再ペアリング。",
+    ),
+    ("Two-step PIN", "2 段階認証の PIN"),
+    ("PIN (6 digits)", "PIN（6 桁）"),
+    ("Register the number", "番号を登録"),
+    (
+        "Also delete the WAHA session of this number with its history",
+        "この番号の WAHA セッションも履歴ごと削除する",
+    ),
+    (
+        "Left unticked, WAHA only stops the session and keeps its history.",
+        "チェックしない場合、WAHA はセッションを停止するだけで、履歴は残します。",
+    ),
+    (
+        "If the number already has a two-step PIN, type it. If not, choose 6 digits: they become its PIN. Keep them outside Arauto: Meta asks for them to register again. Arauto does not keep them.",
+        "番号にすでに 2 段階認証の PIN がある場合は、それを入力します。ない場合は 6 桁を選んでください。それが PIN になります。Arauto の外で保管してください。再登録のときに Meta が求めます。Arauto は保存しません。",
+    ),
+    (
+        "Registering turns the number on in Meta's platform, for Arauto.",
+        "登録すると、Arauto のために、番号が Meta のプラットフォームで有効になります。",
+    ),
+    (
+        "Arauto does it; Meta has no button for it.",
+        "Arauto が行います。Meta にはそのためのボタンがありません。",
+    ),
+    ("{alias} is official", "{alias} は公式です"),
+    (
+        "Your message arrived and Arauto's answer reached you. The Hermes with access use it as before.",
+        "あなたのメッセージが届き、Arauto の返信もあなたに届きました。アクセス権のある Hermes は、これまでどおり使います。",
+    ),
+    ("1. From your phone", "1. お使いのスマートフォンから"),
+    (
+        "Write any word to {alias} on WhatsApp.",
+        "WhatsApp で {alias} に好きな言葉を送ってください。",
+    ),
+    (
+        "Your message arrived, signed by Meta.",
+        "あなたのメッセージが、Meta の署名付きで届きました。",
+    ),
+    (
+        "Nothing has arrived yet. Check that the app is published (mission 10), then write again.",
+        "まだ何も届いていません。アプリが公開されているか確認し（ミッション 10）、もう一度送ってください。",
+    ),
+    ("Waiting for your message…", "メッセージを待っています…"),
+    ("2. Arauto answers", "2. Arauto が返信"),
+    ("Send an answer", "返信を送る"),
+    (
+        "This is not a telephone. Type it with the country code, digits only after the +.",
+        "これは電話番号ではありません。国番号付きで、+ の後は数字のみで入力してください。",
+    ),
+    (
+        "The PIN has 6 digits. Nothing was sent.",
+        "PIN は 6 桁です。何も送信していません。",
+    ),
+    (
+        "The code has 6 digits. Nothing was sent.",
+        "コードは 6 桁です。何も送信していません。",
+    ),
+    (
+        "This is not a number of WAHA of this hub. Nothing was changed.",
+        "これは、このハブの WAHA の番号ではありません。何も変更していません。",
+    ),
+    (
+        "This phone number ID already belongs to another number of the hub. Nothing was changed.",
+        "この電話番号 ID は、すでにハブの別の番号のものです。何も変更していません。",
+    ),
+    (
+        "The chat of that message is not in the hub any more. Nothing was sent.",
+        "そのメッセージのチャットは、もうハブにありません。何も送信していません。",
+    ),
+    ("Restricted number", "制限された番号"),
+    (
+        "Meta restricted an official number or its account: it cannot send until Meta lifts it. See the alerts of the account in Meta's Business settings.",
+        "Meta が公式の番号またはそのアカウントを制限しました。Meta が解除するまで送信できません。Meta の Business settings で、アカウントのアラートを確認してください。",
+    ),
+    ("Meta keys", "Meta のキー"),
+    (
+        "Meta refused the keys of the official engine. Replace them in the setup guide of the official engine, missions 4 and 5.",
+        "Meta が公式エンジンのキーを拒否しました。公式エンジンのセットアップガイドのミッション 4 と 5 で置き換えてください。",
+    ),
+    ("Payment", "支払い"),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method in the setup guide of the official engine, mission 9.",
+        "Meta が、アカウントの支払いの問題で送信を 1 件拒否しました。公式エンジンのセットアップガイドのミッション 9 で、支払い方法を確認してください。",
+    ),
+    ("Not registered", "未登録"),
+    (
+        "Meta says an official number is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "Meta によると、公式の番号が Cloud API に登録されていません。もう一度登録してください。Arauto は PIN をもう一度求めます。",
+    ),
+    ("Restricted", "制限中"),
+    ("Keys refused", "キー拒否"),
+    ("Payment problem", "支払いの問題"),
+    ("Quality high", "品質: 高"),
+    ("Quality medium", "品質: 中"),
+    ("Quality low", "品質: 低"),
+    ("Quality not rated", "品質: 未評価"),
+    ("limit 250 people a day, shared", "上限 1 日 250 人、共有"),
+    (
+        "limit 2,000 people a day, shared",
+        "上限 1 日 2,000 人、共有",
+    ),
+    (
+        "limit 10,000 people a day, shared",
+        "上限 1 日 10,000 人、共有",
+    ),
+    (
+        "limit 100,000 people a day, shared",
+        "上限 1 日 100,000 人、共有",
+    ),
+    ("no limit on people a day", "1 日の人数に上限なし"),
+    ("name approved", "名前: 承認済み"),
+    ("name declined", "名前: 却下"),
+    ("name in review", "名前: 審査中"),
+    (
+        "Same alias and accesses; the number leaves the phone app and WAHA. Opens the official guide at its last stage.",
+        "別名とアクセス権は同じです。番号はスマートフォンのアプリと WAHA から外れます。公式ガイドを最後のステージで開きます。",
+    ),
+    ("Move to the official API", "公式 API に移す"),
+    // push 2 of the official engine: the test message and the move
+    (
+        "WhatsApp restricted {alias}: it cannot send now.",
+        "WhatsApp が {alias} を制限しました。今は送信できません。",
+    ),
+    (
+        "Meta refused the keys of {alias}. Replace them.",
+        "Meta が {alias} のキーを拒否しました。置き換えてください。",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method (mission 9).",
+        "Meta が、アカウントの支払いの問題で {alias} の送信を 1 件拒否しました。支払い方法を確認してください（ミッション 9）。",
+    ),
+    (
+        "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "{alias} は Cloud API に登録されていません。もう一度登録してください。Arauto は PIN をもう一度求めます。",
+    ),
+    // push 2 of the official engine: the test message and the move
+    ("High", "高"),
+    ("Medium", "中"),
+    ("Low", "低"),
+    ("Unknown", "不明"),
+    (
+        "250 people a day, shared by every number of this business portfolio",
+        "1 日 250 人。このビジネスポートフォリオのすべての番号で共有",
+    ),
+    (
+        "2,000 people a day, shared by every number of this business portfolio",
+        "1 日 2,000 人。このビジネスポートフォリオのすべての番号で共有",
+    ),
+    (
+        "10,000 people a day, shared by every number of this business portfolio",
+        "1 日 10,000 人。このビジネスポートフォリオのすべての番号で共有",
+    ),
+    (
+        "100,000 people a day, shared by every number of this business portfolio",
+        "1 日 100,000 人。このビジネスポートフォリオのすべての番号で共有",
+    ),
+    (
+        "No limit on people a day, shared by every number of this business portfolio",
+        "1 日の人数に上限なし。このビジネスポートフォリオのすべての番号で共有",
+    ),
+    (
+        "Meta refused the keys of this number. Use Replace keys below.",
+        "Meta がこの番号のキーを拒否しました。下の「キーを置き換える」を使ってください。",
+    ),
+    (
+        "Meta says this number is not registered on the Cloud API. Use Register again below.",
+        "Meta によると、この番号は Cloud API に登録されていません。下の「再登録」を使ってください。",
+    ),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method (mission 9 of the setup guide).",
+        "Meta が、アカウントの支払いの問題で送信を 1 件拒否しました。支払い方法を確認してください（セットアップガイドのミッション 9）。",
+    ),
+    (
+        "WhatsApp restricted this number: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp がこの番号を制限しました。今は送信できません。Meta の Business settings で、アカウントのアラートを確認してください。",
+    ),
+    (
+        "Meta refused the registration (code {code}). The number stays as it was.",
+        "Meta が登録を拒否しました（コード {code}）。番号は以前のままです。",
+    ),
+    (
+        "Registered again. The number answers as before.",
+        "もう一度登録しました。番号はこれまでどおり応答します。",
+    ),
+    (
+        "The templates were read from Meta.",
+        "テンプレートを Meta から読み取りました。",
+    ),
+    ("Quality", "品質"),
+    ("Messaging limit", "メッセージ上限"),
+    ("Not read from Meta yet", "まだ Meta から読み取っていません"),
+    ("Display name", "表示名"),
+    ("Declined", "却下"),
+    ("In review", "審査中"),
+    ("Templates", "テンプレート"),
+    (
+        "No template yet. Press Refresh from Meta to read the list.",
+        "テンプレートはまだありません。「Meta から更新」を押して一覧を読み取ってください。",
+    ),
+    ("Header", "ヘッダー"),
+    ("Values", "値"),
+    ("text", "テキスト"),
+    ("image", "画像"),
+    ("not supported", "未対応"),
+    (
+        "Templates are created in Meta's tools. Only approved ones can be sent.",
+        "テンプレートは Meta のツールで作成します。送信できるのは承認済みのものだけです。",
+    ),
+    ("Replace keys", "キーを置き換える"),
+    (
+        "Opens mission 4 with an empty field. Mission 5 does the same for the app secret.",
+        "空のフィールドでミッション 4 を開きます。ミッション 5 は、アプリシークレットについて同じことをします。",
+    ),
+    ("Setup guide", "セットアップガイド"),
+    (
+        "The 18 missions and what Meta says now.",
+        "18 のミッションと、Meta が今言っていること。",
+    ),
+    ("Register again", "再登録"),
+    (
+        "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
+        "新しい表示名が承認されると Meta が求めます。以前と同じ PIN をもう一度入力してください。Arauto は保存しません。",
+    ),
+    (
+        "These WhatsApp command chats end with the move, and Arauto stops protecting them:",
+        "これらの WhatsApp の命令用チャットは、移行とともに終わり、Arauto は保護をやめます:",
+    ),
+    (
+        "{hermes}: its own WhatsApp runs on this number. Its record of who gives it orders is removed; it then takes orders from another Hermes by notes.",
+        "{hermes}: 自身の WhatsApp がこの番号で動いています。誰が命令するかの記録は削除され、その後は別の Hermes からノート経由で命令を受けます。",
+    ),
+    (
+        "{hermes}: this number gives it orders on WhatsApp. This number leaves its record.",
+        "{hermes}: この番号が WhatsApp で命令を出しています。この番号は記録から外れます。",
+    ),
+    ("Template", "テンプレート"),
+    (
+        "The quality Meta gives {alias} dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Meta が {alias} に付ける品質が「低」に下がりました。Meta が制限する可能性があります。相手が期待していないメッセージの送信を減らしてください。",
+    ),
+    (
+        "The quality Meta gives an official number dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Meta が公式の番号に付ける品質が「低」に下がりました。Meta が制限する可能性があります。相手が期待していないメッセージの送信を減らしてください。",
+    ),
+    (
+        "The quality Meta gives {alias} dropped to medium. Send fewer messages that people do not expect.",
+        "Meta が {alias} に付ける品質が「中」に下がりました。相手が期待していないメッセージの送信を減らしてください。",
+    ),
+    (
+        "The quality Meta gives an official number dropped to medium. Send fewer messages that people do not expect.",
+        "Meta が公式の番号に付ける品質が「中」に下がりました。相手が期待していないメッセージの送信を減らしてください。",
+    ),
+    (
+        "Meta paused the template {template}: it cannot be sent until Meta lifts the pause. See it in the Actions of an official number.",
+        "Meta がテンプレート {template} を一時停止しました。Meta が停止を解除するまで送信できません。公式の番号の「操作」で確認してください。",
+    ),
+    (
+        "Meta disabled the template {template}: it cannot be sent any more. See it in the Actions of an official number.",
+        "Meta がテンプレート {template} を無効にしました。もう送信できません。公式の番号の「操作」で確認してください。",
+    ),
+    (
+        "Meta paused or disabled a template of the official numbers. See it in the Actions of an official number.",
+        "Meta が公式の番号のテンプレートを一時停止または無効にしました。公式の番号の「操作」で確認してください。",
+    ),
+    (
+        "The number {alias} ({phone}) leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "番号 {alias}（{phone}）は WhatsApp アプリと WAHA から外れ、Meta に移ります。その前に:",
+    ),
+    ("Keys", "キー"),
+    (
+        "Set {set} · Meta accepted them {ok}",
+        "{set} に設定 · Meta が {ok} に受け付け",
+    ),
+    ("Set {set}", "{set} に設定"),
+    ("Not set", "未設定"),
+    (
+        "Meta refused the keys of {alias}. Replace them in its Actions, Replace keys.",
+        "Meta が {alias} のキーを拒否しました。その「操作」の「キーを置き換える」で置き換えてください。",
+    ),
+    (
+        "Meta says {alias} is not registered on the Cloud API. Register it again in its Actions, Register again.",
+        "Meta によると、{alias} は Cloud API に登録されていません。その「操作」の「再登録」でもう一度登録してください。",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method in mission 9 of the setup guide.",
+        "Meta が、アカウントの支払いの問題で {alias} の送信を 1 件拒否しました。セットアップガイドのミッション 9 で支払い方法を確認してください。",
+    ),
+    (
+        "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp が {alias} を制限しました。今は送信できません。Meta の Business settings で、アカウントのアラートを確認してください。",
     ),
 ];

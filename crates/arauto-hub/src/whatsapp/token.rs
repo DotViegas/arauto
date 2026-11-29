@@ -39,9 +39,26 @@ pub(crate) fn sign(key: &OrganizationKey, chat: Uuid, message: &EngineMessageId)
     BASE64URL_NOPAD.encode(&bytes)
 }
 
-/// The chat and the message an identifier given by a Hermes names, when the hub signed it
-/// with the key of this organization. `None` for anything else, without saying why.
-pub(crate) fn open(key: &OrganizationKey, given: &MessageRef) -> Option<(Uuid, EngineMessageId)> {
+/// The identifier, for the Hermes, of the message `row` of the archive of an official number
+/// (decision 0057), in the chat `chat`: the same form, with `a:` and the row in place of an
+/// identifier of WAHA, which never starts so.
+pub(crate) fn sign_archived(key: &OrganizationKey, chat: Uuid, row: Uuid) -> String {
+    let id = format!("{ARCHIVED}{}", row.as_hyphenated());
+    let id = id.as_bytes();
+    let signature = key.whatsapp_digest(WhatsappField::MessageRef, chat, id);
+    let mut bytes = Vec::with_capacity(CHAT_LEN + SIGNATURE_LEN + id.len());
+    bytes.extend_from_slice(chat.as_bytes());
+    bytes.extend_from_slice(&signature);
+    bytes.extend_from_slice(id);
+    BASE64URL_NOPAD.encode(&bytes)
+}
+
+/// The prefix of the identifier of a message of the archive.
+const ARCHIVED: &str = "a:";
+
+/// The chat and the identifier inside, when the hub signed them with the key of this
+/// organization.
+fn opened(key: &OrganizationKey, given: &MessageRef) -> Option<(Uuid, String)> {
     let bytes = BASE64URL_NOPAD.decode(given.as_str().as_bytes()).ok()?;
     let (chat, rest) = bytes.split_at_checked(CHAT_LEN)?;
     let (signature, id) = rest.split_at_checked(SIGNATURE_LEN)?;
@@ -50,7 +67,21 @@ pub(crate) fn open(key: &OrganizationKey, given: &MessageRef) -> Option<(Uuid, E
     if !bool::from(expected.as_slice().ct_eq(signature)) {
         return None;
     }
-    let id = std::str::from_utf8(id).ok()?;
-    let message = EngineMessageId::parse(id).ok()?;
+    Some((chat, std::str::from_utf8(id).ok()?.to_owned()))
+}
+
+/// The chat and the message an identifier given by a Hermes names, when the hub signed it
+/// with the key of this organization. `None` for anything else, without saying why.
+pub(crate) fn open(key: &OrganizationKey, given: &MessageRef) -> Option<(Uuid, EngineMessageId)> {
+    let (chat, id) = opened(key, given)?;
+    let message = EngineMessageId::parse(&id).ok()?;
     Some((chat, message))
+}
+
+/// The chat and the row of the archive an identifier given by a Hermes names, when the hub
+/// signed it as one of the archive ([`sign_archived`]).
+pub(crate) fn open_archived(key: &OrganizationKey, given: &MessageRef) -> Option<(Uuid, Uuid)> {
+    let (chat, id) = opened(key, given)?;
+    let row = Uuid::parse_str(id.strip_prefix(ARCHIVED)?).ok()?;
+    Some((chat, row))
 }

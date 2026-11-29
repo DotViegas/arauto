@@ -2252,10 +2252,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "您的 Hub 的 https 地址，以及 messages 字段。",
     ),
     (
-        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
-        "测试消息将随 Arauto 的下一个版本一起提供，与发送功能同时上线。请继续后面的任务：它们都不需要它。",
-    ),
-    (
         "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
         "Meta 会对发起对话的消息收费。没有付款方式，Meta 会拒绝这些消息。",
     ),
@@ -2396,10 +2392,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("{done} done · {left} left", "已完成 {done} · 剩余 {left}"),
     ("Stop here", "在此停止"),
     ("Start", "开始"),
-    (
-        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
-        "任务 13 到 18 将随 Arauto 的下一个版本提供。您已完成的内容会保留。",
-    ),
     ("See the list", "查看列表"),
     ("Next mission", "下一个任务"),
     (
@@ -2454,5 +2446,594 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "只使用在任务 2 中为 Arauto 创建的应用。一个应用只会把其 WhatsApp 事件发送到一个地址：把其他系统的应用指向 Arauto 会使该系统中断。",
+    ),
+    // push 2 of the official engine: the test message and the move
+    (
+        "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
+        "您的回复已到达 Arauto：Meta 会把此号码的消息送达 Hub。",
+    ),
+    ("A test message answered", "一条已回复的测试消息"),
+    (
+        "Meta's test number writes only to phones on its test list. Add your phone in To, on API Setup, then send again.",
+        "Meta 的测试号码只会给其测试列表中的手机发消息。请在 API Setup 的 To 中添加您的手机，然后重新发送。",
+    ),
+    (
+        "{a} → {b}: add your own phone. WhatsApp sends a code to it; type the code there.",
+        "{a} → {b}：添加您自己的手机。WhatsApp 会向它发送一个验证码；请在手机上输入该验证码。",
+    ),
+    ("Meta|To", "To"),
+    ("Come back here.", "请回到这里。"),
+    ("Send from Arauto", "从 Arauto 发送"),
+    (
+        "Your phone (the one on Meta's test list)",
+        "您的手机（Meta 测试列表中的那部）",
+    ),
+    ("Send test message", "发送测试消息"),
+    (
+        "Meta took the test message from its test number.",
+        "Meta 已从其测试号码收到这条测试消息。",
+    ),
+    (
+        "Now answer it on your phone with any word.",
+        "现在请在手机上用任意一个词回复它。",
+    ),
+    (
+        "The proof that everything works: Arauto sends, Meta delivers, your answer comes back.",
+        "一切正常的证明：Arauto 发送，Meta 送达，您的回复回来。",
+    ),
+    (
+        "A short message from Meta's test number.",
+        "来自 Meta 测试号码的一条简短消息。",
+    ),
+    ("Approved", "已批准"),
+    (
+        "Approved, but this version cannot send it",
+        "已批准，但此版本无法发送",
+    ),
+    ("Meta is reviewing", "Meta 正在审核"),
+    ("Rejected", "已拒绝"),
+    ("Paused", "已暂停"),
+    ("Disabled", "已停用"),
+    (
+        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "运行您活动的系统创建模板，Meta 审核模板。Arauto 只从 Meta 读取列表，并发送已批准的模板。",
+    ),
+    (
+        "Templates Meta has for this account",
+        "Meta 为此账户提供的模板",
+    ),
+    (
+        "No template yet. When the template system creates one, it shows here.",
+        "还没有模板。模板系统创建后，会显示在这里。",
+    ),
+    ("Category", "类别"),
+    (
+        "The list was read from Meta {when}.",
+        "该列表于 {when} 从 Meta 读取。",
+    ),
+    ("Refresh from Meta", "从 Meta 刷新"),
+    (
+        "Meta rejected {name}. The template system must change it and send it again.",
+        "Meta 拒绝了 {name}。模板系统必须修改后重新发送。",
+    ),
+    (
+        "No approved template yet. The next mission opens when Meta approves one.",
+        "还没有已批准的模板。Meta 批准一个后，下一个任务才会打开。",
+    ),
+    (
+        "A fixed message Meta approves beforehand. Only templates may start a conversation.",
+        "Meta 事先批准的固定消息。只有模板才能发起对话。",
+    ),
+    (
+        "A name, a language and a state.",
+        "一个名称、一种语言和一个状态。",
+    ),
+    (
+        "Keys and app secret accepted by Meta (missions 4, 5).",
+        "Meta 已接受密钥和应用密钥（任务 4 和 5）。",
+    ),
+    (
+        "Webhook connected and tested (mission 7).",
+        "Webhook 已连接并测试（任务 7）。",
+    ),
+    (
+        "Test message sent and answered (mission 8).",
+        "测试消息已发送并收到回复（任务 8）。",
+    ),
+    (
+        "Payment method: you said it is done (mission 9).",
+        "付款方式：您说已经完成（任务 9）。",
+    ),
+    (
+        "App published: you said it is done (mission 10).",
+        "应用已发布：您说已经完成（任务 10）。",
+    ),
+    (
+        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
+        "显示名称：添加号码时 Meta 会检查；您可以继续（任务 11）。",
+    ),
+    (
+        "Campaign template approved (mission 13).",
+        "活动模板已批准（任务 13）。",
+    ),
+    (
+        "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
+        "绿色：Arauto 在 Meta 上看到了。圆环：您说已经完成。琥珀色：一条提示，不会拦住您。",
+    ),
+    (
+        "Move {alias} to the official API?",
+        "将 {alias} 迁移到官方 API？",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA:",
+        "号码 {alias} 将离开 WhatsApp 应用和 WAHA：",
+    ),
+    (
+        "You delete its WhatsApp account on the phone. Its history on the phone and in WAHA is lost.",
+        "您要在手机上删除它的 WhatsApp 账户。它在手机和 WAHA 中的历史记录会丢失。",
+    ),
+    (
+        "WAHA stops serving it. The Hermes with access must not send until the end.",
+        "WAHA 不再为它服务。有访问权限的 Hermes 在结束前不得发送。",
+    ),
+    (
+        "Kept: the alias, the accesses, each contact's Hermes session. Not kept: groups.",
+        "保留：别名、访问权限、每个联系人的 Hermes 会话。不保留：群组。",
+    ),
+    (
+        "The Hermes that send on this number have stopped, and nobody is in the middle of a conversation",
+        "通过此号码发送的 Hermes 已停止，并且没有人处于对话中途",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed.",
+        "勾选复选框以确认。未做任何更改。",
+    ),
+    ("Type the alias to confirm:", "输入别名以确认："),
+    (
+        "The alias typed is not the alias of this number. Nothing was changed.",
+        "输入的别名不是此号码的别名。未做任何更改。",
+    ),
+    ("Move the number", "迁移号码"),
+    (
+        "Choose the number to move. It leaves the WhatsApp app and WAHA, and comes to Meta. Its alias, its accesses and each contact's Hermes session stay.",
+        "选择要迁移的号码。它会离开 WhatsApp 应用和 WAHA，转到 Meta。它的别名、访问权限和每个联系人的 Hermes 会话都会保留。",
+    ),
+    ("Numbers of WAHA", "WAHA 的号码"),
+    (
+        "No number of WAHA to move. Add and pair one with Connect WhatsApp (WAHA) first.",
+        "没有可迁移的 WAHA 号码。请先用“连接 WhatsApp (WAHA)”添加并配对一个。",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "号码 {alias} 将离开 WhatsApp 应用和 WAHA，转到 Meta。在此之前：",
+    ),
+    (
+        "{alias} is not a number of WAHA of this hub.",
+        "{alias} 不是此 Hub 的 WAHA 号码。",
+    ),
+    ("Start the move", "开始迁移"),
+    (
+        "A number can be on the WhatsApp app or on Meta's platform, not both.",
+        "一个号码可以在 WhatsApp 应用上，也可以在 Meta 的平台上，不能同时在两处。",
+    ),
+    ("The list above, all green.", "上面的列表全部为绿色。"),
+    (
+        "On the phone of {alias}. Its chat history on the phone is lost. Messages sent to the number until mission 17 wait at Meta.",
+        "在 {alias} 的手机上。它在手机上的聊天记录会丢失。在任务 17 之前发给该号码的消息会在 Meta 等待。",
+    ),
+    ("On the phone", "在手机上"),
+    (
+        "Open WhatsApp (or WhatsApp Business).",
+        "打开 WhatsApp（或 WhatsApp Business）。",
+    ),
+    ("Meta|Account", "Account"),
+    ("Meta|Delete my account", "Delete my account"),
+    ("Type the number and confirm.", "输入号码并确认。"),
+    ("Then", "然后"),
+    ("I deleted the WhatsApp account", "我已删除 WhatsApp 账户"),
+    (
+        "Arauto cannot see the phone: your tick is what it keeps.",
+        "Arauto 看不到手机：它只保留您的勾选。",
+    ),
+    (
+        "Meta needs a few minutes before the number is free. Wait:",
+        "Meta 需要几分钟才能释放该号码。请等待：",
+    ),
+    ("Time left: {left}", "剩余时间：{left}"),
+    ("The number should be free now.", "该号码现在应该已经空闲。"),
+    (
+        "Meta refuses a number that is still on a WhatsApp app.",
+        "Meta 会拒绝仍在 WhatsApp 应用上的号码。",
+    ),
+    (
+        "WhatsApp's own menus, on the phone. They may differ by phone and version.",
+        "WhatsApp 自己的菜单，在手机上。不同手机和版本可能有所不同。",
+    ),
+    ("Send code by SMS", "通过短信发送验证码"),
+    ("Send code by call", "通过电话发送验证码"),
+    ("Code Meta sent to the phone", "Meta 发到手机上的验证码"),
+    ("Verify", "验证"),
+    (
+        "Open Phone numbers in WhatsApp Manager",
+        "在 WhatsApp Manager 中打开 Phone numbers",
+    ),
+    ("{a} → {b} → {c} → {d}.", "{a} → {b} → {c} → {d}。"),
+    ("Meta|Account tools", "Account tools"),
+    ("Meta|Add phone number", "Add phone number"),
+    (
+        "Type the display name of mission 11, then the number. Meta sends a code by SMS or call to the phone: type it there.",
+        "输入任务 11 的显示名称，然后输入号码。Meta 会通过短信或电话向该手机发送验证码：请在手机上输入。",
+    ),
+    (
+        "Open the new number and copy its {a}.",
+        "打开新号码并复制它的 {a}。",
+    ),
+    (
+        "Found the number of {alias}: its code is verified.",
+        "已找到 {alias} 的号码：其验证码已验证。",
+    ),
+    (
+        "Meta has not verified the display name yet; you can go on.",
+        "Meta 尚未验证显示名称；您可以继续。",
+    ),
+    (
+        "Same telephone as {alias}. Next, Arauto registers it.",
+        "与 {alias} 是同一部电话。接下来，Arauto 会注册它。",
+    ),
+    (
+        "Meta declined the display name (DECLINED). Change it (mission 11), then Check again.",
+        "Meta 拒绝了显示名称 (DECLINED)。请修改它（任务 11），然后重新检查。",
+    ),
+    (
+        "The number Meta shows is different from the number of {alias}.",
+        "Meta 显示的号码与 {alias} 的号码不同。",
+    ),
+    ("This id", "此 ID"),
+    (
+        "Copy the id of the right number, or add the right number in Meta.",
+        "复制正确号码的 ID，或在 Meta 中添加正确的号码。",
+    ),
+    (
+        "Meta has not verified that this number is yours yet.",
+        "Meta 尚未验证此号码属于您。",
+    ),
+    (
+        "Meta sent the code to the phone. Type it below.",
+        "Meta 已把验证码发到手机。请在下面输入。",
+    ),
+    (
+        "Meta refused the code (code {code}). Check it, or ask for another.",
+        "Meta 拒绝了验证码（代码 {code}）。请检查，或重新获取一个。",
+    ),
+    (
+        "The number of your telephone inside Meta. Different from the telephone itself.",
+        "您的电话号码在 Meta 内部的编号。与电话本身不同。",
+    ),
+    ("Digits only, about 15.", "只有数字，大约 15 位。"),
+    ("Registered", "已注册"),
+    ("Registered on Meta's platform.", "已在 Meta 的平台上注册。"),
+    (
+        "{alias} is official now: same alias and accesses.",
+        "{alias} 现在是官方号码：别名和访问权限不变。",
+    ),
+    (
+        "The WAHA session of {alias} was stopped. Its history stays in WAHA.",
+        "{alias} 的 WAHA 会话已停止。它的历史记录保留在 WAHA 中。",
+    ),
+    (
+        "The WAHA session of {alias} was logged out and deleted.",
+        "{alias} 的 WAHA 会话已退出登录并删除。",
+    ),
+    (
+        "WAHA did not answer. Ask whoever runs the hub to stop the WAHA session of {alias} by hand.",
+        "WAHA 没有响应。请让负责 Hub 的人手动停止 {alias} 的 WAHA 会话。",
+    ),
+    (
+        "When Meta approves the display name later, register again, with the same PIN, for people to see the name. Keep the PIN outside Arauto: Arauto does not keep it.",
+        "以后 Meta 批准显示名称时，请用相同的 PIN 重新注册，这样大家才能看到名称。请把 PIN 保存在 Arauto 之外：Arauto 不会保存它。",
+    ),
+    (
+        "Meta refused the registration (code {code}). Nothing was moved.",
+        "Meta 拒绝了注册（代码 {code}）。未迁移任何内容。",
+    ),
+    ("The way back", "回退的办法"),
+    (
+        "{alias} is still on WAHA, as it was. Its alias and accesses are as before.",
+        "{alias} 仍在 WAHA 上，和以前一样。它的别名和访问权限和以前相同。",
+    ),
+    (
+        "Install WhatsApp on the phone again and verify the number.",
+        "在手机上重新安装 WhatsApp，并验证号码。",
+    ),
+    (
+        "In WhatsApps, on the line {alias}: Actions → Pair again.",
+        "在 WhatsApps 中，{alias} 这一行：操作 → 重新配对。",
+    ),
+    ("Two-step PIN", "两步验证 PIN"),
+    ("PIN (6 digits)", "PIN（6 位数字）"),
+    ("Register the number", "注册号码"),
+    (
+        "Also delete the WAHA session of this number with its history",
+        "同时删除此号码的 WAHA 会话及其历史记录",
+    ),
+    (
+        "Left unticked, WAHA only stops the session and keeps its history.",
+        "不勾选时，WAHA 只会停止会话并保留其历史记录。",
+    ),
+    (
+        "If the number already has a two-step PIN, type it. If not, choose 6 digits: they become its PIN. Keep them outside Arauto: Meta asks for them to register again. Arauto does not keep them.",
+        "如果该号码已有两步验证 PIN，请输入它。如果没有，请选择 6 位数字：它们将成为它的 PIN。请保存在 Arauto 之外：Meta 在重新注册时会要求输入。Arauto 不会保存它们。",
+    ),
+    (
+        "Registering turns the number on in Meta's platform, for Arauto.",
+        "注册会在 Meta 的平台上为 Arauto 启用该号码。",
+    ),
+    (
+        "Arauto does it; Meta has no button for it.",
+        "由 Arauto 完成；Meta 没有对应的按钮。",
+    ),
+    ("{alias} is official", "{alias} 已是官方号码"),
+    (
+        "Your message arrived and Arauto's answer reached you. The Hermes with access use it as before.",
+        "您的消息已到达，Arauto 的回复也已送达您。有访问权限的 Hermes 照常使用它。",
+    ),
+    ("1. From your phone", "1. 从您的手机"),
+    (
+        "Write any word to {alias} on WhatsApp.",
+        "在 WhatsApp 上给 {alias} 发任意一个词。",
+    ),
+    (
+        "Your message arrived, signed by Meta.",
+        "您的消息已到达，带有 Meta 的签名。",
+    ),
+    (
+        "Nothing has arrived yet. Check that the app is published (mission 10), then write again.",
+        "还没有收到任何内容。请确认应用已发布（任务 10），然后再发一次。",
+    ),
+    ("Waiting for your message…", "正在等待您的消息…"),
+    ("2. Arauto answers", "2. Arauto 回复"),
+    ("Send an answer", "发送回复"),
+    (
+        "This is not a telephone. Type it with the country code, digits only after the +.",
+        "这不是电话号码。请带国家区号输入，+ 之后只写数字。",
+    ),
+    (
+        "The PIN has 6 digits. Nothing was sent.",
+        "PIN 为 6 位数字。未发送任何内容。",
+    ),
+    (
+        "The code has 6 digits. Nothing was sent.",
+        "验证码为 6 位数字。未发送任何内容。",
+    ),
+    (
+        "This is not a number of WAHA of this hub. Nothing was changed.",
+        "这不是此 Hub 的 WAHA 号码。未做任何更改。",
+    ),
+    (
+        "This phone number ID already belongs to another number of the hub. Nothing was changed.",
+        "此电话号码 ID 已属于 Hub 的另一个号码。未做任何更改。",
+    ),
+    (
+        "The chat of that message is not in the hub any more. Nothing was sent.",
+        "该消息所在的聊天已不在 Hub 中。未发送任何内容。",
+    ),
+    ("Restricted number", "受限号码"),
+    (
+        "Meta restricted an official number or its account: it cannot send until Meta lifts it. See the alerts of the account in Meta's Business settings.",
+        "Meta 限制了一个官方号码或其账户：在 Meta 解除之前它无法发送。请在 Meta 的 Business settings 中查看该账户的提醒。",
+    ),
+    ("Meta keys", "Meta 密钥"),
+    (
+        "Meta refused the keys of the official engine. Replace them in the setup guide of the official engine, missions 4 and 5.",
+        "Meta 拒绝了官方引擎的密钥。请在官方引擎的设置指南中替换它们，任务 4 和 5。",
+    ),
+    ("Payment", "付款"),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method in the setup guide of the official engine, mission 9.",
+        "Meta 因账户的付款问题拒绝了一次发送。请在官方引擎的设置指南中检查付款方式，任务 9。",
+    ),
+    ("Not registered", "未注册"),
+    (
+        "Meta says an official number is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "Meta 表示某个官方号码未在 Cloud API 上注册。请重新注册：Arauto 会再次要求输入 PIN。",
+    ),
+    ("Restricted", "受限"),
+    ("Keys refused", "密钥被拒绝"),
+    ("Payment problem", "付款问题"),
+    ("Quality high", "质量高"),
+    ("Quality medium", "质量中"),
+    ("Quality low", "质量低"),
+    ("Quality not rated", "质量未评级"),
+    ("limit 250 people a day, shared", "上限每天 250 人，共享"),
+    (
+        "limit 2,000 people a day, shared",
+        "上限每天 2,000 人，共享",
+    ),
+    (
+        "limit 10,000 people a day, shared",
+        "上限每天 10,000 人，共享",
+    ),
+    (
+        "limit 100,000 people a day, shared",
+        "上限每天 100,000 人，共享",
+    ),
+    ("no limit on people a day", "每天人数不设上限"),
+    ("name approved", "名称已批准"),
+    ("name declined", "名称被拒绝"),
+    ("name in review", "名称审核中"),
+    (
+        "Same alias and accesses; the number leaves the phone app and WAHA. Opens the official guide at its last stage.",
+        "别名和访问权限不变；号码离开手机应用和 WAHA。在最后一个阶段打开官方指南。",
+    ),
+    ("Move to the official API", "迁移到官方 API"),
+    // push 2 of the official engine: the test message and the move
+    (
+        "WhatsApp restricted {alias}: it cannot send now.",
+        "WhatsApp 限制了 {alias}：它现在无法发送。",
+    ),
+    (
+        "Meta refused the keys of {alias}. Replace them.",
+        "Meta 拒绝了 {alias} 的密钥。请替换它们。",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method (mission 9).",
+        "Meta 因账户的付款问题拒绝了 {alias} 的一次发送。请检查付款方式（任务 9）。",
+    ),
+    (
+        "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "{alias} 未在 Cloud API 上注册。请重新注册：Arauto 会再次要求输入 PIN。",
+    ),
+    // push 2 of the official engine: the test message and the move
+    ("High", "高"),
+    ("Medium", "中"),
+    ("Low", "低"),
+    ("Unknown", "未知"),
+    (
+        "250 people a day, shared by every number of this business portfolio",
+        "每天 250 人，由此商务资产组合的所有号码共享",
+    ),
+    (
+        "2,000 people a day, shared by every number of this business portfolio",
+        "每天 2,000 人，由此商务资产组合的所有号码共享",
+    ),
+    (
+        "10,000 people a day, shared by every number of this business portfolio",
+        "每天 10,000 人，由此商务资产组合的所有号码共享",
+    ),
+    (
+        "100,000 people a day, shared by every number of this business portfolio",
+        "每天 100,000 人，由此商务资产组合的所有号码共享",
+    ),
+    (
+        "No limit on people a day, shared by every number of this business portfolio",
+        "每天人数不设上限，由此商务资产组合的所有号码共享",
+    ),
+    (
+        "Meta refused the keys of this number. Use Replace keys below.",
+        "Meta 拒绝了此号码的密钥。请使用下面的“替换密钥”。",
+    ),
+    (
+        "Meta says this number is not registered on the Cloud API. Use Register again below.",
+        "Meta 表示此号码未在 Cloud API 上注册。请使用下面的“重新注册”。",
+    ),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method (mission 9 of the setup guide).",
+        "Meta 因账户的付款问题拒绝了一次发送。请检查付款方式（设置指南的任务 9）。",
+    ),
+    (
+        "WhatsApp restricted this number: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp 限制了此号码：它现在无法发送。请在 Meta 的 Business settings 中查看该账户的提醒。",
+    ),
+    (
+        "Meta refused the registration (code {code}). The number stays as it was.",
+        "Meta 拒绝了注册（代码 {code}）。该号码保持原样。",
+    ),
+    (
+        "Registered again. The number answers as before.",
+        "已重新注册。该号码照常回复。",
+    ),
+    ("The templates were read from Meta.", "模板已从 Meta 读取。"),
+    ("Quality", "质量"),
+    ("Messaging limit", "消息上限"),
+    ("Not read from Meta yet", "尚未从 Meta 读取"),
+    ("Display name", "显示名称"),
+    ("Declined", "已拒绝"),
+    ("In review", "审核中"),
+    ("Templates", "模板"),
+    (
+        "No template yet. Press Refresh from Meta to read the list.",
+        "还没有模板。请点击“从 Meta 刷新”读取列表。",
+    ),
+    ("Header", "标头"),
+    ("Values", "值"),
+    ("text", "文本"),
+    ("image", "图片"),
+    ("not supported", "不支持"),
+    (
+        "Templates are created in Meta's tools. Only approved ones can be sent.",
+        "模板在 Meta 的工具中创建。只有已批准的才能发送。",
+    ),
+    ("Replace keys", "替换密钥"),
+    (
+        "Opens mission 4 with an empty field. Mission 5 does the same for the app secret.",
+        "打开任务 4，字段为空。任务 5 对应用密钥也是如此。",
+    ),
+    ("Setup guide", "设置指南"),
+    (
+        "The 18 missions and what Meta says now.",
+        "18 个任务，以及 Meta 现在的说法。",
+    ),
+    ("Register again", "重新注册"),
+    (
+        "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
+        "Meta 在新的显示名称获批后会要求：请再次输入 PIN，与之前相同。Arauto 不会保存它。",
+    ),
+    (
+        "These WhatsApp command chats end with the move, and Arauto stops protecting them:",
+        "这些 WhatsApp 指令聊天会随迁移结束，Arauto 不再保护它们：",
+    ),
+    (
+        "{hermes}: its own WhatsApp runs on this number. Its record of who gives it orders is removed; it then takes orders from another Hermes by notes.",
+        "{hermes}：它自己的 WhatsApp 运行在此号码上。它的“谁向它下达指令”记录会被移除；之后它通过笔记从另一个 Hermes 接收指令。",
+    ),
+    (
+        "{hermes}: this number gives it orders on WhatsApp. This number leaves its record.",
+        "{hermes}：此号码通过 WhatsApp 向它下达指令。此号码会从它的记录中移除。",
+    ),
+    ("Template", "模板"),
+    (
+        "The quality Meta gives {alias} dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Meta 给 {alias} 的质量已降为低。Meta 可能会限制它：请少发送人们意料之外的消息。",
+    ),
+    (
+        "The quality Meta gives an official number dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Meta 给某个官方号码的质量已降为低。Meta 可能会限制它：请少发送人们意料之外的消息。",
+    ),
+    (
+        "The quality Meta gives {alias} dropped to medium. Send fewer messages that people do not expect.",
+        "Meta 给 {alias} 的质量已降为中。请少发送人们意料之外的消息。",
+    ),
+    (
+        "The quality Meta gives an official number dropped to medium. Send fewer messages that people do not expect.",
+        "Meta 给某个官方号码的质量已降为中。请少发送人们意料之外的消息。",
+    ),
+    (
+        "Meta paused the template {template}: it cannot be sent until Meta lifts the pause. See it in the Actions of an official number.",
+        "Meta 已暂停模板 {template}：在 Meta 解除暂停之前无法发送。请在官方号码的“操作”中查看。",
+    ),
+    (
+        "Meta disabled the template {template}: it cannot be sent any more. See it in the Actions of an official number.",
+        "Meta 已停用模板 {template}：无法再发送。请在官方号码的“操作”中查看。",
+    ),
+    (
+        "Meta paused or disabled a template of the official numbers. See it in the Actions of an official number.",
+        "Meta 暂停或停用了官方号码的一个模板。请在官方号码的“操作”中查看。",
+    ),
+    (
+        "The number {alias} ({phone}) leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "号码 {alias}（{phone}）将离开 WhatsApp 应用和 WAHA，转到 Meta。在此之前：",
+    ),
+    ("Keys", "密钥"),
+    (
+        "Set {set} · Meta accepted them {ok}",
+        "设置于 {set} · Meta 接受于 {ok}",
+    ),
+    ("Set {set}", "设置于 {set}"),
+    ("Not set", "未设置"),
+    (
+        "Meta refused the keys of {alias}. Replace them in its Actions, Replace keys.",
+        "Meta 拒绝了 {alias} 的密钥。请在它的“操作”里的“替换密钥”中替换它们。",
+    ),
+    (
+        "Meta says {alias} is not registered on the Cloud API. Register it again in its Actions, Register again.",
+        "Meta 表示 {alias} 未在 Cloud API 上注册。请在它的“操作”里的“重新注册”中重新注册。",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method in mission 9 of the setup guide.",
+        "Meta 因账户的付款问题拒绝了 {alias} 的一次发送。请在设置指南的任务 9 中检查付款方式。",
+    ),
+    (
+        "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp 限制了 {alias}：它现在无法发送。请在 Meta 的 Business settings 中查看该账户的提醒。",
     ),
 ];

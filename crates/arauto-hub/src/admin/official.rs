@@ -1,0 +1,573 @@
+//! `arauto-hub admin whatsapp official number ...`: the numbers of the official engine (decision
+//! 0057, second part) and the move of a number from WAHA. The twin of the last stage of the
+//! panel's guide.
+//!
+//! - `add ALIAS --phone +... --phone-number-id DIGITS`: a number Meta already has (added in Meta's
+//!   screens), unpaired until it is registered.
+//! - `request-code ALIAS [--voice]`, `verify-code ALIAS` (the code read from the terminal): only
+//!   when Meta says the number is not verified yet.
+//! - `register ALIAS` (the PIN read from the terminal): Meta registers the number on the Cloud
+//!   API for this hub; it is connected. `register` again after a name approval, with the same PIN.
+//! - `move ALIAS --phone-number-id DIGITS [--erase-engine-history]`: the number of WAHA becomes an
+//!   official one, in the same row: alias, accesses, lines and chats stay. Refused while a Hermes
+//!   takes orders in its chats (decision 0051): that record is changed first, by its own command.
+//!
+//! The PIN and the code are typed once, sent in their one call to Meta and never kept, shown,
+//! logged or audited. Meta's refusals come out only as codes of the catalog.
+
+use arauto_protocol::names::NumberAlias;
+
+use super::{AdminError, Session};
+use crate::engine::Phone;
+use crate::meta::cloud::{self, CodeMethod, Pin, VerificationCode};
+use crate::meta::graph::GraphTransport;
+use crate::meta::ids::{AccessKey, MetaId};
+use crate::repo::number::{self, Number, OfficialOutcome};
+use crate::repo::{device, meta};
+use crate::vault::Vault;
+
+/// What the move left of the session of WAHA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WahaSession {
+    /// Stopped: its history stays in WAHA.
+    Stopped,
+    /// Logged out and deleted with its history, as asked.
+    Erased,
+    /// WAHA did not answer: whoever runs the hub stops the session by hand.
+    NotReached,
+    /// It had none.
+    None,
+}
+
+fn alias_of(text: &str) -> Result<NumberAlias, AdminError> {
+    NumberAlias::parse(text.trim()).map_err(AdminError::InvalidAlias)
+}
+
+fn phone_number_id(text: &str) -> Result<MetaId, AdminError> {
+    MetaId::parse(text).map_err(|_| AdminError::MetaFormat("a phone number id has only digits"))
+}
+
+fn outcome(outcome: OfficialOutcome) -> Result<Number, AdminError> {
+    match outcome {
+        OfficialOutcome::Done(number) => Ok(number),
+        OfficialOutcome::NoEngine => Err(AdminError::NoOfficialEngine),
+        OfficialOutcome::AliasTaken => Err(AdminError::AliasTaken),
+        OfficialOutcome::PhoneTaken => Err(AdminError::PhoneTaken),
+        OfficialOutcome::PhoneNumberIdTaken => Err(AdminError::PhoneNumberIdTaken),
+        OfficialOutcome::NoSuchNumber => Err(AdminError::NoSuchNumber),
+    }
+}
+
+impl Session {
+    /// The key of the official engine.
+    async fn official_key(&self, vault: &Vault) -> Result<AccessKey, AdminError> {
+        meta::get(&self.pool, self.organization)
+            .await?
+            .ok_or(AdminError::NoOfficialEngine)?
+            .access_key(vault)?
+            .ok_or(AdminError::NoOfficialEngine)
+    }
+
+    /// The official number with the alias `alias`, and its phone number id.
+    async fn official_number(&self, alias: &str) -> Result<(Number, MetaId), AdminError> {
+        let alias = alias_of(alias)?;
+        let number = number::by_alias(&self.pool, self.organization, &alias)
+            .await?
+            .ok_or(AdminError::NoSuchNumber)?;
+        let id = number
+            .phone_number_id
+            .as_deref()
+            .and_then(|id| MetaId::parse(id).ok())
+            .ok_or(AdminError::NotOfficial)?;
+        Ok((number, id))
+    }
+
+    /// `admin whatsapp official number add`.
+    ///
+    /// # Errors
+    /// [`AdminError::InvalidAlias`], [`AdminError::InvalidPhone`], [`AdminError::MetaFormat`],
+    /// [`AdminError::NoOfficialEngine`], [`AdminError::AliasTaken`], [`AdminError::PhoneTaken`],
+    /// [`AdminError::PhoneNumberIdTaken`]; [`AdminError::Restored`].
+    pub async fn official_add(
+        &self,
+        vault: &Vault,
+        alias_text: &str,
+        phone: &str,
+        phone_number_id_text: &str,
+        now: i64,
+    ) -> Result<Number, AdminError> {
+        let alias = alias_of(alias_text)?;
+        let phone = Phone::parse(phone).map_err(|_| AdminError::InvalidPhone)?;
+        let id = phone_number_id(phone_number_id_text)?;
+        let key = device::organization_key(&self.pool, self.organization, vault).await?;
+        outcome(
+            number::add_official(
+                &self.pool,
+                &self.mark,
+                self.organization,
+                &self.admin,
+                &key,
+                &alias,
+                &phone,
+                id.as_str(),
+                now,
+            )
+            .await?,
+        )
+    }
+
+    /// `admin whatsapp official number request-code`: Meta sends the code to the telephone.
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchNumber`], [`AdminError::NotOfficial`], [`AdminError::Meta`].
+    pub async fn official_request_code(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias: &str,
+        method: CodeMethod,
+        language: &str,
+    ) -> Result<(), AdminError> {
+        let (_, id) = self.official_number(alias).await?;
+        let key = self.official_key(vault).await?;
+        cloud::request_code(transport, &key, &id, method, language)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))
+    }
+
+    /// `admin whatsapp official number verify-code`: `typed` is the code read from the terminal.
+    ///
+    /// # Errors
+    /// [`AdminError::MetaFormat`] for a code out of its format (nothing sent);
+    /// [`AdminError::Meta`].
+    pub async fn official_verify_code(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias: &str,
+        typed: &str,
+    ) -> Result<(), AdminError> {
+        let code = VerificationCode::parse(typed)
+            .ok_or(AdminError::MetaFormat("the code has 6 digits"))?;
+        let (_, id) = self.official_number(alias).await?;
+        let key = self.official_key(vault).await?;
+        cloud::verify_code(transport, &key, &id, &code)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))
+    }
+
+    /// `admin whatsapp official number register`: `typed` is the PIN read from the terminal.
+    /// The number is connected once Meta registered it.
+    ///
+    /// # Errors
+    /// [`AdminError::MetaFormat`] for a PIN out of its format (nothing sent);
+    /// [`AdminError::Meta`]; [`AdminError::Restored`].
+    pub async fn official_register(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias: &str,
+        typed: &str,
+        now: i64,
+    ) -> Result<Number, AdminError> {
+        let pin = Pin::parse(typed).ok_or(AdminError::MetaFormat("the PIN has 6 digits"))?;
+        let (number, id) = self.official_number(alias).await?;
+        let key = self.official_key(vault).await?;
+        cloud::register(transport, &key, &id, &pin)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))?;
+        drop(pin);
+        number::registered(
+            &self.pool,
+            &self.mark,
+            self.organization,
+            &self.admin,
+            number.id,
+            now,
+        )
+        .await?;
+        number::by_alias(&self.pool, self.organization, &number.alias)
+            .await?
+            .ok_or(AdminError::NoSuchNumber)
+    }
+
+    /// Reads the templates of the Messaging account from Meta into the cache (mission 13's
+    /// "Refresh from Meta"). Returns every template of the cache and when it was read.
+    ///
+    /// # Errors
+    /// [`AdminError::NoOfficialEngine`]; [`AdminError::Meta`].
+    pub async fn meta_refresh_templates(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        now: i64,
+    ) -> Result<(Vec<crate::repo::meta_template::Template>, Option<i64>), AdminError> {
+        let engine = meta::get(&self.pool, self.organization)
+            .await?
+            .ok_or(AdminError::NoOfficialEngine)?;
+        let account = engine.account().ok_or(AdminError::NoOfficialEngine)?;
+        let key = engine
+            .access_key(vault)?
+            .ok_or(AdminError::NoOfficialEngine)?;
+        let templates = cloud::templates(transport, &key, &account)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))?;
+        crate::repo::meta_template::replace(
+            &self.pool,
+            self.organization,
+            engine.engine_id,
+            &templates,
+            now,
+        )
+        .await?;
+        Ok(
+            crate::repo::meta_template::all(&self.pool, self.organization, engine.engine_id)
+                .await?,
+        )
+    }
+
+    /// Every template of the cache, whatever its status, without asking Meta.
+    ///
+    /// # Errors
+    /// [`AdminError::NoOfficialEngine`].
+    pub async fn meta_templates(
+        &self,
+    ) -> Result<(Vec<crate::repo::meta_template::Template>, Option<i64>), AdminError> {
+        let engine = meta::get(&self.pool, self.organization)
+            .await?
+            .ok_or(AdminError::NoOfficialEngine)?;
+        Ok(
+            crate::repo::meta_template::all(&self.pool, self.organization, engine.engine_id)
+                .await?,
+        )
+    }
+
+    /// Whether the number of WAHA `alias` can move now, without writing anything: it is a number
+    /// of WAHA. With it, each Hermes whose record of who gives it orders (decision 0051) names
+    /// its telephone: the move ends those WhatsApp command chats, and the confirm window names
+    /// them (decision 6 of the user).
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchNumber`].
+    pub async fn official_move_check(
+        &self,
+        alias_text: &str,
+    ) -> Result<(Number, Vec<crate::repo::orders::NamedRecord>), AdminError> {
+        let alias = alias_of(alias_text)?;
+        let found = number::by_alias(&self.pool, self.organization, &alias)
+            .await?
+            .ok_or(AdminError::NoSuchNumber)?;
+        if found.is_official() {
+            return Err(AdminError::NoSuchNumber);
+        }
+        let named =
+            crate::repo::orders::naming_number(&self.pool, self.organization, found.id).await?;
+        Ok((found, named))
+    }
+
+    /// The last mission of the move: the newest message a contact wrote to the official number
+    /// `alias` after `since`, and its chat.
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchNumber`], [`AdminError::NotOfficial`].
+    pub async fn official_inbound_since(
+        &self,
+        alias: &str,
+        since: i64,
+    ) -> Result<Option<(uuid::Uuid, i64)>, AdminError> {
+        let (number, _) = self.official_number(alias).await?;
+        Ok(
+            crate::repo::archive::inbound_since(&self.pool, self.organization, number.id, since)
+                .await?,
+        )
+    }
+
+    /// The answer of the last mission: a short text from the official number `alias` in the chat
+    /// `chat`, kept in the archive as a message of the number.
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchNumber`], [`AdminError::NotOfficial`], [`AdminError::NoSuchChat`];
+    /// [`AdminError::Meta`].
+    pub async fn official_answer(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias: &str,
+        chat: uuid::Uuid,
+        now: i64,
+    ) -> Result<(), AdminError> {
+        let (number, id) = self.official_number(alias).await?;
+        let key = self.official_key(vault).await?;
+        let org_key = device::organization_key(&self.pool, self.organization, vault).await?;
+        let ids =
+            crate::repo::chat::engine_ids(&self.pool, self.organization, &org_key, number.id, chat)
+                .await?;
+        let to = ids
+            .iter()
+            .find_map(|id| {
+                id.phone()
+                    .and_then(|phone| cloud::To::parse(phone.digits()))
+            })
+            .ok_or(AdminError::NoSuchChat)?;
+        let text = "Arauto answered: this number works through the official API.";
+        let meta_id = cloud::send(
+            transport,
+            &key,
+            &id,
+            &to,
+            &cloud::Outgoing::Text {
+                body: text.to_owned(),
+                reply_to: None,
+            },
+        )
+        .await
+        .map_err(|failure| AdminError::Meta(failure.code))?;
+        let mut connection = self
+            .pool
+            .acquire()
+            .await
+            .map_err(crate::db::DbError::Query)?;
+        crate::repo::archive::record(
+            &mut connection,
+            self.organization,
+            &org_key,
+            &crate::repo::archive::NewMessage {
+                number: number.id,
+                chat,
+                meta_id: &meta_id,
+                direction: crate::repo::archive::Direction::Out,
+                kind: crate::repo::archive::Kind::Text,
+                body: &serde_json::json!({ "text": text }),
+                at: now,
+                hermes: None,
+            },
+            now,
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// The test message of the guide (mission 8; criteria R7.7): from Meta's test number of the
+    /// setup to the telephone `phone`, which is not kept. Done when the answer arrives.
+    ///
+    /// # Errors
+    /// [`AdminError::InvalidPhone`]; [`AdminError::NoOfficialEngine`]; [`AdminError::Meta`]
+    /// (AR-721 for a telephone not on the test list).
+    pub async fn meta_test_send(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone: &str,
+    ) -> Result<(), AdminError> {
+        let phone = Phone::parse(phone).map_err(|_| AdminError::InvalidPhone)?;
+        let to = cloud::To::parse(phone.digits()).ok_or(AdminError::InvalidPhone)?;
+        let engine = meta::get(&self.pool, self.organization)
+            .await?
+            .ok_or(AdminError::NoOfficialEngine)?;
+        let test_number = engine.phone_number().ok_or(AdminError::NoOfficialEngine)?;
+        let key = engine
+            .access_key(vault)?
+            .ok_or(AdminError::NoOfficialEngine)?;
+        cloud::send(
+            transport,
+            &key,
+            &test_number,
+            &to,
+            &cloud::Outgoing::Text {
+                body: "This is a test message from Arauto. Answer it with any word.".to_owned(),
+                reply_to: None,
+            },
+        )
+        .await
+        .map(drop)
+        .map_err(|failure| AdminError::Meta(failure.code))
+    }
+
+    /// What Meta says of the phone number `phone_number_id` (mission 16): whether its code is
+    /// verified and whether it is on the Cloud API already.
+    ///
+    /// # Errors
+    /// [`AdminError::MetaFormat`]; [`AdminError::NoOfficialEngine`]; [`AdminError::Meta`].
+    pub async fn meta_phone_state(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone_number_id_text: &str,
+    ) -> Result<cloud::PhoneState, AdminError> {
+        let id = phone_number_id(phone_number_id_text)?;
+        let key = self.official_key(vault).await?;
+        cloud::phone_state(transport, &key, &id)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))
+    }
+
+    /// Asks Meta for the code of the phone number `phone_number_id`, before any number of the
+    /// hub has it (mission 16).
+    ///
+    /// # Errors
+    /// [`AdminError::MetaFormat`]; [`AdminError::NoOfficialEngine`]; [`AdminError::Meta`].
+    pub async fn meta_request_code_for(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone_number_id_text: &str,
+        method: CodeMethod,
+        language: &str,
+    ) -> Result<(), AdminError> {
+        let id = phone_number_id(phone_number_id_text)?;
+        let key = self.official_key(vault).await?;
+        cloud::request_code(transport, &key, &id, method, language)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))
+    }
+
+    /// Gives Meta the code of the phone number `phone_number_id` (mission 16).
+    ///
+    /// # Errors
+    /// [`AdminError::MetaFormat`]; [`AdminError::NoOfficialEngine`]; [`AdminError::Meta`].
+    pub async fn meta_verify_code_for(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone_number_id_text: &str,
+        typed: &str,
+    ) -> Result<(), AdminError> {
+        let code = VerificationCode::parse(typed)
+            .ok_or(AdminError::MetaFormat("the code has 6 digits"))?;
+        let id = phone_number_id(phone_number_id_text)?;
+        let key = self.official_key(vault).await?;
+        cloud::verify_code(transport, &key, &id, &code)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))
+    }
+
+    /// The last write of the move (mission 17): Meta registers the phone number id with the PIN,
+    /// and only then the number of WAHA `alias` becomes an official one, connected. A refusal of
+    /// Meta moves nothing: the number stays on WAHA as it was.
+    ///
+    /// # Errors
+    /// [`AdminError::MetaFormat`] for a PIN out of its format (nothing sent);
+    /// [`AdminError::Meta`] (nothing moved); what [`Self::official_move`] returns.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn official_register_and_move(
+        &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias_text: &str,
+        phone_number_id_text: &str,
+        typed_pin: &str,
+        erase: bool,
+        now: i64,
+    ) -> Result<(Number, WahaSession), AdminError> {
+        let pin = Pin::parse(typed_pin).ok_or(AdminError::MetaFormat("the PIN has 6 digits"))?;
+        let id = phone_number_id(phone_number_id_text)?;
+        let (found, _) = self.official_move_check(alias_text).await?;
+        // One move of a number at a time, from before Meta's register to after the write: the
+        // second one waits, then finds the number moved and registers nothing.
+        let mut lock = number::move_lock(&self.pool, self.organization, found.id).await?;
+        // And one move to a phone number id at a time, across numbers: the second one finds it
+        // taken below.
+        number::lock_phone_number_id(&mut lock, self.organization, id.as_str()).await?;
+        // Asked again under the locks, and before Meta is: a move the hub refuses registers
+        // nothing at Meta.
+        let (found, _) = self.official_move_check(alias_text).await?;
+        // A phone number id of another number: registering it would change that number's PIN.
+        if number::official_id_in_use(&self.pool, self.organization, id.as_str()).await? {
+            return Err(AdminError::PhoneNumberIdTaken);
+        }
+        let key = self.official_key(vault).await?;
+        // What Meta says of the phone number, checked here whatever the form said (mission 16):
+        // the telephone of the number, and a display name Meta did not decline.
+        let state = cloud::phone_state(transport, &key, &id)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))?;
+        let own = self.number_phone(vault, &found).await?;
+        if let Some(digits) = state.digits.as_deref() {
+            let digits: String = digits.chars().filter(char::is_ascii_digit).collect();
+            let same = crate::engine::Phone::parse(&digits).is_ok_and(|phone| phone.same_as(&own));
+            if !same {
+                return Err(AdminError::OtherTelephone);
+            }
+        }
+        if state.name_status.as_deref() == Some("DECLINED") {
+            return Err(AdminError::NameDeclined);
+        }
+        // Meta registers only a number whose code was verified (mission 16).
+        if state.code_verified == Some(false) {
+            return Err(AdminError::CodeNotVerified);
+        }
+        cloud::register(transport, &key, &id, &pin)
+            .await
+            .map_err(|failure| AdminError::Meta(failure.code))?;
+        drop(pin);
+        let (moved, left) = self
+            .official_move(vault, alias_text, phone_number_id_text, erase, now)
+            .await?;
+        drop(lock);
+        number::registered(
+            &self.pool,
+            &self.mark,
+            self.organization,
+            &self.admin,
+            moved.id,
+            now,
+        )
+        .await?;
+        let moved = number::by_alias(&self.pool, self.organization, &moved.alias)
+            .await?
+            .ok_or(AdminError::NoSuchNumber)?;
+        Ok((moved, left))
+    }
+
+    /// The write of the move: the number of WAHA `alias` becomes an official one, in the same
+    /// row, and the 0051 records that name its telephone go; then its session of WAHA is stopped,
+    /// or logged out and deleted with its history when `erase` says so. Only
+    /// [`Self::official_register_and_move`] runs it, after Meta registered the number: a move
+    /// never removes a record without a register.
+    ///
+    /// # Errors
+    /// [`AdminError::NoOfficialEngine`], [`AdminError::NoSuchNumber`],
+    /// [`AdminError::PhoneNumberIdTaken`];
+    /// [`AdminError::Restored`].
+    async fn official_move(
+        &self,
+        vault: &Vault,
+        alias_text: &str,
+        phone_number_id_text: &str,
+        erase: bool,
+        now: i64,
+    ) -> Result<(Number, WahaSession), AdminError> {
+        let alias = alias_of(alias_text)?;
+        let id = phone_number_id(phone_number_id_text)?;
+        let (moved, session) = number::move_to_official(
+            &self.pool,
+            &self.mark,
+            self.organization,
+            &self.admin,
+            &alias,
+            id.as_str(),
+            now,
+        )
+        .await?;
+        let moved = outcome(moved)?;
+        let Some(session) = session else {
+            return Ok((moved, WahaSession::None));
+        };
+        let left = match self.engine(vault).await {
+            Ok(engine) => {
+                let done = if erase {
+                    engine.client.log_out_and_delete(&session).await
+                } else {
+                    engine.client.stop(&session).await
+                };
+                match (done, erase) {
+                    (Ok(()), true) => WahaSession::Erased,
+                    (Ok(()), false) => WahaSession::Stopped,
+                    (Err(_), _) => WahaSession::NotReached,
+                }
+            }
+            Err(_) => WahaSession::NotReached,
+        };
+        Ok((moved, left))
+    }
+}

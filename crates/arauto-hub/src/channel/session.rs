@@ -83,9 +83,10 @@ use crate::repo::{self, RepoError};
 use crate::whatsapp;
 use crate::whatsapp::hermes_session::Keyed;
 
-/// The names of the tools `grants` release, as `session` and `tools` carry them.
-fn released_tools(grants: &Grants) -> ToolList {
-    let names = tools::released(grants)
+/// The names of the tools `grants` release in the protocol version `proto`, as `session` and
+/// `tools` carry them: a tool newer than the version agreed is not listed.
+fn released_tools(grants: &Grants, proto: u32) -> ToolList {
+    let names = tools::released_for(grants, proto)
         .map(tools::ToolSpec::tool_name)
         .collect();
     // The catalog has fewer than 64 tools, each once.
@@ -234,7 +235,7 @@ pub(crate) async fn serve(
     };
     let session = Message::Session(Session {
         hermes: start.name,
-        tools: released_tools(&grants),
+        tools: released_tools(&grants, record.proto),
         wake,
     });
     if link.enter_session(&session).await.is_err() {
@@ -566,7 +567,7 @@ impl Serving<'_> {
             return None;
         }
         let tools = Message::Tools(Tools {
-            tools: released_tools(&grants),
+            tools: released_tools(&grants, self.record.proto),
         });
         if self.link.send(&tools).await.is_err() {
             return Some(self.dropped());
@@ -813,6 +814,10 @@ async fn run_call(
         Ok(checked) => checked,
         Err(error) => return refusal(error.code()).into(),
     };
+    // A tool newer than the version agreed does not exist on this channel.
+    if checked.since() > proto {
+        return refusal(ErrorCode::Ar711).into();
+    }
     match checked {
         ToolCall::ArautoStatus => status(hub, organization, &standing).await.into(),
         // The access is read again at this call, inside: AR-701 when nothing releases it.

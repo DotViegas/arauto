@@ -44,6 +44,7 @@ use crate::vault::{MASTER_KEY_FILE, Vault, VaultError};
 pub mod access;
 pub mod link;
 pub mod meta;
+pub mod official;
 pub mod orders;
 pub mod org;
 pub mod panel;
@@ -286,6 +287,43 @@ pub enum AdminError {
          of ticking it"
     )]
     StepObserved,
+
+    /// The phone number id is already a number of this hub.
+    #[error("that phone number id is already a number of this hub")]
+    PhoneNumberIdTaken,
+
+    /// Meta says the phone number id is another telephone than the number's: nothing was sent.
+    #[error(
+        "Meta says that phone number id is another telephone than this number's: nothing was \
+         registered or moved"
+    )]
+    OtherTelephone,
+
+    /// Meta declined the display name of the phone number: nothing was sent.
+    #[error(
+        "Meta declined the display name of that phone number: change it in WhatsApp Manager \
+         first; nothing was registered or moved"
+    )]
+    NameDeclined,
+
+    /// Meta has not verified the code of the phone number: nothing was sent.
+    #[error(
+        "Meta has not verified the code of that phone number: ask for the code and type it \
+         first (`request-code`, `verify-code`); nothing was registered or moved"
+    )]
+    CodeNotVerified,
+
+    /// The number is not an official one.
+    #[error("that number is not a number of the official engine")]
+    NotOfficial,
+
+    /// Meta refused, or did not answer: the code of the catalog only, never Meta's text.
+    #[error("Meta refused it ({0})")]
+    Meta(arauto_protocol::errors::ErrorCode),
+
+    /// A PIN, a code or a phone number id out of its format. Nothing was sent.
+    #[error("{0}")]
+    MetaFormat(&'static str),
 }
 
 impl From<RepoError> for AdminError {

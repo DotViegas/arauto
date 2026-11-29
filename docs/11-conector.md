@@ -459,13 +459,14 @@ Hermes version or system.
   receives AR-401 instead of a mute error. What else stays frozen is in
   [14-protocolo-do-canal.md](14-protocolo-do-canal.md), section 5.1.
 - Since 18/11/2026 (decision 0051, proposal) the channel protocol is at version 2 and both programs speak versions 1 to 2: a connector installed before keeps working, and gets AR-705/AR-712 where a newer one gets AR-714, until the admin reconnects that Hermes.
+- Since 29/11/2026 ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal; built, covered by tests against a fake Meta and a fake Hermes, not tried on a real Hermes) the channel protocol is at **version 4** and the connector build is **0.3.0** (one minor up, as the bump policy says). Version 4 brings the tools `whatsapp_list_templates` and `whatsapp_send_template`, which only a Hermes with the verb send is told about, and the codes AR-716 to AR-722 ([14](14-protocolo-do-canal.md), section 5.1). A connector of version 3 or older keeps working with this hub: it is not told about the template tools and gets the nearest older code where a newer one would be sent. Every connector below 0.3.0 shows as outdated in the panel. A Hermes that uses official numbers must run the new connector.
 - In the first version of the project, updating is **reconnecting**: new block, accesses kept. There
   is no update pushed by the hub.
 
 ## 8. Message catalog
 
 Every message is fixed text, with no accents, and says what happened and who solves it. None
-carries a command to run. The text `keep_in_memory` of `arauto_status` is not a catalog message: it repeats the three approved lines, the third of which names a command (proposal, [decision 0047](decisoes/0047-notas-do-arauto-na-memoria.md)).
+carries a shell command to run. Naming a tool the Hermes already has is not a shell command: AR-717 names `whatsapp_send_template`. The text `keep_in_memory` of `arauto_status` is not a catalog message: it repeats the three approved lines, the third of which names a command (proposal, [decision 0047](decisoes/0047-notas-do-arauto-na-memoria.md)).
 
 | Code | When |
 |---|---|
@@ -514,6 +515,15 @@ carries a command to run. The text `keep_in_memory` of `arauto_status` is not a 
 | AR-712 | Message not found: it does not exist, is outside what this Hermes can use, or WhatsApp no longer allows it. |
 | AR-713 | The result of the sending is unknown: the message may have been sent. Read the chat before sending it again. |
 | AR-714 | (18/11/2026, decision 0051, proposal) The chat is the command channel of this Hermes, as the admin recorded it: Arauto does not write in it, and the Hermes replies through its own WhatsApp. Sent only on a connection of protocol version 2; every other Hermes gets AR-705 or AR-712. |
+| AR-715 | (24/11/2026, decision 0055, proposal) The file at that address could not be fetched: it is not a public https address, it is too large, or it did not answer in time. |
+| AR-716 | (29/11/2026, decision 0057, proposal) This action is not available on this number: its kind of WhatsApp connection (engine in arauto_status) does not offer it. (Since 29/11/2026, the Arquiteto's ruling R10.16: one code and one sentence for both directions, what an official number lacks and the two template tools on a WAHA number; the code and its meaning stay frozen.) |
+| AR-717 | This contact has not written in the last 24 hours, so only an approved template can reach them. Use whatsapp_send_template. |
+| AR-718 | That template cannot be sent: it does not exist in that language, is not approved, or is paused. List the templates again. |
+| AR-719 | This contact chose not to receive marketing messages from this number. Do not send marketing messages to them again. |
+| AR-720 | WhatsApp did not deliver this marketing message, to limit how many such messages a person receives. Sending again soon does not help. |
+| AR-721 | WhatsApp could not deliver to this contact: the telephone may not use WhatsApp. |
+| AR-722 | WhatsApp restricted this number or its account. Only the admin can solve it. |
+| `error_text` | (29/11/2026, decision 0057, proposal) Not a catalog message: a field the connector adds beside `error` in each message of `whatsapp_read_chat` and in `last_message` of `whatsapp_list_chats`, with the sentence of that code from this catalog, so the sentence is compiled into the connector and never comes from the hub (principle 6). A value the hub puts under that name is removed, and an unknown code gets none. |
 
 The sentence of each code, in English, is compiled into the connector.
 

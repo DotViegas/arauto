@@ -16,8 +16,9 @@
 //! | `panel_session` | every session of the panel, closed or not | its `expires_at`: past it no session is served |
 //! | `sent_message` | every record of a message a Hermes sent through Arauto (decision 0054, section 7) | its `purge_at`, written with the row: the sending plus the days of `retention` |
 //! | `media_link` | every short-lived address of the file of a message (decision 0055), served or not | its `expires_at`: the end of the address |
-//! | `meta_event` | every event of Meta's webhook (decision 0057): nothing reads them yet | `received_at` |
+//! | `meta_event` | every event of Meta's webhook (decision 0057): handled in the write that records it | `processed_at`; one never handled, 14 days after `received_at` |
 //! | `meta_event_key` | every digest of what made an event of Meta one | `seen_at`, the first time it was seen |
+//! | `message_archive` | every message of an official number (decision 0057, criteria C7) | its `purge_at`, written with the row: the message plus the days of `retention` |
 //!
 //! A deadline has passed when the time of the hub **reached** it, as in [`super::sweep`]. A
 //! table without a row in `retention` is left as it is.
@@ -68,16 +69,19 @@ pub enum Target {
     SentMessages,
     /// `media_link`: the short-lived addresses of files, the days after their end.
     MediaLinks,
-    /// `meta_event`: the events of Meta's webhook, the days after they arrived, handled or not:
+    /// `meta_event`: the events of Meta's webhook, the days after they were handled; one never
+    /// handled, 14 days after it arrived. The text below the variant says so too:
     /// nothing reads them yet (decision 0057, first part).
     MetaEvents,
     /// `meta_event_key`: what made an event of Meta one, the days after it was first seen.
     MetaEventKeys,
+    /// `message_archive`: the messages of official numbers, past their own `purge_at`.
+    MessageArchive,
 }
 
 impl Target {
     /// Every target, in the order of a run: the messages before the threads they leave empty.
-    pub const ALL: [Target; 13] = [
+    pub const ALL: [Target; 14] = [
         Target::PeerMessages,
         Target::EmptyThreads,
         Target::ToolCalls,
@@ -91,6 +95,7 @@ impl Target {
         Target::MediaLinks,
         Target::MetaEvents,
         Target::MetaEventKeys,
+        Target::MessageArchive,
     ];
 
     /// The row of `retention` whose days this target keeps.
@@ -109,6 +114,7 @@ impl Target {
             Target::MediaLinks => "media_link",
             Target::MetaEvents => "meta_event",
             Target::MetaEventKeys => "meta_event_key",
+            Target::MessageArchive => "message_archive",
         }
     }
 
@@ -129,6 +135,7 @@ impl Target {
             Target::MediaLinks => "media_link",
             Target::MetaEvents => "meta_event",
             Target::MetaEventKeys => "meta_event_key",
+            Target::MessageArchive => "message_archive",
         }
     }
 
@@ -136,7 +143,7 @@ impl Target {
     /// retention. A message carries its own time, `purge_at`: for it, the deadline is now.
     fn deadline(self, days: i64, now: i64) -> i64 {
         match self {
-            Target::PeerMessages | Target::SentMessages => now,
+            Target::PeerMessages | Target::SentMessages | Target::MessageArchive => now,
             _ => now.saturating_sub(days.saturating_mul(DAY_MS)),
         }
     }
@@ -227,9 +234,13 @@ impl Target {
                      LIMIT $3 FOR UPDATE SKIP LOCKED)"
             }
             Target::MetaEvents => {
+                // Handled: the days of retention after it was handled. Never handled: 14 days
+                // after it arrived, whatever the days of retention (12 days before the cut).
                 "DELETE FROM meta_event WHERE organization_id = $1 AND id IN ( \
                      SELECT id FROM meta_event \
-                     WHERE organization_id = $1 AND received_at <= $2 \
+                     WHERE organization_id = $1 \
+                       AND ((processed_at IS NOT NULL AND processed_at <= $2) \
+                            OR received_at <= $2 - 1036800000) \
                      LIMIT $3 FOR UPDATE SKIP LOCKED)"
             }
             Target::MetaEventKeys => {
@@ -237,6 +248,12 @@ impl Target {
                    AND (engine_id, key_digest) IN ( \
                      SELECT engine_id, key_digest FROM meta_event_key \
                      WHERE organization_id = $1 AND seen_at <= $2 \
+                     LIMIT $3 FOR UPDATE SKIP LOCKED)"
+            }
+            Target::MessageArchive => {
+                "DELETE FROM message_archive WHERE organization_id = $1 AND id IN ( \
+                     SELECT id FROM message_archive \
+                     WHERE organization_id = $1 AND purge_at <= $2 \
                      LIMIT $3 FOR UPDATE SKIP LOCKED)"
             }
         }
@@ -407,7 +424,8 @@ mod tests {
                 "sent_message",
                 "media_link",
                 "meta_event",
-                "meta_event_key"
+                "meta_event_key",
+                "message_archive"
             ]
         );
         // The threads follow the days of the messages that leave them empty.

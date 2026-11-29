@@ -371,7 +371,7 @@ async fn the_purge_goes_in_batches_of_at_most_the_size_it_is_given() {
             );
         }
     }
-    assert_eq!(asked, 17, "asked before each batch");
+    assert_eq!(asked, 18, "asked before each batch");
 
     // A batch that finds exactly its size is followed by one more.
     for _ in 0..10 {
@@ -562,8 +562,9 @@ async fn every_table_of_the_retention_is_purged_and_the_days_are_the_documented_
     let retention = purge::retention(world.pool()).await.unwrap();
     // `docs/15-mvp.md`, section 2, rule 11: messages 30 days, tool calls 7, resolved notices
     // 7, connections and unknown devices 90. The events of the engine come with their table,
-    // and so do the entry codes and the sessions of the panel. Meta's webhook events stay 14
-    // days, and what made each one stays 8: a day past the 7 after which an event is refused.
+    // and so do the entry codes and the sessions of the panel. Meta's webhook events stay 2 days
+    // after they were handled (14 when never handled), what made each one stays 8: a day past
+    // the 7 after which an event is refused; the archive of official numbers, 30.
     let days: Vec<(&str, Option<i64>)> = retention
         .tables()
         .map(|table| (table, retention.days(table)))
@@ -574,7 +575,8 @@ async fn every_table_of_the_retention_is_purged_and_the_days_are_the_documented_
             ("channel_connection", Some(90)),
             ("engine_event", Some(2)),
             ("media_link", Some(1)),
-            ("meta_event", Some(14)),
+            ("message_archive", Some(30)),
+            ("meta_event", Some(2)),
             ("meta_event_key", Some(8)),
             ("notice", Some(7)),
             ("panel_entry", Some(30)),

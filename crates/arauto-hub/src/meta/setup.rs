@@ -32,6 +32,9 @@ pub enum Step {
     AppSubscribed,
     /// A signed event arrived: Meta's "Test" button proves the app secret and the address.
     SignedEvent,
+    /// The test message of the guide was answered: the contact's answer to a message sent from
+    /// Meta's test number reached the hub (mission 8).
+    TestMessage,
     /// A payment method in the Meta account. The hub cannot see it: ticked.
     Payment,
     /// The display name of the number: set and not declined.
@@ -44,7 +47,7 @@ pub enum Step {
 
 impl Step {
     /// Every step, in the order the command shows them.
-    pub const ALL: [Step; 14] = [
+    pub const ALL: [Step; 15] = [
         Step::Portfolio,
         Step::App,
         Step::AppSecret,
@@ -55,6 +58,7 @@ impl Step {
         Step::Webhook,
         Step::AppSubscribed,
         Step::SignedEvent,
+        Step::TestMessage,
         Step::Payment,
         Step::DisplayName,
         Step::AppLive,
@@ -75,6 +79,7 @@ impl Step {
             Step::Webhook => "webhook",
             Step::AppSubscribed => "app_subscribed",
             Step::SignedEvent => "signed_event",
+            Step::TestMessage => "test_message",
             Step::Payment => "payment",
             Step::DisplayName => "display_name",
             Step::AppLive => "app_live",
@@ -102,6 +107,7 @@ impl Step {
             Step::Webhook => "The webhook address",
             Step::AppSubscribed => "The app receives the account's events",
             Step::SignedEvent => "A signed test event",
+            Step::TestMessage => "A test message answered",
             Step::Payment => "A payment method",
             Step::DisplayName => "The display name",
             Step::AppLive => "The app in Live mode",
@@ -189,7 +195,10 @@ mod tests {
 
     #[test]
     fn every_step_has_one_word_and_the_words_are_the_ones_of_the_migration() {
-        let migration = include_str!("../../migrations/0027_meta_cloud_setup.sql");
+        let migration = concat!(
+            include_str!("../../migrations/0027_meta_cloud_setup.sql"),
+            include_str!("../../migrations/0028_meta_cloud_numbers.sql")
+        );
         for step in Step::ALL {
             assert_eq!(Step::parse(step.as_str()), Some(step));
             assert!(

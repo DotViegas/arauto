@@ -1,9 +1,10 @@
 //! The canary of the secrets of the official engine (decision 0057, plan section 5): the access
 //! key and the app secret are saved in the panel, right and wrong; the checks run, with Meta
 //! refusing them with its own texts; a verify value is made and spent; Meta's webhook is called
-//! signed, unsigned, at a wrong handle and out of its time. With every line of the log of the
-//! process captured, none of the key, the app secret, the verify value, the webhook handle or a
-//! text of Meta may appear in it.
+//! signed, unsigned, at a wrong handle and out of its time; the file of a received message is
+//! downloaded and refused by each rule of its host. With every line of the log of the process
+//! captured, none of the key, the app secret, the verify value, the webhook handle, the address
+//! of a file or a text of Meta may appear in it.
 //!
 //! A binary of its own: the log of the process is captured from its first line, at every
 //! level, and no other test writes into it. Never Meta itself: the fake Meta of the kit.
@@ -315,6 +316,102 @@ async fn no_secret_of_the_official_engine_reaches_the_log() {
     )
     .await;
     get(&fixture, "/whatsapps/official?m=7", &session).await;
+
+    // The file of a received message (criteria R9): downloaded, then refused for each rule. Its
+    // address at Meta's media host is a secret of the file too.
+    secrets.push(("the address of a file".to_owned(), "hash=ATf-_x".to_owned()));
+    let key = arauto_hub::meta::ids::AccessKey::parse(GOOD_KEY).unwrap();
+    meta.with(|state| {
+        state.media.insert(
+            "880009".to_owned(),
+            ("application/pdf".to_owned(), b"%PDF-1.4 x".to_vec()),
+        );
+    });
+    let download = || arauto_hub::meta::cloud::download_media(&*meta, &key, "880009", 1024);
+    assert!(download().await.is_ok());
+    for change in [
+        (|state: &mut arauto_testkit::meta::MetaState| {
+            state.media_url = Some(
+                "https://evil.example/whatsapp_business/attachments/?mid=880009&ext=1&hash=ATf-_x"
+                    .to_owned(),
+            );
+        }) as fn(&mut arauto_testkit::meta::MetaState),
+        |state| state.media_status = Some(302),
+        |state| state.media_sha256 = Some("00".repeat(32)),
+        |state| state.media_size = Some(4096),
+    ] {
+        meta.with(|state| {
+            state.media_url = None;
+            state.media_status = None;
+            state.media_sha256 = None;
+            state.media_size = None;
+            change(state);
+        });
+        assert!(download().await.is_err());
+    }
+
+    // Mission 8: the test message to a telephone typed once (criterion 20: in no row, log or
+    // audit afterwards), to one Meta takes and to one off its test list.
+    let test_phone = "+447700900123";
+    spell_text("test telephone", test_phone, &mut secrets);
+    spell_text("test telephone digits", "447700900123", &mut secrets);
+    for refusal in [None, Some((400, 131_030))] {
+        meta.with(|state| state.refuse_messages = refusal);
+        post(
+            &fixture,
+            "/whatsapps/official/test-send",
+            cookie,
+            &format!("phone={}", form_value(test_phone)),
+        )
+        .await;
+    }
+    meta.with(|state| state.refuse_messages = None);
+    assert!(
+        meta.seen()
+            .iter()
+            .any(|seen| seen.target.ends_with("/messages") && seen.body.contains("447700900123")),
+        "the test message reached the fake Meta"
+    );
+
+    // The PIN of a number: typed for a register, right and wrong, and for a register again; the
+    // code of the number, wrong and right.
+    let pin = "246813";
+    spell_text("PIN", pin, &mut secrets);
+    let vault = arauto_hub::vault::Vault::open(&fixture.installation.data_dir).unwrap();
+    fixture
+        .admin
+        .official_add(
+            &vault,
+            "canary",
+            "+15550104567",
+            PHONE_NUMBER_ID,
+            fixture.now(),
+        )
+        .await
+        .unwrap();
+    for typed in ["24681", pin, pin] {
+        let _ = fixture
+            .admin
+            .official_register(&vault, &*meta, "canary", typed, fixture.now())
+            .await;
+    }
+    spell_text("code of the number", "654321", &mut secrets);
+    for code in ["654321", "123456"] {
+        let _ = fixture
+            .admin
+            .official_verify_code(&vault, &*meta, "canary", code)
+            .await;
+    }
+
+    // A contact Meta names only by its BSUID, and one it names by nothing the hub reads
+    // (criteria R11): the BSUID is in no log line.
+    let bsuid = "US.13491208655302741918";
+    spell_text("BSUID", bsuid, &mut secrets);
+    for (id, user) in [("wamid.CANARYB1", bsuid), ("wamid.CANARYB2", "us.not-one")] {
+        let event =
+            arauto_testkit::meta::contact_event(id, now_seconds(), "hi", None, Some(user), false);
+        webhook(&fixture, &path, &event, Some(signature(APP_SECRET, &event))).await;
+    }
 
     let log = String::from_utf8_lossy(&captured.0.lock().unwrap()).into_owned();
     assert!(

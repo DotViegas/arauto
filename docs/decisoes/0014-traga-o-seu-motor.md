@@ -20,3 +20,7 @@ Arauto does not embed or redistribute the engine. Whoever installs gives the add
 - The license, the cost and the risk of the engine belong to whoever installs it, and the project says so clearly.
 - The hub checks the version of the engine at start and reports when it is not a tested version.
 - A second adapter can be added without touching the core.
+
+## Update of 29/11/2026
+
+The second adapter this decision foresaw exists: the official WhatsApp API (Meta's Cloud API), as a second kind of engine ([decision 0057](0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built, covered by tests against a fake Meta, **not tried on a real Meta account**). It does not follow the rule of this decision in one point: nothing is brought by whoever installs, because the engine of that kind is a service run by Meta, reached by a fixed host with the keys the admin pastes once. The decision otherwise holds: Arauto does not embed or redistribute WAHA, and WAHA keeps its exact behaviour. The adapter's code is in the `meta` module of the hub and the tools choose by the kind of the number; the trait `WhatsappEngine` is unchanged. This decision's status does not change.

@@ -239,6 +239,64 @@ enum OfficialCommand {
         /// The step, by its word.
         step: String,
     },
+    /// The numbers of the official engine: add one, its code, register it, or move one from
+    /// WAHA.
+    Number {
+        #[command(subcommand)]
+        command: OfficialNumberCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum OfficialNumberCommand {
+    /// Adds a number Meta already has (added in Meta's screens): unpaired until it is
+    /// registered.
+    Add {
+        /// The alias the Hermes know it by.
+        alias: String,
+        /// Its telephone, with the country code.
+        #[arg(long)]
+        phone: String,
+        /// The Phone number ID Meta shows for it.
+        #[arg(long = "phone-number-id")]
+        phone_number_id: String,
+    },
+    /// Asks Meta to send the code of the number to its telephone, by SMS or a voice call.
+    RequestCode {
+        /// The alias.
+        alias: String,
+        /// By a voice call instead of an SMS.
+        #[arg(long)]
+        voice: bool,
+        /// The language of the message, like pt_BR.
+        #[arg(long, default_value = "en_US")]
+        language: String,
+    },
+    /// Gives Meta the code the telephone got, read from the terminal.
+    VerifyCode {
+        /// The alias.
+        alias: String,
+    },
+    /// Registers the number on Meta's Cloud API with its two-step PIN, read from the terminal
+    /// and never kept. Again after Meta approves a new display name, with the same PIN.
+    Register {
+        /// The alias.
+        alias: String,
+    },
+    /// Moves a number of WAHA to the official engine: the same alias, accesses and chats. Meta
+    /// registers the phone number id first, with the two-step PIN read from the terminal; only
+    /// then the number moves, and the records of who gives a Hermes orders that name its
+    /// telephone are removed in the same write. A refusal of Meta moves nothing.
+    Move {
+        /// The alias of the number of WAHA.
+        alias: String,
+        /// The Phone number ID Meta gave the number once it was added there.
+        #[arg(long = "phone-number-id")]
+        phone_number_id: String,
+        /// Logs the session of WAHA out and deletes it with its history, instead of stopping it.
+        #[arg(long = "erase-engine-history")]
+        erase_engine_history: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -1207,6 +1265,68 @@ async fn run_official(
             session.meta_tick(step, now).await?;
             meta::ticked(step)
         }
+        OfficialCommand::Number { command } => match command {
+            OfficialNumberCommand::Add {
+                alias,
+                phone,
+                phone_number_id,
+            } => meta::official_number(
+                &session
+                    .official_add(&vault, &alias, &phone, &phone_number_id, now)
+                    .await?,
+                "Added",
+            ),
+            OfficialNumberCommand::RequestCode {
+                alias,
+                voice,
+                language,
+            } => {
+                let method = if voice {
+                    arauto_hub::meta::cloud::CodeMethod::Voice
+                } else {
+                    arauto_hub::meta::cloud::CodeMethod::Sms
+                };
+                session
+                    .official_request_code(&vault, &graph, &alias, method, &language)
+                    .await?;
+                meta::asked("Meta is sending the code to the telephone.")
+            }
+            OfficialNumberCommand::VerifyCode { alias } => {
+                let typed = read_secret("Type the code the telephone got and press Enter: ")?;
+                session
+                    .official_verify_code(&vault, &graph, &alias, &typed)
+                    .await?;
+                meta::asked("Meta verified the number.")
+            }
+            OfficialNumberCommand::Register { alias } => {
+                let typed = read_secret("Type the two-step PIN (6 digits) and press Enter: ")?;
+                meta::official_number(
+                    &session
+                        .official_register(&vault, &graph, &alias, &typed, now)
+                        .await?,
+                    "Registered",
+                )
+            }
+            OfficialNumberCommand::Move {
+                alias,
+                phone_number_id,
+                erase_engine_history,
+            } => {
+                let typed = read_secret("Type the two-step PIN (6 digits) and press Enter: ")?;
+                let (moved, left) = session
+                    .official_register_and_move(
+                        &vault,
+                        &graph,
+                        &alias,
+                        &phone_number_id,
+                        &typed,
+                        erase_engine_history,
+                        now,
+                    )
+                    .await?;
+                meta::moved(&moved, left)
+            }
+        },
     })
 }
 

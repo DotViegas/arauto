@@ -1,7 +1,7 @@
 //! The guided setup of the official engine (Meta's Cloud API, decision 0057) in the panel: one
 //! window over the list of the numbers, with the stages on top, one bar per mission, and the
-//! mission itself. This part has the missions 0 to 12; the test message (mission 8) and the
-//! move (13 to 18) come with the sending engine.
+//! mission itself: the missions 0 to 12 set Meta up, the test message (mission 8) proves it
+//! sends and receives, and the missions 13 to 18 move a number from WAHA to the official API.
 //!
 //! | Address | What it does |
 //! |---|---|
@@ -13,16 +13,33 @@
 //! | `POST /whatsapps/official/verify` | `webhook`: a new verify value, shown once, here |
 //! | `POST /whatsapps/official/subscribe` | `subscribe-app` |
 //! | `POST /whatsapps/official/tick` | `tick STEP` |
+//! | `POST /whatsapps/official/test-send` | the test message of mission 8 |
+//! | `POST /whatsapps/official/templates-refresh` | the templates, read from Meta (mission 13) |
+//! | `POST /whatsapps/official/move-check` | the confirmation asked before the move (mission 14) |
+//! | `POST /whatsapps/official/move-confirm` | the confirmation, with the alias typed (mission 14) |
+//! | `POST /whatsapps/official/deleted` | "I deleted the WhatsApp account", and the wait (mission 15) |
+//! | `POST /whatsapps/official/phone-check` | what Meta says of the phone number id (mission 16) |
+//! | `POST /whatsapps/official/request-code` | Meta sends the code to the phone (mission 16) |
+//! | `POST /whatsapps/official/verify-code` | the code typed, given to Meta (mission 16) |
+//! | `POST /whatsapps/official/register` | Meta registers the number, then it moves (mission 17) |
+//! | `POST /whatsapps/official/answer` | the answer to the real message (mission 18) |
+//! | `POST /whatsapps/official/number-refresh` | the templates, from the Actions window of an official number |
+//! | `POST /whatsapps/official/register-again` | the PIN again, after a new display name is approved |
 //!
 //! Every write is the function the command calls, with the same rules and the same audit. A
 //! `GET` only reads: it never asks Meta. The access key and the app secret are typed in
 //! write-only fields and never written back, not even masked; the verify value is the one short
-//! value shown, once, in the answer of the `POST` that made it. What Meta answered by name (an
+//! value shown, once, in the answer of the `POST` that made it. The two-step PIN and the code
+//! Meta sends to the phone are typed in write-only fields, given to Meta in their one call and
+//! never written back. The alias and the phone number id the move carries from one mission to
+//! the next are no secrets: they travel in the address. What Meta answered by name (an
 //! app, an account) is shown in that answer only: a guide opened later says the same without
 //! the names, because nothing of them is stored.
 
 use std::sync::Arc;
 
+use arauto_protocol::errors::ErrorCode;
+use arauto_protocol::names::NumberAlias;
 use axum::body::Body;
 use axum::http::request::Parts;
 use axum::http::{Method, Response, StatusCode};
@@ -33,25 +50,35 @@ use super::text::{Lang, k, tr};
 use super::view::{self, OfficialLine, Over};
 use super::{PanelState, data, http, session_of};
 use crate::admin::meta::{Guide, PastedIds};
+use crate::admin::official::WahaSession;
 use crate::admin::{self, AdminError};
 use crate::channel::Hub;
+use crate::core::number::NumberState;
 use crate::db::ResolvedOrg;
 use crate::meta::checks::Finding;
+use crate::meta::cloud::CodeMethod;
 use crate::meta::ids::{AccessKey, AppSecret, IdField, MetaId, VERIFY_VALUE_VALIDITY_MS};
 use crate::meta::sentences::{Found, ResultKey, for_paste};
 use crate::meta::setup::{Step, StepState};
 use crate::repo::RepoError;
 use crate::repo::meta::Issued;
+use crate::repo::meta_template::Template;
 use crate::repo::panel::PanelSession;
 
 /// How many missions the whole guide has, in the panel's numbers.
 pub(super) const MISSIONS: usize = 18;
 
-/// The last mission of this part.
-const LAST_HERE: usize = 12;
+/// The last mission before the move: from the next one, a number of WAHA is chosen.
+const LAST_SETUP: usize = 13;
 
-/// The mission that sends a test message: it needs the sending engine.
-const TEST_MESSAGE: usize = 8;
+/// The mission that asks for the number to move.
+const CHOOSE: usize = 14;
+
+/// How long Meta needs after the account is deleted on the phone before the number is free.
+const FREE_AFTER_MS: i64 = 5 * 60 * 1000;
+
+/// How long the last mission waits for a real message before it says nothing arrived.
+const MESSAGE_WAIT_MS: i64 = 2 * 60 * 1000;
 
 /// The day the Meta screens of the guide were last walked (requirements 3.1).
 const SCREENS_CHECKED: &str = "2026-11-28";
@@ -120,8 +147,63 @@ fn failed_step(guide: &Guide, step: Step) -> bool {
     guide.state(step).0 == StepState::ObservedFailed
 }
 
-/// Whether mission `n` is done: what the hub saw, or what the admin ticked where the hub
-/// cannot see. An id is done once saved and until a check finds it wrong.
+/// What the missions 13 to 18 read besides the guide: the cache of the templates, the numbers
+/// that can move, and the number the move carries from one mission to the next. Nothing of it
+/// is a secret.
+#[derive(Debug, Default)]
+struct Move {
+    /// The templates of the cache, and when Meta was last asked for them.
+    templates: Vec<Template>,
+    templates_at: Option<i64>,
+    /// The aliases of the numbers of WAHA that can move.
+    candidates: Vec<String>,
+    /// The number chosen: its alias.
+    alias: Option<String>,
+    /// What the check of the move says of it, when one is chosen.
+    check: Option<Result<(), Block>>,
+    /// The Hermes whose record of who gives it orders names the chosen number (decision 0051):
+    /// the move ends those WhatsApp command chats, and the window that asks names them.
+    orders: Vec<crate::repo::orders::NamedRecord>,
+    /// Whether the chosen number is an official one already, and since when.
+    moved_at: Option<i64>,
+    /// The phone number id typed in mission 16 or carried to mission 17.
+    pnid: Option<String>,
+    /// The instant the address carries: the deletion on the phone (mission 15) or the move
+    /// (mission 18).
+    since: Option<i64>,
+    /// The telephone typed in mission 8, that is no secret and is not kept.
+    phone: Option<String>,
+    /// The telephone of the number chosen to move, as the list shows it.
+    alias_phone: Option<String>,
+    /// The chat of the newest message a contact wrote after the move (mission 18).
+    inbound: Option<uuid::Uuid>,
+}
+
+/// Why the number cannot move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Block {
+    /// It is no number of WAHA of this hub.
+    NoSuchNumber,
+}
+
+impl Move {
+    /// Whether a template can be sent now: approved, and one this version can send.
+    fn sendable(&self) -> bool {
+        self.templates.iter().any(Template::sendable)
+    }
+
+    /// The chosen number, when the check lets it move.
+    fn ready(&self) -> Option<&str> {
+        match (&self.alias, &self.check) {
+            (Some(alias), Some(Ok(()))) => Some(alias),
+            _ => None,
+        }
+    }
+}
+
+/// Whether mission `n` of the setup is done: what the hub saw, or what the admin ticked where
+/// the hub cannot see. An id is done once saved and until a check finds it wrong. The missions
+/// of the move are known by [`done_at`].
 pub(super) fn mission_done(guide: &Guide, n: usize) -> bool {
     let Some(engine) = guide.engine.as_ref() else {
         return n == 0;
@@ -146,6 +228,8 @@ pub(super) fn mission_done(guide: &Guide, n: usize) -> bool {
                 && done_step(guide, Step::AppSubscribed)
                 && done_step(guide, Step::SignedEvent)
         }
+        // The contact's answer arrived by the webhook (R7.7).
+        8 => done_step(guide, Step::TestMessage),
         9 => done_step(guide, Step::Payment),
         10 => done_step(guide, Step::AppLive),
         11 => done_step(guide, Step::DisplayName),
@@ -160,35 +244,45 @@ pub(super) fn mission_done(guide: &Guide, n: usize) -> bool {
     }
 }
 
-/// Whether the guide goes past mission `n`: done, or the test message, which this part does
-/// not send.
-fn passable(guide: &Guide, n: usize) -> bool {
-    n == TEST_MESSAGE || mission_done(guide, n)
+/// Whether mission `n` up to the last of the setup is done, the template of mission 13 included.
+fn setup_done(guide: &Guide, mv: &Move, n: usize) -> bool {
+    match n {
+        LAST_SETUP => mv.sendable(),
+        _ => mission_done(guide, n),
+    }
 }
 
-/// The mission the guide opens at: the first one of this part not done; the last one of this
-/// part when all are. Mission 0 while there is no official engine yet.
-pub(super) fn resume_at(guide: &Guide) -> usize {
+/// The mission the guide opens at: the first one of the setup not done; the first of the move
+/// when all are. Mission 0 while there is no official engine yet.
+fn resume_at(guide: &Guide, mv: &Move) -> usize {
     if guide.engine.is_none() {
         return 0;
     }
-    (1..=LAST_HERE)
-        .find(|n| !passable(guide, *n))
-        .unwrap_or(LAST_HERE)
+    (1..=LAST_SETUP)
+        .find(|n| !setup_done(guide, mv, *n))
+        .unwrap_or(CHOOSE)
 }
 
-/// The mission shown for `asked`: one of this part whose earlier missions are all passed;
-/// anything else opens where the guide resumes.
-fn shown(guide: &Guide, asked: Option<usize>) -> usize {
-    match asked {
-        Some(n) if n <= LAST_HERE && (1..n).all(|before| passable(guide, before)) => n,
-        _ => resume_at(guide),
-    }
-}
-
-/// How many missions are done.
-fn done_count(guide: &Guide) -> usize {
-    (1..=MISSIONS).filter(|n| mission_done(guide, *n)).count()
+/// The mission shown for `asked`: one whose earlier missions are all done; a mission of the move
+/// only with what it carries (the number, the phone number id), else where the guide resumes.
+fn shown(guide: &Guide, mv: &Move, asked: Option<usize>) -> usize {
+    let resume = resume_at(guide, mv);
+    let Some(n) = asked else {
+        return resume;
+    };
+    let reachable = match n {
+        0..=CHOOSE => (1..n).all(|before| setup_done(guide, mv, before)),
+        // Past the choice: the setup is done and the number is chosen, and still of WAHA.
+        15 | 16 => resume == CHOOSE && mv.ready().is_some(),
+        17 => {
+            resume == CHOOSE
+                && ((mv.ready().is_some() && mv.pnid.is_some())
+                    || (mv.alias.is_some() && mv.moved_at.is_some()))
+        }
+        18 => resume == CHOOSE && mv.alias.is_some() && mv.moved_at.is_some(),
+        _ => false,
+    };
+    if reachable { n } else { resume }
 }
 
 // ------------------------------------------------------------------ the closed table, translated
@@ -221,6 +315,9 @@ const fn template(key: ResultKey) -> &'static str {
         ),
         ResultKey::SignedEventReceived => {
             k("Arauto received a signed event from Meta: the app secret and the address work.")
+        }
+        ResultKey::TestMessageAnswered => {
+            k("Your answer arrived in Arauto: Meta delivers this number's messages to the hub.")
         }
         ResultKey::DisplayNameApproved => k("The display name is set ({status})."),
         ResultKey::DisplayNamePending => k(
@@ -356,6 +453,7 @@ const fn step_title(step: Step) -> &'static str {
         Step::Webhook => k("The webhook address"),
         Step::AppSubscribed => k("The app receives the account's events"),
         Step::SignedEvent => k("A signed test event"),
+        Step::TestMessage => k("A test message answered"),
         Step::Payment => k("A payment method"),
         Step::DisplayName => k("The display name"),
         Step::AppLive => k("The app in Live mode"),
@@ -466,6 +564,51 @@ enum Said {
     /// The confirmation asked before the hub subscribes the app at Meta, with what Meta lists
     /// now; `true` when the box was left unticked.
     ConfirmSubscribe(Finding, bool),
+    /// The test message left (mission 8): now the contact answers it.
+    Sent,
+    /// Meta refused a call: its code, as the catalog of the hub names it.
+    Meta(ErrorCode),
+    /// The templates were just read from Meta (mission 13).
+    Templates,
+    /// The window that asks before the move (mission 14); what the last answer lacked.
+    ConfirmMove(Lacks),
+    /// What Meta says of the phone number id (mission 16).
+    Phone(Seen),
+    /// Meta sent the code to the phone (mission 16).
+    CodeSent,
+    /// Meta refused the code typed (mission 16).
+    CodeRefused(ErrorCode),
+    /// Meta registered the number and it moved (mission 17): what was left of its session.
+    Moved(WahaSession),
+    /// Meta refused the registration (mission 17): nothing moved.
+    RegisterRefused(ErrorCode),
+    /// The answer to the real message left (mission 18).
+    Answered,
+    /// Meta registered an official number again (its Actions window).
+    Registered,
+}
+
+/// What the confirmation of the move did not have.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Lacks {
+    /// The alias typed was not the alias of the number.
+    alias: bool,
+    /// The box was left unticked.
+    tick: bool,
+}
+
+/// What Meta says of the phone number id, as the mission reads it.
+#[derive(Debug, PartialEq, Eq)]
+enum Seen {
+    /// The number is the right one and may be registered; `true` while Meta has not approved
+    /// the display name (a notice, not a block).
+    Found(bool),
+    /// Meta declined the display name.
+    Declined,
+    /// It is another telephone: what Meta shows, and the telephone of the number, as `+digits`.
+    Other(String, String),
+    /// Meta has not verified that the number is the admin's.
+    NotVerified,
 }
 
 /// Everything a mission writes from.
@@ -476,9 +619,27 @@ struct Page<'a> {
     /// The admin asked to replace a key that is set.
     replace: bool,
     now: i64,
+    /// What the missions of the move carry.
+    mv: &'a Move,
 }
 
 impl Page<'_> {
+    /// Whether mission `m` is done, seen from this page: the setup by what the hub saw, the
+    /// missions of the move by where the admin is in them.
+    fn done(&self, m: usize) -> bool {
+        match m {
+            0..=LAST_SETUP => setup_done(self.guide, self.mv, m),
+            14..=16 => m < self.n,
+            17 => m < self.n || self.mv.moved_at.is_some(),
+            _ => matches!(self.said, Said::Answered),
+        }
+    }
+
+    /// How many missions are done.
+    fn done_count(&self) -> usize {
+        (1..=MISSIONS).filter(|n| self.done(*n)).count()
+    }
+
     fn engine(&self) -> Option<&crate::repo::meta::MetaEngine> {
         self.guide.engine.as_ref()
     }
@@ -514,6 +675,14 @@ impl Page<'_> {
                 );
             }
             Said::Sentence(sentence) => line(html, "m-result bad", sentence),
+            Said::Meta(code) => {
+                html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
+                    .fill(
+                        template(ResultKey::MetaRefusedCode),
+                        &[("code", Arg::Text(code.as_str()))],
+                    )
+                    .raw("</span></p>");
+            }
             _ => {}
         }
     }
@@ -1530,12 +1699,6 @@ fn mission_7(html: &mut Html, page: &Page<'_>) {
     );
 }
 
-fn mission_8(html: &mut Html) {
-    html.raw("<p class=\"m-back\">")
-        .t(k("The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it."))
-        .raw("</p>");
-}
-
 fn mission_9(html: &mut Html, page: &Page<'_>) {
     html.raw("<p>")
         .t(k("Meta charges for messages that start a conversation. Without a payment method, Meta refuses them."))
@@ -1738,10 +1901,858 @@ fn mission_12(html: &mut Html, page: &Page<'_>) {
     );
 }
 
+// ------------------------------------------------------------------ the test message and the move
+
+/// The address of mission `n`, carrying what the move carries: the number, the phone number id
+/// and an instant. All three were parsed when they came in, so none needs escaping in a query.
+fn go(n: usize, alias: Option<&str>, pnid: Option<&str>, since: Option<i64>) -> String {
+    let mut to = format!("/whatsapps/official?m={n}");
+    if let Some(alias) = alias {
+        to.push_str("&alias=");
+        to.push_str(alias);
+    }
+    if let Some(pnid) = pnid {
+        to.push_str("&pnid=");
+        to.push_str(pnid);
+    }
+    if let Some(since) = since {
+        to.push_str("&since=");
+        to.push_str(&since.to_string());
+    }
+    to
+}
+
+/// A link that looks like a button.
+fn link_button(html: &mut Html, to: &str, primary: bool, label: &'static str) {
+    html.raw(if primary {
+        "<a class=\"button primary\" href=\""
+    } else {
+        "<a class=\"button\" href=\""
+    })
+    .text(to)
+    .raw("\">")
+    .t(label)
+    .raw("</a>");
+}
+
+/// A hidden field of a form: what the move carries, never a secret.
+fn hidden(html: &mut Html, name: &'static str, value: &str) {
+    html.raw("<input type=\"hidden\" name=\"")
+        .raw(name)
+        .raw("\" value=\"")
+        .text(value)
+        .raw("\">");
+}
+
+/// A sentence with `{alias}` in it, as a line of a result.
+fn alias_line(html: &mut Html, class: &'static str, sentence: &'static str, alias: &str) {
+    html.raw("<p class=\"")
+        .raw(class)
+        .raw("\" role=\"status\"><span>")
+        .fill(sentence, &[("alias", Arg::Strong(alias))])
+        .raw("</span></p>");
+}
+
+/// One line of a list of what is ready: a class of `.steps` and the sentence.
+fn ready_line(html: &mut Html, class: &'static str, sentence: &'static str) {
+    html.raw("<li class=\"")
+        .raw(class)
+        .raw("\"><span>")
+        .t(sentence)
+        .raw("</span></li>");
+}
+
+const TEST_LIST: &str = k(
+    "Meta's test number writes only to phones on its test list. Add your phone in To, on API Setup, then send again.",
+);
+
+fn mission_8(html: &mut Html, page: &Page<'_>) {
+    let done = mission_done(page.guide, 8);
+    let sent = matches!(page.said, Said::Sent);
+    where_(
+        html,
+        k("Open the app's API Setup"),
+        &app_url(page, ""),
+        |html| {
+            step(
+                html,
+                k(
+                    "{a} → {b}: add your own phone. WhatsApp sends a code to it; type the code there.",
+                ),
+                &[k("Meta|API Setup"), k("Meta|To")],
+            );
+            step(html, k("Come back here."), &[]);
+        },
+    );
+    section(html, k("Send from Arauto"), |html| {
+        let bad = matches!(page.said, Said::Sentence(TEST_LIST));
+        mission_form(html, "/whatsapps/official/test-send", page.n);
+        html.raw("<div class=\"m-row\"><div class=\"field\"><label for=\"f-me\">")
+            .t(k("Your phone (the one on Meta's test list)"))
+            .raw("</label><input id=\"f-me\" name=\"phone\" class=\"tel\" inputmode=\"tel\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"32\" required value=\"")
+            .text(page.mv.phone.as_deref().unwrap_or_default())
+            .raw("\"")
+            .raw(if bad { " aria-invalid=\"true\"" } else { "" })
+            .raw("></div>");
+        button(html, !done && !sent, k("Send test message"));
+        html.raw("</div></form>");
+        page.refusal(html);
+        if sent {
+            html.raw("<ul class=\"steps\" role=\"status\">");
+            ready_line(
+                html,
+                "ok",
+                k("Meta took the test message from its test number."),
+            );
+            ready_line(
+                html,
+                "waiting",
+                k("Now answer it on your phone with any word."),
+            );
+            html.raw("</ul>");
+        }
+        if done {
+            page.step_line(html, Step::TestMessage, None);
+        }
+    });
+    proof(
+        html,
+        "get-started",
+        k("The proof that everything works: Arauto sends, Meta delivers, your answer comes back."),
+        k("A short message from Meta's test number."),
+    );
+}
+
+/// The state of a template, as the table says it: its tone and its sentence.
+fn template_state(html: &mut Html, template: &Template) {
+    let (class, sentence) = match (template.status.as_str(), template.usable) {
+        ("APPROVED", true) => ("state", Some(k("Approved"))),
+        ("APPROVED", false) => (
+            "state idle",
+            Some(k("Approved, but this version cannot send it")),
+        ),
+        ("PENDING" | "IN_APPEAL", _) => ("state wait", Some(k("Meta is reviewing"))),
+        ("REJECTED", _) => ("state bad", Some(k("Rejected"))),
+        ("PAUSED", _) => ("state wait", Some(k("Paused"))),
+        ("DISABLED", _) => ("state bad", Some(k("Disabled"))),
+        _ => ("state idle", None),
+    };
+    html.raw("<span class=\"").raw(class).raw("\">");
+    match sentence {
+        Some(sentence) => html.t(sentence),
+        None => html.text(&template.status),
+    };
+    html.raw("</span>");
+}
+
+fn mission_13(html: &mut Html, page: &Page<'_>) {
+    let mv = page.mv;
+    let sendable = mv.sendable();
+    html.raw("<p>")
+        .t(k("The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates."))
+        .raw("</p>");
+    section(html, k("Templates Meta has for this account"), |html| {
+        if mv.templates.is_empty() {
+            line(
+                html,
+                "m-result idle",
+                k("No template yet. When the template system creates one, it shows here."),
+            );
+        } else {
+            html.raw(
+                "<div class=\"frame\"><table class=\"list tpl\"><thead><tr><th scope=\"col\">",
+            )
+            .t(k("Name"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("State"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("Language"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("Category"))
+            .raw("</th></tr></thead><tbody>");
+            for template in &mv.templates {
+                html.raw("<tr><td class=\"mono\">")
+                    .text(&template.name)
+                    .raw("</td><td>");
+                template_state(html, template);
+                html.raw("</td><td class=\"mono\">")
+                    .text(&template.language)
+                    .raw("</td><td>")
+                    .text(&template.category)
+                    .raw("</td></tr>");
+            }
+            html.raw("</tbody></table></div>");
+        }
+        if let Some(at) = mv.templates_at {
+            html.raw("<p class=\"hint\">")
+                .fill(
+                    k("The list was read from Meta {when}."),
+                    &[("when", Arg::Time(at))],
+                )
+                .raw("</p>");
+        }
+        page.refusal(html);
+        html.raw("<form method=\"post\" action=\"/whatsapps/official/templates-refresh\"><input type=\"hidden\" name=\"m\" value=\"13\">");
+        button(html, !sendable, k("Refresh from Meta"));
+        html.raw("</form>");
+        for rejected in mv
+            .templates
+            .iter()
+            .filter(|template| template.status == "REJECTED")
+        {
+            html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
+                .fill(
+                    k("Meta rejected {name}. The template system must change it and send it again."),
+                    &[("name", Arg::Strong(&rejected.name))],
+                )
+                .raw("</span></p>");
+        }
+        if !sendable && !mv.templates.is_empty() {
+            line(
+                html,
+                "m-result wait",
+                k("No approved template yet. The next mission opens when Meta approves one."),
+            );
+        }
+    });
+    proof(
+        html,
+        "templates/template-review",
+        k("A fixed message Meta approves beforehand. Only templates may start a conversation."),
+        k("A name, a language and a state."),
+    );
+}
+
+/// What stands between the admin and the move, one line for each, as the hub sees it.
+fn ready_list(html: &mut Html, guide: &Guide, mv: &Move) {
+    let seen = |class_done: &'static str, done: bool| if done { class_done } else { "waiting" };
+    html.raw("<ul class=\"steps\" role=\"status\">");
+    ready_line(
+        html,
+        seen("ok", mission_done(guide, 4) && mission_done(guide, 5)),
+        k("Keys and app secret accepted by Meta (missions 4, 5)."),
+    );
+    ready_line(
+        html,
+        seen("ok", mission_done(guide, 7)),
+        k("Webhook connected and tested (mission 7)."),
+    );
+    ready_line(
+        html,
+        seen("ok", mission_done(guide, 8)),
+        k("Test message sent and answered (mission 8)."),
+    );
+    ready_line(
+        html,
+        seen("ticked", mission_done(guide, 9)),
+        k("Payment method: you said it is done (mission 9)."),
+    );
+    ready_line(
+        html,
+        seen("ticked", mission_done(guide, 10)),
+        k("App published: you said it is done (mission 10)."),
+    );
+    ready_line(
+        html,
+        "notice",
+        k("Display name: Meta checks it when the number is added; you can go on (mission 11)."),
+    );
+    ready_line(
+        html,
+        seen("ok", mv.sendable()),
+        k("Campaign template approved (mission 13)."),
+    );
+    html.raw("</ul><p class=\"hint\">")
+        .t(k("Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you."))
+        .raw("</p>");
+}
+
+/// The window that asks, before the move: what it does, the alias typed, a box to tick.
+/// The WhatsApp command chats the move ends (decision 6 of the user): each Hermes whose record
+/// names the number, and how. Nothing is removed before the move is confirmed.
+fn orders_ended(html: &mut Html, orders: &[crate::repo::orders::NamedRecord]) {
+    if orders.is_empty() {
+        return;
+    }
+    html.raw("<div class=\"warnings\"><p><b>")
+        .t(k(
+            "These WhatsApp command chats end with the move, and Arauto stops protecting them:",
+        ))
+        .raw("</b></p><ul>");
+    for named in orders {
+        let who = [("hermes", Arg::Strong(named.hermes.as_str()))];
+        html.raw("<li>");
+        if named.bridge {
+            html.fill(
+                k("{hermes}: its own WhatsApp runs on this number. Its record of who gives it orders is removed; it then takes orders from another Hermes by notes."),
+                &who,
+            );
+        } else {
+            html.fill(
+                k("{hermes}: this number gives it orders on WhatsApp. This number leaves its record."),
+                &who,
+            );
+        }
+        html.raw("</li>");
+    }
+    html.raw("</ul></div>");
+}
+
+fn confirm_move(
+    html: &mut Html,
+    alias: &str,
+    lacks: Lacks,
+    orders: &[crate::repo::orders::NamedRecord],
+) {
+    let back = format!("{}#start-move", go(CHOOSE, Some(alias), None, None));
+    html.raw("<div class=\"modal over-2\" role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"c-title\" open><form method=\"post\" action=\"/whatsapps/official/move-confirm\" autocomplete=\"off\">");
+    hidden(html, "alias", alias);
+    html.raw("<div class=\"modal-head\"><h2 id=\"c-title\" tabindex=\"-1\">")
+        .fill(
+            k("Move {alias} to the official API?"),
+            &[("alias", Arg::Text(alias))],
+        )
+        .raw("</h2><a class=\"close\" href=\"")
+        .text(&back)
+        .raw("\" aria-label=\"")
+        .t(k("Go back"))
+        .raw("\">")
+        .raw(CLOSE)
+        .raw("</a></div><div class=\"modal-body short\"><p>")
+        .fill(
+            k("The number {alias} leaves the WhatsApp app and WAHA:"),
+            &[("alias", Arg::Strong(alias))],
+        )
+        .raw("</p><ul class=\"warnings\"><li>")
+        .t(k("You delete its WhatsApp account on the phone. Its history on the phone and in WAHA is lost."))
+        .raw("</li><li>")
+        .t(k("WAHA stops serving it. The Hermes with access must not send until the end."))
+        .raw("</li><li>")
+        .t(k("Kept: the alias, the accesses, each contact's Hermes session. Not kept: groups."))
+        .raw("</li></ul>");
+    orders_ended(html, orders);
+    html.raw("<label class=\"m-tick\"><input type=\"checkbox\" name=\"sure\" value=\"on\" required><span>")
+        .t(k("The Hermes that send on this number have stopped, and nobody is in the middle of a conversation"))
+        .raw("</span></label>");
+    if lacks.tick {
+        line(
+            html,
+            "m-result bad",
+            k("Tick the box to confirm. Nothing was changed."),
+        );
+    }
+    html.raw("<div class=\"field\"><label for=\"c-alias\">")
+        .t(k("Type the alias to confirm:"))
+        .raw(" <b>")
+        .text(alias)
+        .raw("</b></label><input id=\"c-alias\" name=\"typed\" autocomplete=\"off\" spellcheck=\"false\" maxlength=\"64\" required")
+        .raw(if lacks.alias { " aria-invalid=\"true\"" } else { "" })
+        .raw("></div>");
+    if lacks.alias {
+        line(
+            html,
+            "m-result bad",
+            k("The alias typed is not the alias of this number. Nothing was changed."),
+        );
+    }
+    // "Go back" is the main button: the safe choice on a step that deletes; the move is the
+    // red outline.
+    html.raw("</div><div class=\"modal-foot\"><a class=\"button primary\" href=\"")
+        .text(&back)
+        .raw("\">")
+        .t(k("Go back"))
+        .raw("</a><span class=\"spacer\"></span><button class=\"button danger\" type=\"submit\">")
+        .t(k("Move the number"))
+        .raw("</button></div></form></div>");
+}
+
+fn mission_14(html: &mut Html, page: &Page<'_>) {
+    let mv = page.mv;
+    let Some(alias) = mv.alias.as_deref() else {
+        html.raw("<p>")
+            .t(k("Choose the number to move. It leaves the WhatsApp app and WAHA, and comes to Meta. Its alias, its accesses and each contact's Hermes session stay."))
+            .raw("</p>");
+        section(html, k("Numbers of WAHA"), |html| {
+            if mv.candidates.is_empty() {
+                line(
+                    html,
+                    "m-result idle",
+                    k(
+                        "No number of WAHA to move. Add and pair one with Connect WhatsApp (WAHA) first.",
+                    ),
+                );
+                return;
+            }
+            html.raw("<div class=\"m-row\">");
+            for candidate in &mv.candidates {
+                html.raw("<a class=\"button\" href=\"")
+                    .text(&go(CHOOSE, Some(candidate), None, None))
+                    .raw("\">")
+                    .text(candidate)
+                    .raw("</a>");
+            }
+            html.raw("</div>");
+        });
+        proof_move(html);
+        return;
+    };
+    html.raw("<p>");
+    match mv.alias_phone.as_deref() {
+        Some(phone) => html.fill(
+            k("The number {alias} ({phone}) leaves the WhatsApp app and WAHA, and comes to Meta. Before that:"),
+            &[("alias", Arg::Strong(alias)), ("phone", Arg::Text(phone))],
+        ),
+        None => html.fill(
+            k("The number {alias} leaves the WhatsApp app and WAHA, and comes to Meta. Before that:"),
+            &[("alias", Arg::Strong(alias))],
+        ),
+    }
+        .raw("</p>");
+    ready_list(html, page.guide, mv);
+    if let Some(Err(Block::NoSuchNumber)) = mv.check {
+        alias_line(
+            html,
+            "m-result bad",
+            k("{alias} is not a number of WAHA of this hub."),
+            alias,
+        );
+    }
+    page.refusal(html);
+    // While the window that asks is open (drawn after the guide), the guide is inert and
+    // offers no button of its own.
+    if mv.ready().is_some() && confirming(page).is_none() {
+        html.raw("<form method=\"post\" action=\"/whatsapps/official/move-check\">");
+        hidden(html, "alias", alias);
+        html.raw("<div class=\"m-row\"><button class=\"button primary\" type=\"submit\" id=\"start-move\">")
+            .t(k("Start the move"))
+            .raw("</button></div></form>");
+    }
+    proof_move(html);
+}
+
+fn proof_move(html: &mut Html) {
+    proof(
+        html,
+        "solution-providers/migrate-existing-whatsapp-number-to-a-business-account",
+        k("A number can be on the WhatsApp app or on Meta's platform, not both."),
+        k("The list above, all green."),
+    );
+}
+
+fn mission_15(html: &mut Html, page: &Page<'_>) {
+    let alias = page.mv.alias.as_deref().unwrap_or_default();
+    alias_line(
+        html,
+        "m-back",
+        k(
+            "On the phone of {alias}. Its chat history on the phone is lost. Messages sent to the number until mission 17 wait at Meta.",
+        ),
+        alias,
+    );
+    section(html, k("On the phone"), |html| {
+        html.raw("<ol class=\"how\"><li>")
+            .t(k("Open WhatsApp (or WhatsApp Business)."))
+            .raw("</li>");
+        step(
+            html,
+            k("{a} → {b} → {c}."),
+            &[
+                k("Meta|Settings"),
+                k("Meta|Account"),
+                k("Meta|Delete my account"),
+            ],
+        );
+        html.raw("<li>")
+            .t(k("Type the number and confirm."))
+            .raw("</li></ol>");
+    });
+    section(html, k("Then"), |html| {
+        let left = page
+            .mv
+            .since
+            .map(|since| since.saturating_add(FREE_AFTER_MS) - page.now);
+        match left {
+            None => {
+                html.raw("<form method=\"post\" action=\"/whatsapps/official/deleted\">");
+                hidden(html, "alias", alias);
+                html.raw("<label class=\"m-tick\"><input type=\"checkbox\" name=\"sure\" value=\"on\" required><span>")
+                    .t(k("I deleted the WhatsApp account"))
+                    .raw("<small>")
+                    .t(k("Arauto cannot see the phone: your tick is what it keeps."))
+                    .raw("</small></span></label><div class=\"m-row\">");
+                button(html, true, k("Save"));
+                html.raw("</div></form>");
+                page.refusal(html);
+            }
+            Some(left) if left > 0 => {
+                html.raw("<p>")
+                    .t(k(
+                        "Meta needs a few minutes before the number is free. Wait:",
+                    ))
+                    .raw("</p><p class=\"deadline\" role=\"timer\">")
+                    .fill(k("Time left: {left}"), &[("left", Arg::Clock(left / 1000))])
+                    .raw("</p><div class=\"m-row\">");
+                link_button(
+                    html,
+                    &go(15, Some(alias), None, page.mv.since),
+                    false,
+                    k("Check again"),
+                );
+                html.raw("</div>");
+            }
+            Some(_) => line(html, "m-result", k("The number should be free now.")),
+        }
+    });
+    proof(
+        html,
+        "solution-providers/migrate-existing-whatsapp-number-to-a-business-account",
+        k("Meta refuses a number that is still on a WhatsApp app."),
+        k("WhatsApp's own menus, on the phone. They may differ by phone and version."),
+    );
+}
+
+/// The two ways Meta sends the code, and the field for it. The code typed is never written back.
+fn code_forms(html: &mut Html, alias: &str, pnid: &str) {
+    html.raw("<div class=\"m-row\">");
+    for (method, label) in [
+        ("sms", k("Send code by SMS")),
+        ("voice", k("Send code by call")),
+    ] {
+        html.raw("<form method=\"post\" action=\"/whatsapps/official/request-code\">");
+        hidden(html, "alias", alias);
+        hidden(html, "pnid", pnid);
+        html.raw("<input type=\"hidden\" name=\"method\" value=\"")
+            .raw(method)
+            .raw("\">");
+        button(html, false, label);
+        html.raw("</form>");
+    }
+    html.raw("</div><form method=\"post\" action=\"/whatsapps/official/verify-code\" autocomplete=\"off\">");
+    hidden(html, "alias", alias);
+    hidden(html, "pnid", pnid);
+    html.raw("<div class=\"m-row\"><div class=\"field short\"><label for=\"f-code\">")
+        .t(k("Code Meta sent to the phone"))
+        .raw("</label><input id=\"f-code\" name=\"code\" class=\"code\" type=\"password\" inputmode=\"numeric\" maxlength=\"6\" autocomplete=\"one-time-code\" spellcheck=\"false\" required></div>");
+    button(html, true, k("Verify"));
+    html.raw("</div></form>");
+}
+
+fn mission_16(html: &mut Html, page: &Page<'_>) {
+    let mv = page.mv;
+    let alias = mv.alias.as_deref().unwrap_or_default();
+    where_(
+        html,
+        k("Open Phone numbers in WhatsApp Manager"),
+        "https://business.facebook.com/latest/whatsapp_manager/phone_numbers/",
+        |html| {
+            step(
+                html,
+                k("{a} → {b} → {c} → {d}."),
+                &[
+                    k("Meta|WhatsApp Manager"),
+                    k("Meta|Account tools"),
+                    k("Meta|Phone numbers"),
+                    k("Meta|Add phone number"),
+                ],
+            );
+            step(
+                html,
+                k(
+                    "Type the display name of mission 11, then the number. Meta sends a code by SMS or call to the phone: type it there.",
+                ),
+                &[],
+            );
+            step(
+                html,
+                k("Open the new number and copy its {a}."),
+                &[k("Meta|Phone number ID")],
+            );
+        },
+    );
+    let code_asked = matches!(
+        page.said,
+        Said::Phone(Seen::NotVerified) | Said::CodeSent | Said::CodeRefused(_)
+    );
+    let bad = matches!(
+        page.said,
+        Said::Refused(..) | Said::Phone(Seen::Other(..) | Seen::Declined)
+    );
+    section(html, k("Paste it in Arauto"), |html| {
+        mission_form(html, "/whatsapps/official/phone-check", page.n);
+        hidden(html, "alias", alias);
+        html.raw("<div class=\"m-row\">");
+        let value = match page.said {
+            Said::Refused(..) => None,
+            _ => mv.pnid.as_deref(),
+        };
+        id_input(
+            html,
+            ("f-real", "pnid"),
+            k("Phone number ID"),
+            None,
+            value,
+            bad,
+        );
+        let checked = matches!(page.said, Said::Phone(Seen::Found(_)));
+        button(html, !code_asked && !checked, k("Check"));
+        html.raw("</div></form>");
+        page.refusal(html);
+        match page.said {
+            Said::Phone(Seen::Found(pending)) => {
+                alias_line(
+                    html,
+                    "m-result",
+                    k("Found the number of {alias}: its code is verified."),
+                    alias,
+                );
+                if *pending {
+                    line(
+                        html,
+                        "m-result wait",
+                        k("Meta has not verified the display name yet; you can go on."),
+                    );
+                }
+                html.raw("<p class=\"hint\">")
+                    .fill(
+                        k("Same telephone as {alias}. Next, Arauto registers it."),
+                        &[("alias", Arg::Strong(alias))],
+                    )
+                    .raw("</p>");
+            }
+            Said::Phone(Seen::Declined) => line(
+                html,
+                "m-result bad",
+                k(
+                    "Meta declined the display name (DECLINED). Change it (mission 11), then Check again.",
+                ),
+            ),
+            Said::Phone(Seen::Other(meta, own)) => {
+                alias_line(
+                    html,
+                    "m-result bad",
+                    k("The number Meta shows is different from the number of {alias}."),
+                    alias,
+                );
+                html.raw("<dl class=\"facts tight\"><dt>")
+                    .text(alias)
+                    .raw("</dt><dd class=\"mono\">")
+                    .text(own)
+                    .raw("</dd><dt>")
+                    .t(k("This id"))
+                    .raw("</dt><dd class=\"mono\">")
+                    .text(meta)
+                    .raw("</dd></dl><p class=\"hint\">")
+                    .t(k(
+                        "Copy the id of the right number, or add the right number in Meta.",
+                    ))
+                    .raw("</p>");
+            }
+            Said::Phone(Seen::NotVerified) => line(
+                html,
+                "m-result wait",
+                k("Meta has not verified that this number is yours yet."),
+            ),
+            Said::CodeSent => line(
+                html,
+                "m-result",
+                k("Meta sent the code to the phone. Type it below."),
+            ),
+            Said::CodeRefused(code) => {
+                html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
+                    .fill(
+                        k("Meta refused the code (code {code}). Check it, or ask for another."),
+                        &[("code", Arg::Text(code.as_str()))],
+                    )
+                    .raw("</span></p>");
+            }
+            _ => {}
+        }
+        if code_asked && let Some(pnid) = mv.pnid.as_deref() {
+            code_forms(html, alias, pnid);
+        }
+    });
+    proof(
+        html,
+        "business-phone-numbers/phone-numbers",
+        k("The number of your telephone inside Meta. Different from the telephone itself."),
+        k("Digits only, about 15."),
+    );
+}
+
+fn mission_17(html: &mut Html, page: &Page<'_>) {
+    let mv = page.mv;
+    let alias = mv.alias.as_deref().unwrap_or_default();
+    let pnid = mv.pnid.as_deref().unwrap_or_default();
+    let moved = matches!(page.said, Said::Moved(_)) || mv.moved_at.is_some();
+    if moved {
+        section(html, k("Registered"), |html| {
+            html.raw("<ul class=\"steps\" role=\"status\">");
+            ready_line(html, "ok", k("Registered on Meta's platform."));
+            html.raw("<li class=\"ok\"><span>")
+                .fill(
+                    k("{alias} is official now: same alias and accesses."),
+                    &[("alias", Arg::Strong(alias))],
+                )
+                .raw("</span></li>");
+            match page.said {
+                Said::Moved(WahaSession::Stopped) => {
+                    html.raw("<li class=\"ok\"><span>")
+                        .fill(
+                            k("The WAHA session of {alias} was stopped. Its history stays in WAHA."),
+                            &[("alias", Arg::Strong(alias))],
+                        )
+                        .raw("</span></li>");
+                }
+                Said::Moved(WahaSession::Erased) => {
+                    html.raw("<li class=\"ok\"><span>")
+                        .fill(
+                            k("The WAHA session of {alias} was logged out and deleted."),
+                            &[("alias", Arg::Strong(alias))],
+                        )
+                        .raw("</span></li>");
+                }
+                Said::Moved(WahaSession::NotReached) => {
+                    html.raw("<li class=\"bad\"><span>")
+                        .fill(
+                            k("WAHA did not answer. Ask whoever runs the hub to stop the WAHA session of {alias} by hand."),
+                            &[("alias", Arg::Strong(alias))],
+                        )
+                        .raw("</span></li>");
+                }
+                _ => {}
+            }
+            html.raw("</ul><p class=\"hint\">")
+                .t(k("When Meta approves the display name later, register again, with the same PIN, for people to see the name. Keep the PIN outside Arauto: Arauto does not keep it."))
+                .raw("</p>");
+        });
+    } else {
+        if let Said::RegisterRefused(code) = page.said {
+            html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
+                .fill(
+                    k("Meta refused the registration (code {code}). Nothing was moved."),
+                    &[("code", Arg::Text(code.as_str()))],
+                )
+                .raw("</span></p>");
+            section(html, k("The way back"), |html| {
+                alias_line(
+                    html,
+                    "m-back",
+                    k("{alias} is still on WAHA, as it was. Its alias and accesses are as before."),
+                    alias,
+                );
+                html.raw("<ol class=\"how\"><li>")
+                    .t(k(
+                        "Install WhatsApp on the phone again and verify the number.",
+                    ))
+                    .raw("</li><li>")
+                    .fill(
+                        k("In WhatsApps, on the line {alias}: Actions → Pair again."),
+                        &[("alias", Arg::Strong(alias))],
+                    )
+                    .raw("</li></ol>");
+            });
+        }
+        section(html, k("Two-step PIN"), |html| {
+            html.raw("<form method=\"post\" action=\"/whatsapps/official/register\" autocomplete=\"off\">");
+            hidden(html, "alias", alias);
+            hidden(html, "pnid", pnid);
+            // Write-only: the PIN is typed once, and no page ever carries it.
+            html.raw("<div class=\"m-row\"><div class=\"field\"><label for=\"f-pin\">")
+                .t(k("PIN (6 digits)"))
+                .raw("</label><input id=\"f-pin\" name=\"pin\" class=\"code secret\" type=\"password\" inputmode=\"numeric\" maxlength=\"6\" autocomplete=\"off\" spellcheck=\"false\" required></div>");
+            button(html, true, k("Register the number"));
+            html.raw("</div><label class=\"m-tick\"><input type=\"checkbox\" name=\"erase\" value=\"on\"><span>")
+                .t(k("Also delete the WAHA session of this number with its history"))
+                .raw("<small>")
+                .t(k("Left unticked, WAHA only stops the session and keeps its history."))
+                .raw("</small></span></label></form><p class=\"hint\">")
+                .t(k("If the number already has a two-step PIN, type it. If not, choose 6 digits: they become its PIN. Keep them outside Arauto: Meta asks for them to register again. Arauto does not keep them."))
+                .raw("</p>");
+            if !matches!(page.said, Said::RegisterRefused(_)) {
+                page.refusal(html);
+            }
+        });
+    }
+    proof(
+        html,
+        "business-phone-numbers/registration",
+        k("Registering turns the number on in Meta's platform, for Arauto."),
+        k("Arauto does it; Meta has no button for it."),
+    );
+}
+
+fn mission_18(html: &mut Html, page: &Page<'_>) {
+    let mv = page.mv;
+    let alias = mv.alias.as_deref().unwrap_or_default();
+    if matches!(page.said, Said::Answered) {
+        html.raw("<div class=\"center\"><h3>")
+            .fill(k("{alias} is official"), &[("alias", Arg::Text(alias))])
+            .raw("</h3><p class=\"hint\">")
+            .t(k("Your message arrived and Arauto's answer reached you. The Hermes with access use it as before."))
+            .raw("</p></div>");
+        return;
+    }
+    section(html, k("1. From your phone"), |html| {
+        html.raw("<p>")
+            .fill(
+                k("Write any word to {alias} on WhatsApp."),
+                &[("alias", Arg::Strong(alias))],
+            )
+            .raw("</p>");
+        if mv.inbound.is_none() {
+            page.refusal(html);
+        }
+        let late = mv
+            .since
+            .is_some_and(|since| page.now > since.saturating_add(MESSAGE_WAIT_MS));
+        if mv.inbound.is_some() {
+            html.raw("<ul class=\"steps\" role=\"status\">");
+            ready_line(html, "ok", k("Your message arrived, signed by Meta."));
+            html.raw("</ul>");
+        } else {
+            if late {
+                line(
+                    html,
+                    "m-result bad",
+                    k(
+                        "Nothing has arrived yet. Check that the app is published (mission 10), then write again.",
+                    ),
+                );
+            } else {
+                html.raw("<ul class=\"steps\" role=\"status\">");
+                ready_line(html, "waiting", k("Waiting for your message…"));
+                html.raw("</ul>");
+            }
+            html.raw("<div class=\"m-row\">");
+            link_button(
+                html,
+                &go(18, Some(alias), None, mv.since),
+                false,
+                k("Check again"),
+            );
+            html.raw("</div>");
+        }
+    });
+    if let Some(chat) = mv.inbound {
+        section(html, k("2. Arauto answers"), |html| {
+            html.raw("<form method=\"post\" action=\"/whatsapps/official/answer\">");
+            hidden(html, "alias", alias);
+            hidden(html, "chat", &chat.to_string());
+            if let Some(since) = mv.since {
+                hidden(html, "since", &since.to_string());
+            }
+            button(html, true, k("Send an answer"));
+            html.raw("</form>");
+            page.refusal(html);
+        });
+    }
+}
+
 // ------------------------------------------------------------------ the window
 
 /// The stages on top, the bars of the missions and the caption under them.
-fn path(html: &mut Html, guide: &Guide, n: usize) {
+fn path(html: &mut Html, page: &Page<'_>) {
+    let n = page.n;
     let current = STAGE_OF[n];
     html.raw("<ol class=\"path stages\" aria-label=\"")
         .t(k("Stages"))
@@ -1768,7 +2779,7 @@ fn path(html: &mut Html, guide: &Guide, n: usize) {
         .raw("\">");
     for mission in 1..=MISSIONS {
         let first = STAGE_OF[mission] != STAGE_OF[mission - 1];
-        let done = mission_done(guide, mission);
+        let done = page.done(mission);
         html.raw(match (mission == n, done, first) {
             (true, _, true) => "<li class=\"current first\">",
             (true, _, false) => "<li class=\"current\">",
@@ -1787,7 +2798,7 @@ fn path(html: &mut Html, guide: &Guide, n: usize) {
                 ],
             );
         };
-        if done && mission != n && mission <= LAST_HERE {
+        if done && mission != n && mission <= LAST_SETUP {
             html.raw("<a href=\"/whatsapps/official?m=")
                 .number(mission)
                 .raw("\" aria-label=\"");
@@ -1817,8 +2828,8 @@ fn path(html: &mut Html, guide: &Guide, n: usize) {
             ],
         );
     } else {
-        let done = done_count(guide);
-        let left = MISSIONS - done - usize::from(!mission_done(guide, n));
+        let done = page.done_count();
+        let left = MISSIONS - done - usize::from(!page.done(n));
         html.raw("<b>")
             .fill(
                 k("Mission {n} of {all}"),
@@ -1835,10 +2846,45 @@ fn path(html: &mut Html, guide: &Guide, n: usize) {
     html.raw("</p>");
 }
 
-fn foot(html: &mut Html, guide: &Guide, n: usize) {
+/// Where "Back" goes from mission `n`: the mission before it, with what the move carries.
+fn back_of(page: &Page<'_>) -> String {
+    let mv = page.mv;
+    let alias = mv.alias.as_deref();
+    match page.n {
+        15 => go(CHOOSE, alias, None, None),
+        16 => go(15, alias, None, None),
+        17 => go(16, alias, mv.pnid.as_deref(), None),
+        18 => go(17, alias, None, None),
+        n => format!("/whatsapps/official?m={}", n - 1),
+    }
+}
+
+/// Where "Next mission" goes from mission `n`, when this one lets the guide go on.
+fn next_of(page: &Page<'_>) -> Option<String> {
+    let mv = page.mv;
+    let alias = mv.alias.as_deref();
+    match page.n {
+        0..=LAST_SETUP => page
+            .done(page.n)
+            .then(|| format!("/whatsapps/official?m={}", page.n + 1)),
+        15 => mv
+            .since
+            .filter(|since| since.saturating_add(FREE_AFTER_MS) <= page.now)
+            .map(|since| go(16, alias, None, Some(since))),
+        16 => match page.said {
+            Said::Phone(Seen::Found(_)) => Some(go(17, alias, mv.pnid.as_deref(), None)),
+            _ => None,
+        },
+        17 => mv.moved_at.map(|at| go(18, alias, None, Some(at))),
+        _ => None,
+    }
+}
+
+fn foot(html: &mut Html, page: &Page<'_>) {
+    let n = page.n;
     if n > 0 {
-        html.raw("<a class=\"button\" href=\"/whatsapps/official?m=")
-            .number(n - 1)
+        html.raw("<a class=\"button\" href=\"")
+            .text(&back_of(page))
             .raw("\">")
             .t(k("Back"))
             .raw("</a>");
@@ -1850,18 +2896,14 @@ fn foot(html: &mut Html, guide: &Guide, n: usize) {
         html.raw("<a class=\"button primary\" href=\"/whatsapps/official?m=1\">")
             .t(k("Start"))
             .raw("</a>");
-    } else if n == LAST_HERE && mission_done(guide, n) {
-        // The sentence of the end of this part is in the body: the foot keeps its button on
-        // the right, as in every other mission.
+    } else if n == MISSIONS && matches!(page.said, Said::Answered) {
+        // The sentence of the end is in the body: the foot keeps its button on the right, as in
+        // every other mission.
         html.raw("<a class=\"button primary\" href=\"/whatsapps\">")
             .t(k("See the list"))
             .raw("</a>");
-    } else if passable(guide, n) {
-        html.raw("<a class=\"button primary\" href=\"/whatsapps/official?m=")
-            .number(n + 1)
-            .raw("\">")
-            .t(k("Next mission"))
-            .raw("</a>");
+    } else if let Some(next) = next_of(page) {
+        link_button(html, &next, true, k("Next mission"));
     } else {
         html.raw("<span>")
             .t(k("The next mission opens when this one is done."))
@@ -1870,16 +2912,33 @@ fn foot(html: &mut Html, guide: &Guide, n: usize) {
 }
 
 /// The window of the guide at mission `page.n`.
+/// The window that asks before the move, when it is open over mission 14: the alias and what
+/// the confirmation lacked.
+fn confirming<'a>(page: &'a Page<'_>) -> Option<(&'a str, Lacks)> {
+    match page.said {
+        Said::ConfirmMove(lacks) if page.n == CHOOSE => {
+            page.mv.ready().map(|alias| (alias, *lacks))
+        }
+        _ => None,
+    }
+}
+
 fn window(html: &mut Html, page: &Page<'_>) {
     let n = page.n;
-    html.raw("<dialog open class=\"modal wide guide\" id=\"guide\" aria-labelledby=\"guide-title\"><div class=\"modal-head\"><h2 id=\"guide-title\" tabindex=\"-1\">")
+    let asking = confirming(page);
+    // Under the window that asks, the guide takes neither the focus nor the keys.
+    html.raw(if asking.is_some() {
+        "<dialog open inert class=\"modal wide guide\" id=\"guide\" aria-labelledby=\"guide-title\"><div class=\"modal-head\"><h2 id=\"guide-title\" tabindex=\"-1\">"
+    } else {
+        "<dialog open class=\"modal wide guide\" id=\"guide\" aria-labelledby=\"guide-title\"><div class=\"modal-head\"><h2 id=\"guide-title\" tabindex=\"-1\">"
+    })
         .t(k("Connect WhatsApp (official · Meta)"))
         .raw("</h2><a class=\"close\" href=\"/whatsapps\" aria-label=\"")
         .t(k("Close: your progress is kept"))
         .raw("\">")
         .raw(CLOSE)
         .raw("</a></div>");
-    path(html, page.guide, n);
+    path(html, page);
     html.raw("<div class=\"modal-body\"><p class=\"m-eyebrow\">");
     if n == 0 {
         html.t(GOALS[0]).raw("</p>");
@@ -1900,22 +2959,24 @@ fn window(html: &mut Html, page: &Page<'_>) {
         5 => mission_5(html, page),
         6 => mission_6(html, page),
         7 => mission_7(html, page),
-        8 => mission_8(html),
+        8 => mission_8(html, page),
         9 => mission_9(html, page),
         10 => mission_10(html, page),
         11 => mission_11(html, page),
-        _ => mission_12(html, page),
-    }
-    if n == LAST_HERE && mission_done(page.guide, n) {
-        html.raw("<p class=\"m-back\">")
-            .t(k(
-                "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
-            ))
-            .raw("</p>");
+        12 => mission_12(html, page),
+        13 => mission_13(html, page),
+        14 => mission_14(html, page),
+        15 => mission_15(html, page),
+        16 => mission_16(html, page),
+        17 => mission_17(html, page),
+        _ => mission_18(html, page),
     }
     html.raw("</div><div class=\"modal-foot\">");
-    foot(html, page.guide, n);
+    foot(html, page);
     html.raw("</div></dialog>");
+    if let Some((alias, lacks)) = asking {
+        confirm_move(html, alias, lacks, &page.mv.orders);
+    }
 }
 
 // ------------------------------------------------------------------ the requests
@@ -1929,11 +2990,120 @@ struct Cx<'a> {
     admin: admin::Session,
 }
 
+/// What an address or a form says: the mission and what the move carries. Each part was parsed
+/// when it came in.
+#[derive(Debug, Default, Clone)]
+struct Ask {
+    n: Option<usize>,
+    alias: Option<String>,
+    pnid: Option<String>,
+    since: Option<i64>,
+    phone: Option<String>,
+}
+
+impl Ask {
+    fn at(n: usize) -> Self {
+        Self {
+            n: Some(n),
+            ..Self::default()
+        }
+    }
+
+    /// The mission, with the number of the move.
+    fn of(n: usize, alias: Option<&str>) -> Self {
+        Self {
+            alias: alias.map(str::to_owned),
+            ..Self::at(n)
+        }
+    }
+
+    /// What the query of an address carries.
+    fn from_query(query: Option<&str>) -> Self {
+        let field = |name: &str| http::query_field(query, name);
+        Self {
+            n: field("m").and_then(|text| text.trim().parse().ok()),
+            alias: field("alias").and_then(|text| alias_of(&text)),
+            pnid: field("pnid").and_then(|text| pnid_of(&text)),
+            since: field("since").and_then(|text| text.trim().parse().ok()),
+            phone: None,
+        }
+    }
+}
+
+/// An alias that is one, as text.
+fn alias_of(text: &str) -> Option<String> {
+    NumberAlias::parse(text.trim())
+        .ok()
+        .map(|alias| alias.as_str().to_owned())
+}
+
+/// A phone number id that is one, as text.
+fn pnid_of(text: &str) -> Option<String> {
+    MetaId::parse(text).ok().map(|id| id.as_str().to_owned())
+}
+
 impl Cx<'_> {
     async fn guide(&self) -> Result<Guide, AdminError> {
         self.admin
             .meta_guide(self.hub.vault(), self.hub.webhook_url())
             .await
+    }
+
+    /// What the missions of the move read: the cache of the templates, the numbers that can
+    /// move and the one chosen. Only reads the database.
+    async fn move_of(&self, ask: &Ask, with_numbers: bool) -> Result<Move, AdminError> {
+        let mut mv = Move {
+            alias: ask.alias.clone(),
+            pnid: ask.pnid.clone(),
+            since: ask.since,
+            phone: ask.phone.clone(),
+            ..Move::default()
+        };
+        if let Ok((templates, at)) = self.admin.meta_templates().await {
+            mv.templates = templates;
+            mv.templates_at = at;
+        }
+        if !with_numbers {
+            return Ok(mv);
+        }
+        let numbers = crate::repo::number::list(self.hub.pool(), self.organization, false)
+            .await
+            .map_err(AdminError::from)?;
+        mv.candidates = numbers
+            .iter()
+            .filter(|number| !number.is_official())
+            .filter(|number| number.state != crate::core::number::NumberState::Removed)
+            .map(|number| number.alias.as_str().to_owned())
+            .collect();
+        let Some(alias) = mv.alias.clone() else {
+            return Ok(mv);
+        };
+        let found = numbers.iter().find(|number| number.alias.as_str() == alias);
+        match found {
+            Some(number) if number.is_official() => {
+                mv.moved_at = Some(number.state_since);
+                // The newest message a contact wrote after the move: a read of the archive.
+                if let Some(since) = mv.since {
+                    mv.inbound = self
+                        .admin
+                        .official_inbound_since(&alias, since)
+                        .await?
+                        .map(|(chat, _)| chat);
+                }
+            }
+            _ => {
+                mv.check = Some(match self.admin.official_move_check(&alias).await {
+                    Ok((number, orders)) => {
+                        mv.orders = orders;
+                        mv.alias_phone = data::phone_of(self.hub, self.organization, &number).await;
+                        Ok(())
+                    }
+                    Err(AdminError::NoSuchNumber) => Err(Block::NoSuchNumber),
+                    Err(other) => return Err(other),
+                });
+            }
+        }
+        Ok(mv)
     }
 
     /// The list of the numbers with the guide over it, at `asked` or where it resumes.
@@ -1944,11 +3114,38 @@ impl Cx<'_> {
         replace: bool,
         said: &Said,
     ) -> Result<Response<Body>, RepoError> {
+        let ask = Ask {
+            n: asked,
+            ..Ask::default()
+        };
+        self.page_of(status, &ask, replace, said).await
+    }
+
+    /// The same, with what the move carries.
+    async fn page_of(
+        &self,
+        status: StatusCode,
+        ask: &Ask,
+        replace: bool,
+        said: &Said,
+    ) -> Result<Response<Body>, RepoError> {
         let guide = match self.guide().await {
             Ok(guide) => guide,
             Err(error) => return Ok(admin_failed(&error)),
         };
-        let n = shown(&guide, asked);
+        // The numbers are read from the move on: the setup never needs them.
+        let moving = ask.n.is_some_and(|asked| asked >= CHOOSE);
+        let mut mv = match self.move_of(ask, moving).await {
+            Ok(mv) => mv,
+            Err(error) => return Ok(admin_failed(&error)),
+        };
+        let n = shown(&guide, &mv, ask.n);
+        if n >= CHOOSE && !moving {
+            mv = match self.move_of(ask, true).await {
+                Ok(mv) => mv,
+                Err(error) => return Ok(admin_failed(&error)),
+            };
+        }
         let frame = data::frame(self.hub, self.organization, self.lang).await?;
         let list = data::numbers(self.hub, self.organization, self.lang, self.session.id).await?;
         let mut html = Html::new(self.lang);
@@ -1961,6 +3158,7 @@ impl Cx<'_> {
                 said,
                 replace,
                 now: self.hub.now_ms(),
+                mv: &mv,
             },
         );
         html.raw(view::TAIL);
@@ -1977,11 +3175,29 @@ fn admin_failed(error: &AdminError) -> Response<Body> {
     )
 }
 
+const BAD_PHONE: &str =
+    k("This is not a telephone. Type it with the country code, digits only after the +.");
+const BAD_PIN: &str = k("The PIN has 6 digits. Nothing was sent.");
+const BAD_CODE: &str = k("The code has 6 digits. Nothing was sent.");
+const NOT_WAHA: &str = k("This is not a number of WAHA of this hub. Nothing was changed.");
+const ID_TAKEN: &str =
+    k("This phone number ID already belongs to another number of the hub. Nothing was changed.");
+const NO_CHAT: &str = k("The chat of that message is not in the hub any more. Nothing was sent.");
+
 /// What an error of a write says in the mission.
 fn said_of(error: &AdminError) -> Said {
     match error {
         AdminError::Restored(_) => Said::Sentence(RESTORED),
         AdminError::StepObserved => Said::Sentence(OBSERVED),
+        AdminError::Meta(code) => Said::Meta(*code),
+        AdminError::InvalidPhone => Said::Sentence(BAD_PHONE),
+        AdminError::NoSuchNumber | AdminError::NotOfficial => Said::Sentence(NOT_WAHA),
+        AdminError::PhoneNumberIdTaken => Said::Sentence(ID_TAKEN),
+        // Mission 16's own sentences, when Meta's answer changed between the check and the
+        // register.
+        AdminError::NameDeclined => Said::Phone(Seen::Declined),
+        AdminError::CodeNotVerified => Said::Phone(Seen::NotVerified),
+        AdminError::NoSuchChat => Said::Sentence(NO_CHAT),
         other => {
             tracing::error!(error = %other, "a write of the guide of the official engine failed");
             Said::Sentence(FAILED)
@@ -2195,6 +3411,918 @@ async fn subscribe(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, Rep
     cx.page(StatusCode::OK, Some(7), false, &said).await
 }
 
+/// The telephone as the number shows it and Meta writes it: digits only.
+fn digits_of(text: &str) -> String {
+    text.chars().filter(char::is_ascii_digit).collect()
+}
+
+/// `POST /whatsapps/official/test-send`: the test message of mission 8, from Meta's test number
+/// to the telephone typed, which is not kept.
+async fn test_send(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let typed = form.field("phone").unwrap_or_default();
+    let graph = cx.hub.graph();
+    let (status, said) = match cx
+        .admin
+        .meta_test_send(cx.hub.vault(), &*graph, &typed)
+        .await
+    {
+        Ok(()) => (StatusCode::OK, Said::Sent),
+        // A telephone outside Meta's test list (R7.7).
+        Err(AdminError::Meta(ErrorCode::Ar721)) => (StatusCode::OK, Said::Sentence(TEST_LIST)),
+        Err(error @ AdminError::InvalidPhone) => {
+            (StatusCode::UNPROCESSABLE_ENTITY, said_of(&error))
+        }
+        Err(error) => (StatusCode::OK, said_of(&error)),
+    };
+    let ask = Ask {
+        phone: Some(typed.trim().to_owned()),
+        ..Ask::at(8)
+    };
+    cx.page_of(status, &ask, false, &said).await
+}
+
+/// `POST /whatsapps/official/templates-refresh`: reads the templates from Meta into the cache.
+async fn templates_refresh(cx: &Cx<'_>) -> Result<Response<Body>, RepoError> {
+    let graph = cx.hub.graph();
+    let said = match cx
+        .admin
+        .meta_refresh_templates(cx.hub.vault(), &*graph, cx.hub.now_ms())
+        .await
+    {
+        Ok(_) => Said::Templates,
+        Err(error) => said_of(&error),
+    };
+    cx.page(StatusCode::OK, Some(LAST_SETUP), false, &said)
+        .await
+}
+
+/// The number the form names, when the hub lets it move: it is of WAHA and no Hermes takes
+/// orders in its chats. Only reads.
+async fn movable(cx: &Cx<'_>, form: &http::Form) -> Result<String, Said> {
+    let Some(alias) = form.field("alias").and_then(|text| alias_of(&text)) else {
+        return Err(Said::Sentence(NOT_WAHA));
+    };
+    match cx.admin.official_move_check(&alias).await {
+        Ok(_) => Ok(alias),
+        Err(error) => Err(said_of(&error)),
+    }
+}
+
+/// `POST /whatsapps/official/move-check`: the window that asks before the move. It writes
+/// nothing: it only shows what the move will do, once the hub checked the number.
+async fn move_check(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    match movable(cx, form).await {
+        Ok(alias) => {
+            let said = Said::ConfirmMove(Lacks::default());
+            cx.page_of(StatusCode::OK, &Ask::of(CHOOSE, Some(&alias)), false, &said)
+                .await
+        }
+        Err(said) => {
+            let alias = form.field("alias").and_then(|text| alias_of(&text));
+            cx.page_of(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &Ask::of(CHOOSE, alias.as_deref()),
+                false,
+                &said,
+            )
+            .await
+        }
+    }
+}
+
+/// `POST /whatsapps/official/move-confirm`: the alias typed must be the alias of the number and
+/// the box must be ticked, here on the server; only then the guide goes on to the phone.
+async fn move_confirm(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let alias = match movable(cx, form).await {
+        Ok(alias) => alias,
+        Err(said) => {
+            let alias = form.field("alias").and_then(|text| alias_of(&text));
+            return cx
+                .page_of(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    &Ask::of(CHOOSE, alias.as_deref()),
+                    false,
+                    &said,
+                )
+                .await;
+        }
+    };
+    let lacks = Lacks {
+        alias: form.field("typed").as_deref().map(|typed| typed.trim()) != Some(alias.as_str()),
+        tick: form.field("sure").as_deref().map(String::as_str) != Some("on"),
+    };
+    if lacks.alias || lacks.tick {
+        return cx
+            .page_of(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &Ask::of(CHOOSE, Some(&alias)),
+                false,
+                &Said::ConfirmMove(lacks),
+            )
+            .await;
+    }
+    Ok(http::see_other_to(&go(15, Some(&alias), None, None)))
+}
+
+/// `POST /whatsapps/official/deleted`: "I deleted the WhatsApp account on the phone". The wait
+/// of five minutes starts here; the instant goes in the address.
+async fn deleted(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let alias = match movable(cx, form).await {
+        Ok(alias) => alias,
+        Err(said) => {
+            let alias = form.field("alias").and_then(|text| alias_of(&text));
+            return cx
+                .page_of(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    &Ask::of(CHOOSE, alias.as_deref()),
+                    false,
+                    &said,
+                )
+                .await;
+        }
+    };
+    if form.field("sure").as_deref().map(String::as_str) != Some("on") {
+        return cx
+            .page_of(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &Ask::of(15, Some(&alias)),
+                false,
+                &Said::Sentence(TICK_FIRST),
+            )
+            .await;
+    }
+    Ok(http::see_other_to(&go(
+        15,
+        Some(&alias),
+        None,
+        Some(cx.hub.now_ms()),
+    )))
+}
+
+/// What Meta says of the phone number, read as the mission needs it.
+async fn phone_seen(cx: &Cx<'_>, alias: &str, pnid: &str) -> Result<Seen, AdminError> {
+    let graph = cx.hub.graph();
+    let state = cx
+        .admin
+        .meta_phone_state(cx.hub.vault(), &*graph, pnid)
+        .await?;
+    let number = crate::repo::number::by_alias(
+        cx.hub.pool(),
+        cx.organization,
+        &NumberAlias::parse(alias).map_err(AdminError::InvalidAlias)?,
+    )
+    .await
+    .map_err(AdminError::from)?
+    .ok_or(AdminError::NoSuchNumber)?;
+    let own = data::phone_of(cx.hub, cx.organization, &number).await;
+    if let (Some(meta), Some(own)) = (state.digits.as_deref(), own.as_deref())
+        && digits_of(meta) != digits_of(own)
+    {
+        return Ok(Seen::Other(format!("+{}", digits_of(meta)), own.to_owned()));
+    }
+    let name = state.name_status.as_deref();
+    if name == Some("DECLINED") {
+        return Ok(Seen::Declined);
+    }
+    if state.code_verified == Some(false) {
+        return Ok(Seen::NotVerified);
+    }
+    // Pending or in review is a notice, not a block (R7.5).
+    Ok(Seen::Found(name.is_some_and(|name| {
+        !matches!(name, "APPROVED" | "AVAILABLE_WITHOUT_REVIEW")
+    })))
+}
+
+/// The number and the phone number id of the form of mission 16 or 17: the number must still be
+/// movable, the id must be digits.
+async fn carried(cx: &Cx<'_>, form: &http::Form) -> Result<(String, Option<String>), Said> {
+    let alias = movable(cx, form).await?;
+    let pnid = form.field("pnid").and_then(|text| pnid_of(&text));
+    Ok((alias, pnid))
+}
+
+/// `POST /whatsapps/official/phone-check`: what Meta says of the phone number id.
+async fn phone_check(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let (alias, _) = match carried(cx, form).await {
+        Ok(found) => found,
+        Err(said) => {
+            return cx
+                .page(StatusCode::UNPROCESSABLE_ENTITY, Some(CHOOSE), false, &said)
+                .await;
+        }
+    };
+    let typed = form.field("pnid").unwrap_or_default();
+    let pnid = match MetaId::parse(&typed) {
+        Ok(id) => id.as_str().to_owned(),
+        Err(error) => {
+            let said = Said::Refused(for_paste(error), Some(IdField::PhoneNumber));
+            return cx
+                .page_of(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    &Ask::of(16, Some(&alias)),
+                    false,
+                    &said,
+                )
+                .await;
+        }
+    };
+    let said = match phone_seen(cx, &alias, &pnid).await {
+        Ok(seen) => Said::Phone(seen),
+        Err(error) => said_of(&error),
+    };
+    let ask = Ask {
+        pnid: Some(pnid),
+        ..Ask::of(16, Some(&alias))
+    };
+    cx.page_of(StatusCode::OK, &ask, false, &said).await
+}
+
+/// The language Meta writes the code in: the language of the page.
+const fn code_language(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => "en_US",
+        Lang::PtBr => "pt_BR",
+        Lang::Es => "es",
+        Lang::Fr => "fr",
+        Lang::De => "de",
+        Lang::Ru => "ru",
+        Lang::Hi => "hi",
+        Lang::ZhCn => "zh_CN",
+        Lang::Ja => "ja",
+    }
+}
+
+/// `POST /whatsapps/official/request-code`: Meta sends the code to the phone, by SMS or call.
+async fn request_code(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let (alias, pnid) = match carried(cx, form).await {
+        Ok((alias, Some(pnid))) => (alias, pnid),
+        Ok((alias, None)) => {
+            return cx
+                .page_of(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    &Ask::of(16, Some(&alias)),
+                    false,
+                    &Said::Nothing,
+                )
+                .await;
+        }
+        Err(said) => {
+            return cx
+                .page(StatusCode::UNPROCESSABLE_ENTITY, Some(CHOOSE), false, &said)
+                .await;
+        }
+    };
+    let method = match form.field("method").as_deref().map(String::as_str) {
+        Some("voice") => CodeMethod::Voice,
+        _ => CodeMethod::Sms,
+    };
+    let graph = cx.hub.graph();
+    let said = match cx
+        .admin
+        .meta_request_code_for(
+            cx.hub.vault(),
+            &*graph,
+            &pnid,
+            method,
+            code_language(cx.lang),
+        )
+        .await
+    {
+        Ok(()) => Said::CodeSent,
+        Err(error) => said_of(&error),
+    };
+    let ask = Ask {
+        pnid: Some(pnid),
+        ..Ask::of(16, Some(&alias))
+    };
+    cx.page_of(StatusCode::OK, &ask, false, &said).await
+}
+
+/// `POST /whatsapps/official/verify-code`: the code typed goes to Meta in this call and is
+/// never kept or written back. When Meta takes it, the phone number is read again.
+async fn verify_code(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let (alias, pnid) = match carried(cx, form).await {
+        Ok((alias, Some(pnid))) => (alias, pnid),
+        Ok((alias, None)) => {
+            return cx
+                .page_of(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    &Ask::of(16, Some(&alias)),
+                    false,
+                    &Said::Nothing,
+                )
+                .await;
+        }
+        Err(said) => {
+            return cx
+                .page(StatusCode::UNPROCESSABLE_ENTITY, Some(CHOOSE), false, &said)
+                .await;
+        }
+    };
+    let typed: zeroize::Zeroizing<String> = form.field("code").unwrap_or_default();
+    let graph = cx.hub.graph();
+    let given = cx
+        .admin
+        .meta_verify_code_for(cx.hub.vault(), &*graph, &pnid, &typed)
+        .await;
+    drop(typed);
+    let (status, said) = match given {
+        Ok(()) => match phone_seen(cx, &alias, &pnid).await {
+            Ok(seen) => (StatusCode::OK, Said::Phone(seen)),
+            Err(error) => (StatusCode::OK, said_of(&error)),
+        },
+        Err(AdminError::Meta(code)) => (StatusCode::OK, Said::CodeRefused(code)),
+        Err(AdminError::MetaFormat(_)) => {
+            (StatusCode::UNPROCESSABLE_ENTITY, Said::Sentence(BAD_CODE))
+        }
+        Err(error) => (StatusCode::OK, said_of(&error)),
+    };
+    let ask = Ask {
+        pnid: Some(pnid),
+        ..Ask::of(16, Some(&alias))
+    };
+    cx.page_of(status, &ask, false, &said).await
+}
+
+/// `POST /whatsapps/official/register`: the one write of the move. Meta registers the phone
+/// number with the PIN, and only then the number of WAHA becomes an official one. The PIN is
+/// typed once, goes to Meta in this call and is never kept, logged or written back.
+async fn register(cx: &Cx<'_>, form: http::Form) -> Result<Response<Body>, RepoError> {
+    let Some(alias) = form.field("alias").and_then(|text| alias_of(&text)) else {
+        return cx
+            .page(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Some(CHOOSE),
+                false,
+                &Said::Sentence(NOT_WAHA),
+            )
+            .await;
+    };
+    let Some(pnid) = form.field("pnid").and_then(|text| pnid_of(&text)) else {
+        return cx
+            .page_of(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                &Ask::of(16, Some(&alias)),
+                false,
+                &Said::Nothing,
+            )
+            .await;
+    };
+    let erase = form.field("erase").as_deref().map(String::as_str) == Some("on");
+    let typed: zeroize::Zeroizing<String> = form.field("pin").unwrap_or_default();
+    drop(form);
+    // Mission 16 again, here on the server: a form made by hand cannot register another
+    // telephone, or a number whose display name Meta declined. Nothing goes to Meta then.
+    match phone_seen(cx, &alias, &pnid).await {
+        Ok(Seen::Found(_)) => {}
+        Ok(seen) => {
+            drop(typed);
+            let ask = Ask {
+                pnid: Some(pnid),
+                ..Ask::of(16, Some(&alias))
+            };
+            return cx
+                .page_of(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    &ask,
+                    false,
+                    &Said::Phone(seen),
+                )
+                .await;
+        }
+        // Meta did not answer the check: nothing is sent, and mission 17 says so, with the way
+        // back.
+        Err(error) => {
+            drop(typed);
+            let ask = Ask {
+                pnid: Some(pnid),
+                ..Ask::of(17, Some(&alias))
+            };
+            let said = match error {
+                AdminError::Meta(code) => Said::RegisterRefused(code),
+                other => said_of(&other),
+            };
+            return cx.page_of(StatusCode::OK, &ask, false, &said).await;
+        }
+    }
+    let graph = cx.hub.graph();
+    let moved = cx
+        .admin
+        .official_register_and_move(
+            cx.hub.vault(),
+            &*graph,
+            &alias,
+            &pnid,
+            &typed,
+            erase,
+            cx.hub.now_ms(),
+        )
+        .await;
+    drop(typed);
+    let ask = Ask {
+        pnid: Some(pnid),
+        ..Ask::of(17, Some(&alias))
+    };
+    let (status, said) = match moved {
+        Ok((_, left)) => (StatusCode::OK, Said::Moved(left)),
+        // Meta refused: nothing moved.
+        Err(AdminError::Meta(code)) => (StatusCode::OK, Said::RegisterRefused(code)),
+        Err(AdminError::MetaFormat(_)) => {
+            (StatusCode::UNPROCESSABLE_ENTITY, Said::Sentence(BAD_PIN))
+        }
+        Err(error) => (StatusCode::UNPROCESSABLE_ENTITY, said_of(&error)),
+    };
+    cx.page_of(status, &ask, false, &said).await
+}
+
+/// `POST /whatsapps/official/answer`: the answer to the real message, in the chat it came from.
+async fn answer_message(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let alias = form.field("alias").and_then(|text| alias_of(&text));
+    let chat = form
+        .field("chat")
+        .and_then(|text| uuid::Uuid::parse_str(text.trim()).ok());
+    let (Some(alias), Some(chat)) = (alias, chat) else {
+        return Ok(http::plain(
+            StatusCode::BAD_REQUEST,
+            "The form was not read.\n",
+        ));
+    };
+    let graph = cx.hub.graph();
+    let sent = cx
+        .admin
+        .official_answer(cx.hub.vault(), &*graph, &alias, chat, cx.hub.now_ms())
+        .await;
+    let ask = Ask {
+        since: form
+            .field("since")
+            .and_then(|text| text.trim().parse().ok()),
+        ..Ask::of(18, Some(&alias))
+    };
+    let said = match sent {
+        Ok(()) => Said::Answered,
+        Err(error) => said_of(&error),
+    };
+    cx.page_of(StatusCode::OK, &ask, false, &said).await
+}
+
+// ---------------------------------------------------------------- the Actions window of an official number
+
+/// What the Actions window of an official number shows, read from the database.
+struct Own {
+    alias: String,
+    phone: Option<String>,
+    state: NumberState,
+    /// When the keys of the engine were set, and when Meta last accepted them.
+    keys_set_at: Option<i64>,
+    keys_ok_at: Option<i64>,
+    read: Option<crate::repo::number::OfficialRead>,
+    templates: Vec<Template>,
+    templates_at: Option<i64>,
+}
+
+/// The word of Meta's quality of a template or of a number.
+fn quality_word(word: Option<&str>) -> &'static str {
+    match word {
+        Some("GREEN") => k("High"),
+        Some("YELLOW") => k("Medium"),
+        Some("RED") => k("Low"),
+        _ => k("Unknown"),
+    }
+}
+
+/// The sentence of the shared messaging limit.
+const fn limit_sentence(word: &str) -> Option<&'static str> {
+    match word.as_bytes() {
+        b"TIER_250" => Some(k(
+            "250 people a day, shared by every number of this business portfolio",
+        )),
+        b"TIER_2K" => Some(k(
+            "2,000 people a day, shared by every number of this business portfolio",
+        )),
+        b"TIER_10K" => Some(k(
+            "10,000 people a day, shared by every number of this business portfolio",
+        )),
+        b"TIER_100K" => Some(k(
+            "100,000 people a day, shared by every number of this business portfolio",
+        )),
+        b"UNLIMITED" => Some(k(
+            "No limit on people a day, shared by every number of this business portfolio",
+        )),
+        _ => None,
+    }
+}
+
+/// What the state of the number says to do, pointing at the action below that does it.
+fn state_pointer(html: &mut Html, state: NumberState) {
+    let (class, sentence) = match state {
+        NumberState::KeysRefused => (
+            "m-result bad",
+            k("Meta refused the keys of this number. Use Replace keys below."),
+        ),
+        NumberState::NotRegistered => (
+            "m-result bad",
+            k(
+                "Meta says this number is not registered on the Cloud API. Use Register again below.",
+            ),
+        ),
+        NumberState::PaymentProblem => (
+            "m-result bad",
+            k(
+                "Meta refused a send for a payment problem of the account. Check the payment method (mission 9 of the setup guide).",
+            ),
+        ),
+        NumberState::Restricted => (
+            "m-result bad",
+            k(
+                "WhatsApp restricted this number: it cannot send now. See the alerts of the account in Meta's Business settings.",
+            ),
+        ),
+        _ => return,
+    };
+    line(html, class, sentence);
+}
+
+/// What the last write of this window did.
+fn own_said(html: &mut Html, said: &Said) {
+    match said {
+        Said::Sentence(sentence) => line(html, "m-result bad", sentence),
+        Said::Meta(code) => {
+            html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
+                .fill(
+                    template(ResultKey::MetaRefusedCode),
+                    &[("code", Arg::Text(code.as_str()))],
+                )
+                .raw("</span></p>");
+        }
+        Said::RegisterRefused(code) => {
+            html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
+                .fill(
+                    k("Meta refused the registration (code {code}). The number stays as it was."),
+                    &[("code", Arg::Text(code.as_str()))],
+                )
+                .raw("</span></p>");
+        }
+        Said::Registered => line(
+            html,
+            "m-result",
+            k("Registered again. The number answers as before."),
+        ),
+        Said::Templates => line(html, "m-result", k("The templates were read from Meta.")),
+        _ => {}
+    }
+}
+
+/// One action of the window that opens a page: the same markup as the other windows.
+fn own_link(
+    html: &mut Html,
+    (to, alias): (&str, &str),
+    (label, why): (&'static str, &'static str),
+    icon: &'static str,
+) {
+    html.raw("<li><a href=\"")
+        .text(to)
+        .raw("\"><svg class=\"icon\" viewBox=\"0 0 16 16\" aria-hidden=\"true\">")
+        .raw(icon)
+        .raw("</svg><span class=\"lbl\">")
+        .t(label)
+        .raw("</span><span></span><span class=\"chev\"></span><span class=\"why\">")
+        .fill(why, &[("alias", Arg::Text(alias))])
+        .raw("</span></a></li>");
+}
+
+/// The window itself, over the list.
+fn own_window(html: &mut Html, own: &Own, said: &Said) {
+    let alias = own.alias.as_str();
+    html.raw("<dialog open class=\"modal wide\" id=\"guide\" aria-labelledby=\"actions-title\"><div class=\"modal-head\"><h2 id=\"actions-title\">")
+        .text(alias)
+        .raw("</h2><a class=\"close\" href=\"/whatsapps\" aria-label=\"")
+        .t(k("Close"))
+        .raw("\">")
+        .raw(CLOSE)
+        .raw("</a></div><div class=\"modal-body short\"><div class=\"whohead\">");
+    let (tone, label) = data::number_state(own.state);
+    view::state(html, tone, label);
+    html.raw("<span class=\"mono\">");
+    match &own.phone {
+        Some(phone) => html.text(phone),
+        None => html.raw("—"),
+    };
+    html.raw("</span><span>")
+        .t(k("official · Meta"))
+        .raw("</span></div>");
+    state_pointer(html, own.state);
+    own_said(html, said);
+    html.raw("<dl class=\"facts tight\"><dt>")
+        .t(k("Quality"))
+        .raw("</dt><dd>");
+    let quality = own.read.as_ref().and_then(|read| read.quality.as_deref());
+    view::state(
+        html,
+        match quality {
+            Some("GREEN") => view::Tone::Ok,
+            Some("YELLOW") => view::Tone::Wait,
+            Some("RED") => view::Tone::Bad,
+            _ => view::Tone::Idle,
+        },
+        quality_word(quality),
+    );
+    html.raw("</dd><dt>")
+        .t(k("Messaging limit"))
+        .raw("</dt><dd>");
+    match own
+        .read
+        .as_ref()
+        .and_then(|read| read.limit.as_deref())
+        .and_then(limit_sentence)
+    {
+        Some(sentence) => html.t(sentence),
+        None => html.t(k("Not read from Meta yet")),
+    };
+    html.raw("</dd><dt>").t(k("Display name")).raw("</dt><dd>");
+    let (tone, name) = match own
+        .read
+        .as_ref()
+        .and_then(|read| read.name_status.as_deref())
+    {
+        Some("APPROVED" | "AVAILABLE_WITHOUT_REVIEW") => (view::Tone::Ok, k("Approved")),
+        Some("DECLINED") => (view::Tone::Bad, k("Declined")),
+        Some(_) => (view::Tone::Wait, k("In review")),
+        None => (view::Tone::Idle, k("Not read from Meta yet")),
+    };
+    view::state(html, tone, name);
+    html.raw("</dd><dt>").t(k("Keys")).raw("</dt><dd>");
+    match (own.keys_set_at, own.keys_ok_at) {
+        (Some(set), Some(ok)) if own.state != NumberState::KeysRefused => html.fill(
+            k("Set {set} · Meta accepted them {ok}"),
+            &[("set", Arg::Time(set)), ("ok", Arg::Time(ok))],
+        ),
+        (Some(set), _) => html.fill(k("Set {set}"), &[("set", Arg::Time(set))]),
+        (None, _) => html.t(k("Not set")),
+    };
+    html.raw("</dd></dl><h3>").t(k("Templates")).raw("</h3>");
+    if own.templates.is_empty() {
+        line(
+            html,
+            "m-result idle",
+            k("No template yet. Press Refresh from Meta to read the list."),
+        );
+    } else {
+        html.raw("<div class=\"frame\"><table class=\"list tpl\"><thead><tr><th scope=\"col\">")
+            .t(k("Name"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("State"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("Language"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("Category"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("Header"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("Values"))
+            .raw("</th><th scope=\"col\">")
+            .t(k("Quality"))
+            .raw("</th></tr></thead><tbody>");
+        for template in &own.templates {
+            html.raw("<tr><td class=\"mono\">")
+                .text(&template.name)
+                .raw("</td><td>");
+            template_state(html, template);
+            html.raw("</td><td class=\"mono\">")
+                .text(&template.language)
+                .raw("</td><td>")
+                .text(&template.category)
+                .raw("</td><td>");
+            match template.header.as_str() {
+                "none" => html.raw("—"),
+                "text" => html.t(k("text")),
+                "image" => html.t(k("image")),
+                _ => html.t(k("not supported")),
+            };
+            html.raw("</td><td class=\"num\">")
+                .number(usize::from(template.body_variables))
+                .raw("</td><td>")
+                .t(quality_word(template.quality.as_deref()))
+                .raw("</td></tr>");
+        }
+        html.raw("</tbody></table></div>");
+    }
+    html.raw("<p class=\"hint\">")
+        .t(k(
+            "Templates are created in Meta's tools. Only approved ones can be sent.",
+        ))
+        .raw("</p>");
+    if let Some(at) = own.templates_at {
+        html.raw("<p class=\"hint\">")
+            .fill(
+                k("The list was read from Meta {when}."),
+                &[("when", Arg::Time(at))],
+            )
+            .raw("</p>");
+    }
+    html.raw("<form method=\"post\" action=\"/whatsapps/official/number-refresh\">");
+    hidden(html, "alias", alias);
+    html.raw("<div class=\"m-row\">");
+    button(html, false, k("Refresh from Meta"));
+    html.raw("</div></form><ul class=\"acts\">");
+    own_link(
+        html,
+        ("/whatsapps/official?m=4&replace=1", alias),
+        (
+            k("Replace keys"),
+            k("Opens mission 4 with an empty field. Mission 5 does the same for the app secret."),
+        ),
+        "<circle cx=\"8\" cy=\"8\" r=\"5.5\"/>",
+    );
+    own_link(
+        html,
+        (&format!("/whatsapps/orders?alias={alias}"), alias),
+        (
+            k("Orders"),
+            k("Which Hermes takes orders in the chats of this number."),
+        ),
+        "<path d=\"M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z\"/>",
+    );
+    own_link(
+        html,
+        ("/whatsapps/official", alias),
+        (
+            k("Setup guide"),
+            k("The 18 missions and what Meta says now."),
+        ),
+        "<path d=\"M3 8.5l3.2 3L13 4.5\"/>",
+    );
+    html.raw("</ul><section class=\"m-sec\"><h4>")
+        .t(k("Register again"))
+        .raw("</h4><p class=\"hint\">")
+        .t(k("Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it."))
+        .raw("</p><form method=\"post\" action=\"/whatsapps/official/register-again\" autocomplete=\"off\">");
+    hidden(html, "alias", alias);
+    // Write-only: the PIN is typed once, and no page ever carries it.
+    html.raw("<div class=\"m-row\"><div class=\"field\"><label for=\"f-pin\">")
+        .t(k("PIN (6 digits)"))
+        .raw("</label><input id=\"f-pin\" name=\"pin\" class=\"code secret\" type=\"password\" inputmode=\"numeric\" maxlength=\"6\" autocomplete=\"off\" spellcheck=\"false\" required></div>");
+    button(
+        html,
+        own.state == NumberState::NotRegistered,
+        k("Register again"),
+    );
+    html.raw("</div></form></section><ul class=\"acts end\">");
+    own_link(
+        html,
+        (&format!("/whatsapps/remove?alias={alias}"), alias),
+        (
+            k("Remove"),
+            k("Takes {alias} out of the hub. Asks for the alias."),
+        ),
+        "<path d=\"M2.5 4.5h11\"/><path d=\"M6 4.5V3h4v1.5\"/><path d=\"M4 4.5l.7 8.5h6.6l.7-8.5\"/>",
+    );
+    html.raw("</ul></div><div class=\"modal-foot\"><a class=\"button\" href=\"/whatsapps\">")
+        .t(k("Close"))
+        .raw("</a></div></dialog>")
+        .raw(view::TAIL);
+}
+
+/// The list with the Actions window of the official number `alias` over it; `None` when it is
+/// no official number of the hub. Only reads: the templates come from the cache.
+async fn number_window(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    session: &PanelSession,
+    lang: Lang,
+    alias: &str,
+    (status, said): (StatusCode, &Said),
+) -> Result<Option<Response<Body>>, RepoError> {
+    let Ok(parsed) = NumberAlias::parse(alias) else {
+        return Ok(None);
+    };
+    let Some(number) = crate::repo::number::by_alias(hub.pool(), organization, &parsed).await?
+    else {
+        return Ok(None);
+    };
+    if !number.is_official() || number.state == NumberState::Removed {
+        return Ok(None);
+    }
+    let admin = admin::Session::of_panel(
+        hub.pool().clone(),
+        hub.mark().clone(),
+        organization,
+        session.admin,
+    );
+    let (templates, templates_at) = admin.meta_templates().await.unwrap_or_default();
+    let read = crate::repo::number::official_reads(hub.pool(), organization)
+        .await?
+        .into_iter()
+        .find(|read| read.number == number.id);
+    let engine = crate::repo::meta::get(hub.pool(), organization).await?;
+    let own = Own {
+        alias: alias.to_owned(),
+        phone: data::phone_of(hub, organization, &number).await,
+        state: number.state,
+        keys_set_at: engine.as_ref().and_then(|engine| engine.access_key_set_at),
+        keys_ok_at: engine.as_ref().and_then(|engine| engine.access_key_ok_at),
+        read,
+        templates,
+        templates_at,
+    };
+    let frame = data::frame(hub, organization, lang).await?;
+    let list = data::numbers(hub, organization, lang, session.id).await?;
+    let mut html = Html::new(lang);
+    view::numbers_into(&mut html, &frame, &list, Over::Guide { refresh: None });
+    own_window(&mut html, &own, said);
+    Ok(Some(http::page(status, html.finish())))
+}
+
+/// The Actions window of the official number `alias` as a page reads it.
+pub(super) async fn actions_window(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    session: &PanelSession,
+    lang: Lang,
+    alias: &str,
+) -> Result<Option<Response<Body>>, RepoError> {
+    number_window(
+        hub,
+        organization,
+        session,
+        lang,
+        alias,
+        (StatusCode::OK, &Said::Nothing),
+    )
+    .await
+}
+
+/// `POST /whatsapps/official/number-refresh`: reads the templates from Meta, then the window.
+async fn number_refresh(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
+    let Some(alias) = form.field("alias").and_then(|text| alias_of(&text)) else {
+        return Ok(http::plain(
+            StatusCode::BAD_REQUEST,
+            "The form was not read.\n",
+        ));
+    };
+    let graph = cx.hub.graph();
+    let said = match cx
+        .admin
+        .meta_refresh_templates(cx.hub.vault(), &*graph, cx.hub.now_ms())
+        .await
+    {
+        Ok(_) => Said::Templates,
+        Err(error) => said_of(&error),
+    };
+    cx.own(&alias, StatusCode::OK, &said).await
+}
+
+/// `POST /whatsapps/official/register-again`: Meta registers the number again with the PIN, the
+/// same as before. The PIN is typed once, goes to Meta in this call and is never kept or shown.
+async fn register_again(cx: &Cx<'_>, form: http::Form) -> Result<Response<Body>, RepoError> {
+    let Some(alias) = form.field("alias").and_then(|text| alias_of(&text)) else {
+        return Ok(http::plain(
+            StatusCode::BAD_REQUEST,
+            "The form was not read.\n",
+        ));
+    };
+    let typed: zeroize::Zeroizing<String> = form.field("pin").unwrap_or_default();
+    drop(form);
+    let graph = cx.hub.graph();
+    let done = cx
+        .admin
+        .official_register(cx.hub.vault(), &*graph, &alias, &typed, cx.hub.now_ms())
+        .await;
+    drop(typed);
+    let (status, said) = match done {
+        Ok(_) => (StatusCode::OK, Said::Registered),
+        Err(AdminError::Meta(code)) => (StatusCode::OK, Said::RegisterRefused(code)),
+        Err(AdminError::MetaFormat(_)) => {
+            (StatusCode::UNPROCESSABLE_ENTITY, Said::Sentence(BAD_PIN))
+        }
+        Err(error) => (StatusCode::UNPROCESSABLE_ENTITY, said_of(&error)),
+    };
+    cx.own(&alias, status, &said).await
+}
+
+impl Cx<'_> {
+    /// The Actions window of an official number, or the list when it is none.
+    async fn own(
+        &self,
+        alias: &str,
+        status: StatusCode,
+        said: &Said,
+    ) -> Result<Response<Body>, RepoError> {
+        match number_window(
+            self.hub,
+            self.organization,
+            &self.session,
+            self.lang,
+            alias,
+            (status, said),
+        )
+        .await?
+        {
+            Some(page) => Ok(page),
+            None => Ok(http::see_other("/whatsapps")),
+        }
+    }
+}
+
 /// Answers a request for an address under `/whatsapps/official`. The request already named the
 /// panel and, when it writes, came from a page of the panel.
 pub(super) async fn answer(
@@ -2224,13 +4352,17 @@ pub(super) async fn answer(
             return Ok(http::plain(StatusCode::NOT_FOUND, "not found\n"));
         }
         let query = parts.uri.query();
-        let asked = http::query_field(query, "m").and_then(|text| text.trim().parse().ok());
         let replace = http::query_field(query, "replace")
             .as_deref()
             .map(String::as_str)
             == Some("1");
         return cx
-            .page(StatusCode::OK, asked, replace, &Said::Nothing)
+            .page_of(
+                StatusCode::OK,
+                &Ask::from_query(query),
+                replace,
+                &Said::Nothing,
+            )
             .await;
     }
     if !matches!(
@@ -2242,6 +4374,18 @@ pub(super) async fn answer(
             | "/whatsapps/official/verify"
             | "/whatsapps/official/subscribe"
             | "/whatsapps/official/tick"
+            | "/whatsapps/official/test-send"
+            | "/whatsapps/official/templates-refresh"
+            | "/whatsapps/official/move-check"
+            | "/whatsapps/official/move-confirm"
+            | "/whatsapps/official/deleted"
+            | "/whatsapps/official/phone-check"
+            | "/whatsapps/official/request-code"
+            | "/whatsapps/official/verify-code"
+            | "/whatsapps/official/register"
+            | "/whatsapps/official/answer"
+            | "/whatsapps/official/number-refresh"
+            | "/whatsapps/official/register-again"
     ) {
         return Ok(http::plain(StatusCode::NOT_FOUND, "not found\n"));
     }
@@ -2270,6 +4414,18 @@ pub(super) async fn answer(
             cx.page(StatusCode::OK, Some(7), false, &said).await
         }
         "/whatsapps/official/subscribe" => subscribe(&cx, &form).await,
+        "/whatsapps/official/test-send" => test_send(&cx, &form).await,
+        "/whatsapps/official/templates-refresh" => templates_refresh(&cx).await,
+        "/whatsapps/official/move-check" => move_check(&cx, &form).await,
+        "/whatsapps/official/move-confirm" => move_confirm(&cx, &form).await,
+        "/whatsapps/official/deleted" => deleted(&cx, &form).await,
+        "/whatsapps/official/phone-check" => phone_check(&cx, &form).await,
+        "/whatsapps/official/request-code" => request_code(&cx, &form).await,
+        "/whatsapps/official/verify-code" => verify_code(&cx, &form).await,
+        "/whatsapps/official/register" => register(&cx, form).await,
+        "/whatsapps/official/answer" => answer_message(&cx, &form).await,
+        "/whatsapps/official/number-refresh" => number_refresh(&cx, &form).await,
+        "/whatsapps/official/register-again" => register_again(&cx, form).await,
         _ => tick(&cx, &form).await,
     }
 }
@@ -2285,14 +4441,22 @@ pub(super) async fn line_of(
         return Ok(None);
     };
     let steps = crate::repo::meta::steps(hub.pool(), organization, engine.engine_id).await?;
+    // The move needs one approved template: the cache says whether there is one.
+    let templates = crate::repo::meta_template::all(hub.pool(), organization, engine.engine_id)
+        .await?
+        .0;
     let guide = Guide {
         engine: Some(engine),
         steps,
         next: None,
         webhook_address: None,
     };
+    let mv = Move {
+        templates,
+        ..Move::default()
+    };
     Ok(Some(OfficialLine {
-        mission: resume_at(&guide),
+        mission: resume_at(&guide, &mv),
     }))
 }
 
@@ -2327,6 +4491,10 @@ mod tests {
     }
 
     fn render(guide: &Guide, n: usize, said: &Said) -> String {
+        render_move(guide, n, said, &Move::default())
+    }
+
+    fn render_move(guide: &Guide, n: usize, said: &Said, mv: &Move) -> String {
         let mut html = Html::new(Lang::En);
         window(
             &mut html,
@@ -2336,9 +4504,57 @@ mod tests {
                 said,
                 replace: false,
                 now: 0,
+                mv,
             },
         );
         html.finish()
+    }
+
+    /// A guide whose missions 1 to 12 are all done, and the engine of it.
+    fn done_guide() -> Guide {
+        let mut saved = engine();
+        saved.business_id = Some("1".to_owned());
+        saved.app_id = Some("2".to_owned());
+        saved.messaging_account_id = Some("3".to_owned());
+        saved.phone_number_id = Some("4".to_owned());
+        saved.access_key_set_at = Some(1);
+        saved.app_secret_set_at = Some(1);
+        guide(
+            Some(saved),
+            Step::ALL
+                .iter()
+                .map(|step| row(*step, StepState::ObservedOk, ResultKey::Ticked))
+                .collect(),
+        )
+    }
+
+    fn a_template(name: &str, status: &str) -> Template {
+        Template {
+            name: name.to_owned(),
+            language: "pt_BR".to_owned(),
+            category: "MARKETING".to_owned(),
+            status: status.to_owned(),
+            parameter_format: crate::repo::meta_template::ParameterFormat::Positional,
+            header: crate::repo::meta_template::Header::None,
+            usable: true,
+            body: "Hello".to_owned(),
+            body_variables: 0,
+            variable_names: Vec::new(),
+            footer: None,
+            quality: None,
+        }
+    }
+
+    /// The move of the number `alias`, with the setup done and one template approved.
+    fn moving(alias: &str) -> Move {
+        Move {
+            templates: vec![a_template("campaign_offer", "APPROVED")],
+            candidates: vec![alias.to_owned()],
+            alias: Some(alias.to_owned()),
+            check: Some(Ok(())),
+            pnid: Some("900800700601".to_owned()),
+            ..Move::default()
+        }
     }
 
     #[test]
@@ -2362,16 +4578,18 @@ mod tests {
     #[test]
     fn the_guide_resumes_at_the_first_mission_not_done_and_goes_no_further() {
         let none = guide(None, Vec::new());
-        assert_eq!(resume_at(&none), 0);
-        assert_eq!(shown(&none, Some(5)), 0);
+        let mv = Move::default();
+        assert_eq!(resume_at(&none, &mv), 0);
+        assert_eq!(shown(&none, &mv, Some(5)), 0);
         let mut saved = engine();
         saved.business_id = Some("1".to_owned());
         saved.app_id = Some("2".to_owned());
         let two = guide(Some(saved.clone()), Vec::new());
-        assert_eq!(resume_at(&two), 3);
-        assert_eq!(shown(&two, Some(2)), 2, "a done mission opens again");
-        assert_eq!(shown(&two, Some(9)), 3, "no mission past one not done");
-        assert_eq!(shown(&two, Some(13)), 3, "nothing of the next version");
+        assert_eq!(resume_at(&two, &mv), 3);
+        assert_eq!(shown(&two, &mv, Some(2)), 2, "a done mission opens again");
+        assert_eq!(shown(&two, &mv, Some(9)), 3, "no mission past one not done");
+        assert_eq!(shown(&two, &mv, Some(13)), 3, "no mission of the move yet");
+        assert_eq!(shown(&two, &mv, Some(17)), 3, "nor the last ones");
         // A check that found the app wrong takes the mission back.
         let wrong = guide(
             Some(saved),
@@ -2381,7 +4599,7 @@ mod tests {
                 ResultKey::IdUnknown,
             )],
         );
-        assert_eq!(resume_at(&wrong), 2);
+        assert_eq!(resume_at(&wrong, &mv), 2);
     }
 
     #[test]
@@ -2478,7 +4696,7 @@ mod tests {
                 .collect(),
         ] {
             let kept = guide(Some(saved.clone()), steps);
-            for n in 0..=LAST_HERE {
+            for n in 0..=LAST_SETUP {
                 let page = render(&kept, n, &Said::Nothing);
                 assert_eq!(
                     page.matches("button primary").count(),
@@ -2487,6 +4705,342 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn purple(page: &str) -> usize {
+        page.matches("button primary").count()
+    }
+
+    fn after_move() -> Move {
+        Move {
+            moved_at: Some(7),
+            check: None,
+            ..moving("balcao")
+        }
+    }
+
+    #[test]
+    fn the_move_opens_only_past_the_setup_and_only_with_what_it_carries() {
+        let done = done_guide();
+        let nothing = Move::default();
+        assert_eq!(resume_at(&done, &nothing), LAST_SETUP, "no template yet");
+        assert_eq!(shown(&done, &nothing, Some(14)), LAST_SETUP);
+        let ready = moving("balcao");
+        assert_eq!(resume_at(&done, &ready), CHOOSE);
+        for n in [14, 15, 16, 17] {
+            assert_eq!(shown(&done, &ready, Some(n)), n);
+        }
+        assert_eq!(shown(&done, &ready, Some(18)), 14, "not moved yet");
+        assert_eq!(shown(&done, &ready, Some(19)), 14);
+        let no_id = Move {
+            pnid: None,
+            ..moving("balcao")
+        };
+        assert_eq!(shown(&done, &no_id, Some(17)), 14, "no phone number id");
+        let unchosen = Move {
+            alias: None,
+            check: None,
+            ..moving("balcao")
+        };
+        assert_eq!(shown(&done, &unchosen, Some(15)), 14, "no number chosen");
+        // A Hermes that takes orders on the number does not stop the move (decision 6).
+        let named = Move {
+            orders: vec![crate::repo::orders::NamedRecord {
+                hermes: arauto_protocol::names::HermesName::parse("ana").unwrap(),
+                bridge: true,
+            }],
+            ..moving("balcao")
+        };
+        assert_eq!(shown(&done, &named, Some(15)), 15, "a Hermes takes orders");
+        let moved = after_move();
+        assert_eq!(shown(&done, &moved, Some(18)), 18);
+        assert_eq!(shown(&done, &moved, Some(15)), 14, "not of WAHA any more");
+    }
+
+    #[test]
+    fn the_test_message_is_a_mission_and_the_guide_waits_for_the_answer() {
+        let mut saved = engine();
+        saved.business_id = Some("1".to_owned());
+        let waiting = guide(Some(saved.clone()), Vec::new());
+        let page = render(&waiting, 8, &Said::Nothing);
+        assert!(!page.contains("comes with the next version"), "{page}");
+        assert!(page.contains("name=\"phone\""), "{page}");
+        assert!(page.contains("The next mission opens when this one is done."));
+        assert!(!mission_done(&waiting, 8));
+        let sent = render(&waiting, 8, &Said::Sent);
+        assert!(sent.contains("Now answer it on your phone"), "{sent}");
+        assert_eq!(purple(&sent), 0, "{sent}");
+        let listed = render(&waiting, 8, &Said::Sentence(TEST_LIST));
+        assert!(
+            listed.contains("only to phones on its test list"),
+            "{listed}"
+        );
+        let answered = guide(
+            Some(saved),
+            vec![row(
+                Step::TestMessage,
+                StepState::ObservedOk,
+                ResultKey::TestMessageAnswered,
+            )],
+        );
+        assert!(mission_done(&answered, 8));
+        let page = render(&answered, 8, &Said::Nothing);
+        assert!(page.contains("Your answer arrived in Arauto"), "{page}");
+        assert_eq!(purple(&page), 1, "{page}");
+    }
+
+    #[test]
+    fn every_mission_of_the_move_has_one_purple_button_at_a_time() {
+        let done = done_guide();
+        let ready = moving("balcao");
+        let none = Move::default();
+        assert_eq!(purple(&render_move(&done, 13, &Said::Nothing, &none)), 1);
+        assert_eq!(purple(&render_move(&done, 13, &Said::Templates, &ready)), 1);
+        let unchosen = Move {
+            alias: None,
+            check: None,
+            ..moving("balcao")
+        };
+        let choose = render_move(&done, 14, &Said::Nothing, &unchosen);
+        assert_eq!(purple(&choose), 0, "{choose}");
+        assert!(choose.contains("alias=balcao"), "{choose}");
+        assert_eq!(purple(&render_move(&done, 14, &Said::Nothing, &ready)), 1);
+        let asked = render_move(&done, 14, &Said::ConfirmMove(Lacks::default()), &ready);
+        assert_eq!(purple(&asked), 1, "{asked}");
+        assert!(asked.contains("name=\"typed\"") && asked.contains("name=\"sure\""));
+        // The records that name the number: listed before the window and in it, by Hermes,
+        // with how; the move goes on (decision 6).
+        let named = Move {
+            orders: vec![
+                crate::repo::orders::NamedRecord {
+                    hermes: arauto_protocol::names::HermesName::parse("ana").unwrap(),
+                    bridge: true,
+                },
+                crate::repo::orders::NamedRecord {
+                    hermes: arauto_protocol::names::HermesName::parse("bruno").unwrap(),
+                    bridge: false,
+                },
+            ],
+            ..moving("balcao")
+        };
+        let page = render_move(&done, 14, &Said::Nothing, &named);
+        assert_eq!(purple(&page), 1, "{page}");
+        assert!(!page.contains("These WhatsApp command chats end with the move"));
+        // The window that asks: over the guide, the box once, "Go back" the main button and
+        // the move a red outline.
+        let asking = render_move(&done, 14, &Said::ConfirmMove(Lacks::default()), &named);
+        assert_eq!(purple(&asking), 1, "{asking}");
+        assert_eq!(
+            asking
+                .matches("These WhatsApp command chats end with the move")
+                .count(),
+            1
+        );
+        assert!(
+            asking.contains("<b>ana</b>: its own WhatsApp runs on this number"),
+            "{asking}"
+        );
+        assert!(
+            asking.contains("<b>bruno</b>: this number gives it orders"),
+            "{asking}"
+        );
+        assert!(asking.contains("class=\"modal over-2\" role=\"alertdialog\""));
+        // K1: the window comes after the guide, the guide is inert under it, and "Go back"
+        // returns to the button that opened it.
+        let guide_end = asking.find("</dialog>").unwrap();
+        let window_at = asking.find("class=\"modal over-2\"").unwrap();
+        assert!(window_at > guide_end, "the window is drawn after the guide");
+        assert!(asking.starts_with("<dialog open inert class=\"modal wide guide\" id=\"guide\""));
+        assert!(
+            asking.contains("href=\"/whatsapps/official?m=14&amp;alias=balcao#start-move\""),
+            "{asking}"
+        );
+        assert!(asking.contains("<h2 id=\"c-title\" tabindex=\"-1\">"));
+        let open = render_move(&done, 14, &Said::Nothing, &named);
+        assert!(open.starts_with("<dialog open class=\"modal wide guide\""));
+        assert!(open.contains("id=\"start-move\""));
+        assert!(!open.contains("over-2"));
+        assert!(asking.contains("class=\"button primary\" href=\"/whatsapps/official?m=14"));
+        assert!(
+            asking.contains(
+                "<button class=\"button danger\" type=\"submit\">Move the number</button>"
+            )
+        );
+        assert!(!asking.contains("Start the move"));
+        // 15: the tick, the wait, the next mission.
+        let tick = render_move(&done, 15, &Said::Nothing, &ready);
+        assert_eq!(purple(&tick), 1, "{tick}");
+        let wait = Move {
+            since: Some(0),
+            ..moving("balcao")
+        };
+        let waiting = render_move(&done, 15, &Said::Nothing, &wait);
+        assert_eq!(purple(&waiting), 0, "{waiting}");
+        assert!(waiting.contains("data-seconds=\"300\""), "{waiting}");
+        let long_ago = Move {
+            since: Some(-FREE_AFTER_MS),
+            ..moving("balcao")
+        };
+        let free = render_move(&done, 15, &Said::Nothing, &long_ago);
+        assert_eq!(purple(&free), 1, "{free}");
+        assert!(free.contains("The number should be free now."), "{free}");
+        assert!(free.contains("m=16&amp;alias=balcao"), "{free}");
+        // 16: Check; the code; the number found.
+        for said in [
+            Said::Nothing,
+            Said::Phone(Seen::Found(true)),
+            Said::Phone(Seen::Declined),
+            Said::Phone(Seen::Other("+1".to_owned(), "+2".to_owned())),
+            Said::Phone(Seen::NotVerified),
+            Said::CodeSent,
+            Said::CodeRefused(ErrorCode::Ar711),
+        ] {
+            let page = render_move(&done, 16, &said, &ready);
+            assert_eq!(purple(&page), 1, "{said:?}: {page}");
+        }
+        let found = render_move(&done, 16, &Said::Phone(Seen::Found(true)), &ready);
+        assert!(found.contains("you can go on."), "{found}");
+        assert!(
+            found.contains("m=17&amp;alias=balcao&amp;pnid=900800700601"),
+            "{found}"
+        );
+        let declined = render_move(&done, 16, &Said::Phone(Seen::Declined), &ready);
+        assert!(
+            !declined.contains("m=17"),
+            "a declined name stops: {declined}"
+        );
+        // 17: the PIN; Meta refused; moved.
+        let pin = render_move(&done, 17, &Said::Nothing, &ready);
+        assert_eq!(purple(&pin), 1, "{pin}");
+        let refused = render_move(&done, 17, &Said::RegisterRefused(ErrorCode::Ar702), &ready);
+        assert_eq!(purple(&refused), 1, "{refused}");
+        assert!(refused.contains("Nothing was moved."), "{refused}");
+        assert!(refused.contains("Actions → Pair again"), "{refused}");
+        let moved = render_move(&done, 17, &Said::Moved(WahaSession::Stopped), &after_move());
+        assert_eq!(purple(&moved), 1, "{moved}");
+        assert!(
+            moved.contains("m=18&amp;alias=balcao&amp;since=7"),
+            "{moved}"
+        );
+        assert!(!moved.contains("name=\"pin\""), "{moved}");
+        // 18: waiting; a message arrived; answered.
+        let waiting = Move {
+            since: Some(0),
+            ..after_move()
+        };
+        assert_eq!(purple(&render_move(&done, 18, &Said::Nothing, &waiting)), 0);
+        let arrived = Move {
+            inbound: Some(uuid::Uuid::nil()),
+            ..after_move()
+        };
+        assert_eq!(purple(&render_move(&done, 18, &Said::Nothing, &arrived)), 1);
+        let end = render_move(&done, 18, &Said::Answered, &arrived);
+        assert_eq!(purple(&end), 1, "{end}");
+        assert!(end.contains("href=\"/whatsapps\""), "{end}");
+    }
+
+    #[test]
+    fn the_pin_and_the_code_have_fields_that_never_carry_a_value() {
+        let done = done_guide();
+        let ready = moving("balcao");
+        for (n, said) in [
+            (16, Said::Phone(Seen::NotVerified)),
+            (16, Said::CodeSent),
+            (16, Said::CodeRefused(ErrorCode::Ar711)),
+            (17, Said::Nothing),
+            (17, Said::RegisterRefused(ErrorCode::Ar711)),
+        ] {
+            let page = render_move(&done, n, &said, &ready);
+            assert!(page.contains("name=\"pin\"") || page.contains("name=\"code\""));
+            for field in ["name=\"pin\"", "name=\"code\""] {
+                let Some(rest) = page.split(field).nth(1) else {
+                    continue;
+                };
+                let input = rest.split('>').next().unwrap();
+                assert!(!input.contains("value="), "{field}: {page}");
+                assert!(input.contains("type=\"password\""), "{field}: {page}");
+            }
+        }
+    }
+
+    #[test]
+    fn what_the_move_shows_of_names_is_escaped() {
+        let done = done_guide();
+        let mut hostile = moving(HOSTILE);
+        hostile.pnid = Some(HOSTILE.to_owned());
+        hostile.templates = vec![a_template(HOSTILE, "REJECTED")];
+        hostile.since = Some(-FREE_AFTER_MS);
+        hostile.phone = Some(HOSTILE.to_owned());
+        hostile.inbound = Some(uuid::Uuid::nil());
+        let after = Move {
+            moved_at: Some(7),
+            check: None,
+            ..moving(HOSTILE)
+        };
+        let other = Seen::Other(HOSTILE.to_owned(), HOSTILE.to_owned());
+        let lacks = Lacks {
+            alias: true,
+            tick: true,
+        };
+        for (n, said, mv) in [
+            (8, Said::Nothing, &hostile),
+            (13, Said::Nothing, &hostile),
+            (14, Said::ConfirmMove(lacks), &hostile),
+            (15, Said::Nothing, &hostile),
+            (16, Said::Phone(other), &hostile),
+            (17, Said::RegisterRefused(ErrorCode::Ar711), &hostile),
+            (17, Said::Moved(WahaSession::Erased), &after),
+            (18, Said::Nothing, &hostile),
+            (18, Said::Answered, &hostile),
+        ] {
+            let page = render_move(&done, n, &said, mv);
+            assert!(!page.contains("<script>alert"), "mission {n}: {page}");
+            assert!(!page.contains("<img src=x"), "mission {n}: {page}");
+        }
+        let unchosen = Move {
+            alias: None,
+            check: None,
+            candidates: vec![HOSTILE.to_owned()],
+            ..moving("balcao")
+        };
+        let choose = render_move(&done, 14, &Said::Nothing, &unchosen);
+        assert!(choose.contains("&lt;script&gt;"), "{choose}");
+        assert!(!choose.contains("<script>alert"), "{choose}");
+    }
+
+    #[test]
+    fn a_meta_refusal_says_its_code_and_nothing_else() {
+        let page = render(&done_guide(), 13, &Said::Meta(ErrorCode::Ar702));
+        assert!(page.contains("Meta refused it (code AR-702)."), "{page}");
+        assert_eq!(page.matches("m-result bad").count(), 1, "{page}");
+    }
+
+    #[test]
+    fn the_window_of_an_official_number_escapes_and_has_a_pin_field_without_a_value() {
+        let own = Own {
+            alias: HOSTILE.to_owned(),
+            phone: Some(HOSTILE.to_owned()),
+            state: NumberState::NotRegistered,
+            keys_set_at: Some(0),
+            keys_ok_at: Some(0),
+            read: None,
+            templates: vec![a_template(HOSTILE, "REJECTED")],
+            templates_at: Some(0),
+        };
+        let mut html = Html::new(Lang::En);
+        own_window(&mut html, &own, &Said::RegisterRefused(ErrorCode::Ar711));
+        let page = html.finish();
+        assert!(!page.contains("<script>alert"), "{page}");
+        assert!(!page.contains("<img src=x"), "{page}");
+        let input = page.split("name=\"pin\"").nth(1).unwrap();
+        let input = input.split('>').next().unwrap();
+        assert!(!input.contains("value=") && input.contains("type=\"password\""));
+        assert_eq!(purple(&page), 1, "{page}");
+        assert!(page.contains("Use Register again below."), "{page}");
+        assert!(
+            page.contains("Meta refused the registration (code AR-"),
+            "{page}"
+        );
     }
 
     #[test]

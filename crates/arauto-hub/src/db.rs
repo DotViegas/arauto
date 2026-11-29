@@ -832,6 +832,9 @@ pub enum SystemTask {
     /// The start of `serve` with an engine the installation brings: the hub finds the one
     /// organization it seeds the engine in and settles the digest file for.
     InstallationEngine,
+    /// The supervision of the official engine (decision 0057), at the start and every 5
+    /// minutes: the state of each official number, its quality and limit, and the templates.
+    OfficialEngine,
 }
 
 /// Every organization, for a named task of the hub itself, oldest first. The supervision of
@@ -849,6 +852,13 @@ pub async fn organizations_for_system_task<'e>(
             "SELECT o.id FROM organization o \
              WHERE EXISTS (SELECT 1 FROM engine e \
                            WHERE e.organization_id = o.id AND e.kind = 'waha') \
+             ORDER BY o.created_at, o.id"
+        }
+        SystemTask::OfficialEngine => {
+            "SELECT o.id FROM organization o \
+             WHERE EXISTS (SELECT 1 FROM number n JOIN engine e ON e.id = n.engine_id \
+                           WHERE n.organization_id = o.id AND e.kind = 'meta_cloud' \
+                             AND n.removed_at IS NULL) \
              ORDER BY o.created_at, o.id"
         }
         _ => "SELECT id FROM organization ORDER BY created_at, id",

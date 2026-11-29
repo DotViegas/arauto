@@ -151,6 +151,11 @@ pub enum WhatsappField {
     /// `meta_event_key.key_digest`: what makes an event of Meta one (a message, or the status
     /// of a message). Kept only as a digest.
     MetaEventKey,
+    /// `message_archive.body_enc`: what a message of an official number carried (decision 0057).
+    ArchiveBody,
+    /// `message_archive.meta_id_enc` and `message_archive.id_digest`: Meta's identifier of a
+    /// message of an official number.
+    ArchiveMessageId,
 }
 
 impl WhatsappField {
@@ -167,6 +172,8 @@ impl WhatsappField {
             WhatsappField::MediaLinkMessage => 9,
             WhatsappField::MetaEventBody => 10,
             WhatsappField::MetaEventKey => 11,
+            WhatsappField::ArchiveBody => 12,
+            WhatsappField::ArchiveMessageId => 13,
         }
     }
 }

@@ -306,6 +306,9 @@ impl ChatKind {
 pub struct EngineChatId(String);
 redacted_debug!(EngineChatId);
 
+/// The suffix of an identifier of a contact Meta names only by its BSUID.
+const BSUID_SUFFIX: &str = "@bsuid";
+
 impl EngineChatId {
     /// Checks the format.
     ///
@@ -338,6 +341,44 @@ impl EngineChatId {
             return Err(invalid);
         }
         Ok(Self(format!("{user}@{server}")))
+    }
+
+    /// A contact Meta names only by its business-scoped user id (BSUID, criteria R11):
+    /// `<bsuid>@bsuid`, the BSUID as `^[A-Z]{2}\.[A-Za-z0-9]{1,48}$`. Built only from a signed
+    /// event of Meta: [`Self::parse`], the reading of WAHA's answers, refuses it.
+    #[must_use]
+    pub fn bsuid(text: &str) -> Option<Self> {
+        let bytes = text.as_bytes();
+        let ok = (4..=51).contains(&bytes.len())
+            && bytes[0].is_ascii_uppercase()
+            && bytes[1].is_ascii_uppercase()
+            && bytes[2] == b'.'
+            && bytes[3..].iter().all(u8::is_ascii_alphanumeric);
+        ok.then(|| Self(format!("{text}{BSUID_SUFFIX}")))
+    }
+
+    /// An identifier the hub kept: one [`Self::parse`] takes, or one of [`Self::bsuid`].
+    ///
+    /// # Errors
+    /// [`EngineError::Invalid`] for anything else.
+    pub fn stored(text: &str) -> Result<Self, EngineError> {
+        if let Some(bsuid) = text.strip_suffix(BSUID_SUFFIX) {
+            return Self::bsuid(bsuid).ok_or(EngineError::Invalid("chat identifier"));
+        }
+        Self::parse(text)
+    }
+
+    /// The BSUID, when the identifier is `<bsuid>@bsuid`.
+    #[must_use]
+    pub fn bsuid_text(&self) -> Option<&str> {
+        self.0.strip_suffix(BSUID_SUFFIX)
+    }
+
+    /// Whether the identifier names a person without a telephone: `@lid` (WAHA) or `@bsuid`
+    /// (Meta).
+    #[must_use]
+    pub fn is_hidden(&self) -> bool {
+        self.0.ends_with("@lid") || self.0.ends_with(BSUID_SUFFIX)
     }
 
     /// The identifier, as the engine takes it.
@@ -1084,6 +1125,47 @@ mod tests {
         assert_eq!(Phone::parse("15555550123").unwrap().forms().len(), 1);
         assert!(with.same_as(&without));
         assert!(!with.same_as(&Phone::parse("5511987654322").unwrap()));
+    }
+
+    #[test]
+    fn a_bsuid_is_taken_only_from_meta_and_in_its_one_form() {
+        let id = EngineChatId::bsuid("US.13491208655302741918").unwrap();
+        assert_eq!(id.as_str(), "US.13491208655302741918@bsuid");
+        assert_eq!(id.bsuid_text(), Some("US.13491208655302741918"));
+        assert!(id.is_hidden());
+        assert_eq!(id.phone(), None);
+        assert_eq!(id.kind(), ChatKind::Contact);
+        assert_eq!(
+            EngineChatId::stored("US.13491208655302741918@bsuid").unwrap(),
+            id
+        );
+        assert!(EngineChatId::stored("5511999990000@c.us").is_ok());
+        // What WAHA answers is never read as one.
+        assert!(EngineChatId::parse("US.13491208655302741918@bsuid").is_err());
+        let long = format!("US.{}", "a".repeat(49));
+        for bad in [
+            "",
+            "us.123",
+            "US123",
+            "U.123",
+            "US.",
+            "US.12-3",
+            "US.12 3",
+            long.as_str(),
+        ] {
+            assert!(EngineChatId::bsuid(bad).is_none(), "{bad}");
+        }
+        assert!(EngineChatId::bsuid(&format!("US.{}", "a".repeat(48))).is_some());
+        assert!(
+            EngineChatId::parse("23423462304912@lid")
+                .unwrap()
+                .is_hidden()
+        );
+        assert!(
+            !EngineChatId::parse("5511999990000@c.us")
+                .unwrap()
+                .is_hidden()
+        );
     }
 
     #[test]

@@ -33,8 +33,19 @@ pub struct AccessedNumber {
     pub alias: NumberAlias,
     /// Its state.
     pub state: NumberState,
-    /// The name of its session in the engine: never shown to the Hermes.
+    /// The name of its session in the engine: never shown to the Hermes. For a number of the
+    /// official engine, a name derived from its row that reaches no engine.
     pub session: SessionName,
+    /// The phone number id Meta gave it, for a number of the official engine (decision 0057).
+    pub phone_number_id: Option<String>,
+}
+
+impl AccessedNumber {
+    /// Whether it is a number of the official engine.
+    #[must_use]
+    pub const fn is_official(&self) -> bool {
+        self.phone_number_id.is_some()
+    }
 }
 
 /// An access of a Hermes, with its number, as a call reads it.
@@ -87,7 +98,8 @@ struct AccessRowDb {
     number_id: Uuid,
     alias: String,
     state: String,
-    session_name: String,
+    session_name: Option<String>,
+    phone_number_id: Option<String>,
     lines_read: bool,
     lines_send: bool,
     lines_modify: bool,
@@ -96,7 +108,7 @@ struct AccessRowDb {
 
 const SELECT_ACCESSES: &str = "\
     SELECT a.id, a.hermes_id, a.scope, a.can_read, a.can_send, a.can_modify, a.can_wake, \
-           a.can_start_chats, n.id AS number_id, n.alias, n.state, n.session_name, \
+           a.can_start_chats, n.id AS number_id, n.alias, n.state, n.session_name,            n.phone_number_id, \
            COALESCE(l.lines_read, FALSE) AS lines_read, \
            COALESCE(l.lines_send, FALSE) AS lines_send, \
            COALESCE(l.lines_modify, FALSE) AS lines_modify, \
@@ -156,8 +168,13 @@ impl TryFrom<AccessRowDb> for (Uuid, HermesAccess) {
                         .map_err(|_| RepoError::Inconsistent("the alias of a number"))?,
                     state: NumberState::parse(&row.state)
                         .ok_or(RepoError::Inconsistent("the state of a number"))?,
-                    session: SessionName::parse(&row.session_name)
-                        .map_err(|_| RepoError::Inconsistent("the session name of a number"))?,
+                    session: SessionName::parse(
+                        &row.session_name
+                            .clone()
+                            .unwrap_or_else(|| format!("o{}", row.number_id.simple())),
+                    )
+                    .map_err(|_| RepoError::Inconsistent("the session name of a number"))?,
+                    phone_number_id: row.phone_number_id.clone(),
                 },
                 in_lines: Verbs {
                     read: row.lines_read,

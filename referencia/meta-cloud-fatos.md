@@ -2,7 +2,7 @@
 
 **Status: facts read, none tried.** What Arauto assumes about Meta's WhatsApp Cloud API, the service behind the official engine ([decision 0057](../docs/decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal), with the origin of each statement.
 
-**Read on 28/11/2026, in Meta's developer documentation and on Meta's own screens; the latest Graph API version then was v27.0.** **Nothing was tried against a real account**: no call was made with a real key, no number was added, no app was created. Other dates, other Graph versions and other languages of Meta's screens were not read. Meta changes its screens, labels and API: a changed label is a one-line change in the table of section 9, and a fact that turns false is corrected here with its new date.
+**Read on 28/11/2026, in Meta's developer documentation and on Meta's own screens; the latest Graph API version then was v27.0.** The rows added on 29/11/2026 (marked in their text) come from the Arquiteto's reading of Meta's media documentation for the second part, and from Meta's error page as read on 28/11/2026. **Nothing was tried against a real account**: no call was made with a real key, no number was added, no app was created. Other dates, other Graph versions and other languages of Meta's screens were not read. Meta changes its screens, labels and API: a changed label is a one-line change in the table of section 9, and a fact that turns false is corrected here with its new date.
 
 Marking: **[doc]** read in Meta's public documentation (the English page read signed out; where a sentence comes from the Portuguese page it is Meta's own machine translation of the same page, which Meta warns may differ from the screen). **[screen]** seen on Meta's current screen, read-only, in Portuguese (Brazil). **[wizard]** seen in the create-app wizard, which was opened and cancelled before its last button; nothing was created. **[code]** what the hub does, read in the build of 28/11/2026 (a statement about Arauto, not about Meta). **[to check]** nobody saw it yet.
 
@@ -48,6 +48,9 @@ Documentation base: `https://developers.facebook.com/documentation/business-mess
 | `/{messaging account}/phone_numbers` | The reference documents `POST` only. The phone number node page answered 404 when read, so the hub reads only `id`, `display_phone_number`, `verified_name` and, separately, `name_status`. | [doc], [code] |
 | `/{messaging account}/subscribed_apps` | `GET` is documented (`data` of WhatsAppApplication). `POST` is **not documented** on that reference page; the hub uses it for "Subscribe the app" and the contract test must confirm it. | [doc]; [to check] |
 | `/{app}/subscriptions` | "WhatsApp webhooks are not supported here; configure them in the App Dashboard." The hub does not use it. | [doc] |
+| `GET /{media id}` (added 29/11/2026) | Meta serves a received file in two calls: this one, on the Graph host, answers `url`, `mime_type`, `sha256` and `file_size`; the `url` is on Meta's media host and is fetched with the same key in `Authorization`. The encoding of `sha256` is not stated (the hub accepts hex and base64), and the `url` is valid about 5 minutes. | read in the documentation by the Arquiteto, 29/11/2026; [to check] |
+| The media host (added 29/11/2026) | `lookaside.fbsbx.com`, `https` on 443, path `/whatsapp_business/attachments/`. The hub fetches the file only when the `url` is exactly that form and refuses anything else before a connection; a changed host at Meta fails closed and is a one-line change after a new dated fact here. | [to check] (from Meta's documentation; never seen on an account); [code] for what the hub accepts |
+| Sending, upload, register (added 29/11/2026) | The hub sends text, image, document, audio, template (header image and positional or named variables) and reaction through the number's `messages` edge, uploads files and header images by `media` (a media id lasts 30 days), asks `request_code` and `verify_code` for the number's verification code, and `register` with a 6-digit PIN. None of these calls was made on a real account. | [code]; Meta's side [to check] |
 
 ## 5. The webhook
 
@@ -83,7 +86,30 @@ Documentation base: `https://developers.facebook.com/documentation/business-mess
 
 ## 8. What the hub does with Meta's answers (for the record)
 
-Fact, code of 28/11/2026, covered by tests against a fake Meta (`crates/arauto-testkit`), not against Meta: every answer is reduced to (status, code, subcode) and mapped to a fixed sentence; an unknown combination gives "Meta refused it (code N)"; the key is never in a log (a test with planted values checks it); `expires_at` absent is not taken as permanent; a changed id or secret deletes what was observed with the old value.
+Fact, code of 28/11/2026 and 29/11/2026, covered by tests against a fake Meta (`crates/arauto-testkit`), not against Meta: every answer is reduced to (status, code, subcode) and mapped to a fixed sentence; an unknown combination gives "Meta refused it (code N)"; the key is never in a log (a test with planted values checks it); `expires_at` absent is not taken as permanent; a changed id or secret deletes what was observed with the old value.
+
+### Meta's codes and the hub's table (added 29/11/2026)
+
+The hub reduces every Meta answer to its code and maps it with one closed table; Meta's text never goes further. The meaning of a code is Meta's, read on its error page on 28/11/2026 where the column says [doc]; where it says [code only] the code is in the hub's table and its meaning was not recorded here. A refusal that sets a state also raises an alert ([10](../docs/10-maquinas-de-estado.md), section 9).
+
+| Meta code | Meaning | Origin | Hub answer |
+|---|---|---|---|
+| 131047 | Free text outside the 24-hour window | [doc] | AR-717 |
+| 132001, 132007, 132015, 132016 | Template missing or wrong language or not approved; policy; paused; disabled | [doc] | AR-718 |
+| 131050 | The person stopped marketing messages from the number | [doc] | AR-719 |
+| 131049 | WhatsApp held a marketing message to limit them per person | [doc] | AR-720 |
+| 131026, 131021 | Undeliverable (131021 [code only]) | [doc]; [code only] | AR-721 |
+| 131030 | Recipient not on the test number's list (older documentation; not on the current error page) | [to check] | AR-721 |
+| 131048, 368, 131031 | Number restricted for quality; policy (131031 [code only]) | [doc]; [code only] | AR-722, state restricted |
+| 190, 200, 10 | Key expired or refused; permission | [doc] | AR-702, state keys refused |
+| 131042 | Payment problem of the account | [doc] | AR-702, state payment problem |
+| 133010 | Number not registered | [doc] | AR-702, state not registered |
+| 130429, 131056, 80007, 4 | Speed of the number; speed to one person (80007 and 4 [code only]) | [doc]; [code only] | AR-704 with a wait |
+| 132000, 132012 | Wrong template values | [doc] | AR-711 |
+| 100, 131008, 131009, 132005, 131051 | An argument Meta refused | [code only] | AR-711 |
+| 131000 | Unknown failure | [doc] | AR-703 |
+| 131005, 131045 and any other code | Permission, certificate, or not known | [code only] | AR-703 |
+| (no answer) | A timeout or a failed connection after the request may have left | [code] | AR-713 (the result is unknown) |
 
 ## 9. Meta's screens, walked on 28/11/2026
 

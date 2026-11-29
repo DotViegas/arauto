@@ -30,8 +30,12 @@ pub struct Number {
     pub id: Uuid,
     /// Its engine.
     pub engine_id: Uuid,
-    /// The name of its session in the engine.
+    /// The name of its session in WAHA. A number of the official engine has none in the
+    /// database: this is then a name derived from its row, which reaches no engine (every path of
+    /// WAHA is for numbers of the WAHA engine only).
     pub session: SessionName,
+    /// The phone number id Meta gave it, for a number of the official engine (decision 0057).
+    pub phone_number_id: Option<String>,
     /// The alias the admin gave it.
     pub alias: NumberAlias,
     /// Its state.
@@ -65,6 +69,12 @@ impl std::fmt::Debug for Number {
 }
 
 impl Number {
+    /// Whether it is a number of the official engine (decision 0057).
+    #[must_use]
+    pub const fn is_official(&self) -> bool {
+        self.phone_number_id.is_some()
+    }
+
     /// The telephone, opened with the key of the organization.
     ///
     /// # Errors
@@ -83,7 +93,8 @@ impl Number {
 struct Row {
     id: Uuid,
     engine_id: Uuid,
-    session_name: String,
+    session_name: Option<String>,
+    phone_number_id: Option<String>,
     alias: String,
     state: String,
     state_since: i64,
@@ -99,7 +110,7 @@ struct Row {
 /// The columns of [`Row`], as a literal for the statements.
 macro_rules! columns {
     () => {
-        "id, engine_id, session_name, alias, state, state_since, paired_at, \
+        "id, engine_id, session_name, phone_number_id, alias, state, state_since, paired_at, \
          pairing_until, config_digest, last_message_at, caught_up_until, created_at, \
          phone_enc"
     };
@@ -112,8 +123,13 @@ impl TryFrom<Row> for Number {
         Ok(Self {
             id: row.id,
             engine_id: row.engine_id,
-            session: SessionName::parse(&row.session_name)
-                .map_err(|_| RepoError::Inconsistent("the session name of a number"))?,
+            session: SessionName::parse(
+                &row.session_name
+                    .clone()
+                    .unwrap_or_else(|| format!("o{}", row.id.simple())),
+            )
+            .map_err(|_| RepoError::Inconsistent("the session name of a number"))?,
+            phone_number_id: row.phone_number_id,
             alias: NumberAlias::parse(&row.alias)
                 .map_err(|_| RepoError::Inconsistent("the alias of a number"))?,
             state: NumberState::parse(&row.state)
@@ -680,6 +696,578 @@ pub async fn caught_up(
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// What [`add_official`] and [`move_to_official`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
+pub enum OfficialOutcome {
+    /// Done: the number as it is now.
+    Done(Number),
+    /// There is no official engine, or it has no access key yet.
+    NoEngine,
+    /// The alias is taken, now or by a number that was removed.
+    AliasTaken,
+    /// The telephone is already a number of the organization.
+    PhoneTaken,
+    /// The phone number id is already a number of this hub.
+    PhoneNumberIdTaken,
+    /// No number of WAHA has that alias.
+    NoSuchNumber,
+}
+
+async fn official_engine(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+) -> Result<Option<Uuid>, RepoError> {
+    Ok(sqlx::query_scalar(
+        "SELECT e.id FROM engine e JOIN engine_meta m ON m.engine_id = e.id \
+         WHERE e.organization_id = $1 AND e.kind = 'meta_cloud' AND m.access_key_enc IS NOT NULL",
+    )
+    .bind(organization.id())
+    .fetch_optional(&mut *connection)
+    .await?)
+}
+
+async fn phone_number_id_taken(
+    connection: &mut PgConnection,
+    phone_number_id: &str,
+) -> Result<bool, RepoError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM number WHERE phone_number_id = $1 AND removed_at IS NULL)",
+    )
+    .bind(phone_number_id)
+    .fetch_one(&mut *connection)
+    .await?)
+}
+
+/// Whether a number of this hub (of any organization) already has the phone number id: what a
+/// move asks before Meta registers it, so that the PIN of another official number is never
+/// changed by a register.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn official_id_in_use(
+    pool: &PgPool,
+    _organization: ResolvedOrg,
+    phone_number_id: &str,
+) -> Result<bool, RepoError> {
+    let mut connection = pool.acquire().await?;
+    phone_number_id_taken(&mut connection, phone_number_id).await
+}
+
+/// The lock of the move of one number to the official engine, held from before Meta's register
+/// to after the write of the move: a second move of the same number waits, then sees it moved
+/// and registers nothing at Meta. A transaction that takes only a lock of its own: it ends
+/// (and frees the lock) when it is dropped.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn move_lock(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    number: Uuid,
+) -> Result<sqlx::Transaction<'static, sqlx::Postgres>, RepoError> {
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!(
+            "official-move:{}:{}",
+            organization.id().as_simple(),
+            number.as_simple()
+        ))
+        .execute(&mut *transaction)
+        .await?;
+    Ok(transaction)
+}
+
+/// The second lock of a move, in the transaction of [`move_lock`]: the phone number id, across
+/// every number and organization (its index is global). Two numbers moved at once to the same
+/// phone number id: the second waits, then finds it taken and registers nothing at Meta, so its
+/// PIN never replaces the first one's. Always taken after the lock of the number.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn lock_phone_number_id(
+    lock: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    _organization: ResolvedOrg,
+    phone_number_id: &str,
+) -> Result<(), RepoError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("official-phone-number-id:{phone_number_id}"))
+        .execute(&mut **lock)
+        .await?;
+    Ok(())
+}
+
+/// Adds a number of the official engine (decision 0057): its alias, its telephone and the phone
+/// number id Meta gave it, unpaired until Meta registers it. One security write.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+#[allow(clippy::too_many_arguments)]
+pub async fn add_official(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    key: &OrganizationKey,
+    alias: &NumberAlias,
+    phone: &Phone,
+    phone_number_id: &str,
+    now: i64,
+) -> Result<OfficialOutcome, RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    let Some(engine) = official_engine(write.connection(), organization).await? else {
+        write.rollback().await?;
+        return Ok(OfficialOutcome::NoEngine);
+    };
+    let alias_taken: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM number WHERE organization_id = $1 AND alias = $2)",
+    )
+    .bind(organization.id())
+    .bind(alias.as_str())
+    .fetch_one(write.connection())
+    .await?;
+    if alias_taken {
+        write.rollback().await?;
+        return Ok(OfficialOutcome::AliasTaken);
+    }
+    let digest = key.whatsapp_digest(
+        WhatsappField::Phone,
+        organization.id(),
+        phone.digits().as_bytes(),
+    );
+    let phone_taken: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM number WHERE organization_id = $1 AND phone_digest = $2 \
+                        AND removed_at IS NULL)",
+    )
+    .bind(organization.id())
+    .bind(digest.as_slice())
+    .fetch_one(write.connection())
+    .await?;
+    if phone_taken {
+        write.rollback().await?;
+        return Ok(OfficialOutcome::PhoneTaken);
+    }
+    if phone_number_id_taken(write.connection(), phone_number_id).await? {
+        write.rollback().await?;
+        return Ok(OfficialOutcome::PhoneNumberIdTaken);
+    }
+    let id = Uuid::new_v4();
+    let phone_enc = key.seal_whatsapp(WhatsappField::Phone, id, phone.digits().as_bytes())?;
+    let row: Row = sqlx::query_as(concat!(
+        "INSERT INTO number (id, organization_id, engine_id, phone_number_id, phone_enc, \
+                             phone_digest, alias, state, state_since, created_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'unpaired', $8, $8) \
+         RETURNING ",
+        columns!(),
+        ""
+    ))
+    .bind(id)
+    .bind(organization.id())
+    .bind(engine)
+    .bind(phone_number_id)
+    .bind(phone_enc)
+    .bind(digest.as_slice())
+    .bind(alias.as_str())
+    .bind(now)
+    .fetch_one(write.connection())
+    .await?;
+    write
+        .record(
+            now,
+            &Event::new(Action::OfficialNumberAdded, admin.actor())
+                .in_organization(organization)
+                .about(TargetKind::Number, id)
+                .with(Details::new().alias("alias", alias)),
+        )
+        .await?;
+    notify_hub(write.connection(), organization, "number", id).await?;
+    write.commit().await?;
+    Ok(OfficialOutcome::Done(Number::try_from(row)?))
+}
+
+/// Records that Meta registered the official number `number` for this hub: it is connected.
+/// One security write. `false` when the number is not an official one that is not removed.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+pub async fn registered(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    number: Uuid,
+    now: i64,
+) -> Result<bool, RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    let changed = sqlx::query(
+        "UPDATE number SET registered_at = $3, state = 'connected', state_since = $3 \
+         WHERE organization_id = $1 AND id = $2 AND phone_number_id IS NOT NULL \
+           AND removed_at IS NULL",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .bind(now)
+    .execute(write.connection())
+    .await?
+    .rows_affected();
+    if changed == 0 {
+        write.rollback().await?;
+        return Ok(false);
+    }
+    write
+        .record(
+            now,
+            &Event::new(Action::OfficialNumberRegistered, admin.actor())
+                .in_organization(organization)
+                .about(TargetKind::Number, number),
+        )
+        .await?;
+    notify_hub(write.connection(), organization, "number", number).await?;
+    write.commit().await?;
+    Ok(true)
+}
+
+/// Moves the number of WAHA with the alias `alias` to the official engine (decision 0057;
+/// criteria, section 5), in one security write under the lock of the number: the same row, so
+/// its alias, its accesses, the lines of its chats and its chats themselves stay; it gets the
+/// phone number id and loses its session of WAHA; it is unpaired until Meta registers it. The
+/// records of who gives a Hermes orders (decision 0051) that name its telephone go in the same
+/// write (decision 6 of the user); the caller runs it only after Meta registered the number.
+/// Returns the session of WAHA it had, for the caller to stop.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+#[allow(clippy::too_many_arguments)]
+pub async fn move_to_official(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    alias: &NumberAlias,
+    phone_number_id: &str,
+    now: i64,
+) -> Result<(OfficialOutcome, Option<SessionName>), RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    let Some(engine) = official_engine(write.connection(), organization).await? else {
+        write.rollback().await?;
+        return Ok((OfficialOutcome::NoEngine, None));
+    };
+    let found: Option<(Uuid, Option<String>)> = sqlx::query_as(
+        "SELECT n.id, n.session_name FROM number n JOIN engine e ON e.id = n.engine_id \
+         WHERE n.organization_id = $1 AND n.alias = $2 AND n.removed_at IS NULL \
+           AND e.kind = 'waha' FOR UPDATE OF n",
+    )
+    .bind(organization.id())
+    .bind(alias.as_str())
+    .fetch_optional(write.connection())
+    .await?;
+    let Some((id, session)) = found else {
+        write.rollback().await?;
+        return Ok((OfficialOutcome::NoSuchNumber, None));
+    };
+    if phone_number_id_taken(write.connection(), phone_number_id).await? {
+        write.rollback().await?;
+        return Ok((OfficialOutcome::PhoneNumberIdTaken, None));
+    }
+    // The WhatsApp command chats on this telephone end with the move (decision 6 of the user):
+    // every record of 0051 that names it goes, in this same write, audited.
+    super::orders::end_with_the_move(&mut write, organization, admin, id, now).await?;
+    let row: Row = sqlx::query_as(concat!(
+        "UPDATE number SET engine_id = $3, phone_number_id = $4, session_name = NULL, \
+                           state = 'unpaired', state_since = $5, status_at = NULL, \
+                           paired_at = NULL, pairing_until = NULL, paired_phone_enc = NULL, \
+                           paired_phone_digest = NULL, config_digest = NULL, \
+                           config_applied_at = NULL, caught_up_until = NULL \
+         WHERE organization_id = $1 AND id = $2 \
+         RETURNING ",
+        columns!(),
+        ""
+    ))
+    .bind(organization.id())
+    .bind(id)
+    .bind(engine)
+    .bind(phone_number_id)
+    .bind(now)
+    .fetch_one(write.connection())
+    .await?;
+    write
+        .record(
+            now,
+            &Event::new(Action::NumberMovedToOfficial, admin.actor())
+                .in_organization(organization)
+                .about(TargetKind::Number, id)
+                .with(Details::new().alias("alias", alias)),
+        )
+        .await?;
+    notify_hub(write.connection(), organization, "number", id).await?;
+    write.commit().await?;
+    let session = session.and_then(|name| SessionName::parse(&name).ok());
+    Ok((OfficialOutcome::Done(Number::try_from(row)?), session))
+}
+
+/// What supervision last read from Meta of the official number `number`: its quality, the
+/// messaging limit of its business portfolio, and when (decision 0057). Shown, never enforced.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn official_limits(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    number: Uuid,
+) -> Result<(Option<String>, Option<String>, Option<i64>), RepoError> {
+    Ok(sqlx::query_as(
+        "SELECT quality_rating, messaging_limit, limits_seen_at FROM number \
+         WHERE organization_id = $1 AND id = $2",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .fetch_optional(pool)
+    .await?
+    .unwrap_or((None, None, None)))
+}
+
+/// What supervision read from Meta of an official number, written at `now`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OfficialSeen {
+    /// GREEN, YELLOW, RED or NA.
+    pub quality: Option<&'static str>,
+    /// The messaging limit of the business portfolio.
+    pub limit: Option<&'static str>,
+    /// The state of the display name, Meta's word.
+    pub name_status: Option<String>,
+}
+
+/// Keeps what supervision read from Meta of the official number `number`.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn record_official_seen(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    number: Uuid,
+    seen: &OfficialSeen,
+    now: i64,
+) -> Result<(), RepoError> {
+    let mut transaction = pool.begin().await?;
+    let before: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT quality_rating FROM number \
+         WHERE organization_id = $1 AND id = $2 AND phone_number_id IS NOT NULL FOR UPDATE",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .fetch_optional(&mut *transaction)
+    .await?;
+    // A drop of the quality is told to the admin, once per change (requirements of the update,
+    // section 3.2): GREEN to YELLOW or RED, YELLOW to RED.
+    let rank = |quality: Option<&str>| match quality {
+        Some("GREEN") => Some(2),
+        Some("YELLOW") => Some(1),
+        Some("RED") => Some(0),
+        _ => None,
+    };
+    let dropped = match (rank(before.flatten().as_deref()), rank(seen.quality)) {
+        (Some(was), Some(now_rank)) => now_rank < was,
+        _ => false,
+    };
+    sqlx::query(
+        "UPDATE number SET quality_rating = COALESCE($3, quality_rating), \
+                           messaging_limit = COALESCE($4, messaging_limit), \
+                           name_status = COALESCE($5, name_status), limits_seen_at = $6 \
+         WHERE organization_id = $1 AND id = $2 AND phone_number_id IS NOT NULL",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .bind(seen.quality)
+    .bind(seen.limit)
+    .bind(&seen.name_status)
+    .bind(now)
+    .execute(&mut *transaction)
+    .await?;
+    if dropped {
+        raise(
+            &mut transaction,
+            organization,
+            now,
+            &NewAlert {
+                kind: AlertKind::OfficialQualityDropped,
+                hermes: None,
+                device: None,
+                details: AlertDetails::new().id("number", number).word(
+                    "quality",
+                    if seen.quality == Some("RED") {
+                        "red"
+                    } else {
+                        "yellow"
+                    },
+                ),
+            },
+        )
+        .await?;
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
+/// What supervision last read from Meta of one official number, as the list of the numbers shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OfficialRead {
+    /// The number's row.
+    pub number: Uuid,
+    /// GREEN, YELLOW, RED or NA.
+    pub quality: Option<String>,
+    /// The messaging limit of the business portfolio, as the hub names it.
+    pub limit: Option<String>,
+    /// The state of the display name, Meta's word.
+    pub name_status: Option<String>,
+}
+
+type ReadRow = (Uuid, Option<String>, Option<String>, Option<String>);
+
+/// What supervision last read from Meta of each official number that is not removed.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn official_reads(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+) -> Result<Vec<OfficialRead>, RepoError> {
+    let rows: Vec<ReadRow> = sqlx::query_as(
+        "SELECT id, quality_rating, messaging_limit, name_status FROM number \
+         WHERE organization_id = $1 AND phone_number_id IS NOT NULL AND removed_at IS NULL",
+    )
+    .bind(organization.id())
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(number, quality, limit, name_status)| OfficialRead {
+            number,
+            quality,
+            limit,
+            name_status,
+        })
+        .collect())
+}
+
+/// The official numbers of the organization that are not removed.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn official(pool: &PgPool, organization: ResolvedOrg) -> Result<Vec<Number>, RepoError> {
+    let rows: Vec<Row> = sqlx::query_as(concat!(
+        "SELECT ",
+        columns!(),
+        " FROM number WHERE organization_id = $1 AND phone_number_id IS NOT NULL \
+          AND removed_at IS NULL ORDER BY created_at"
+    ))
+    .bind(organization.id())
+    .fetch_all(pool)
+    .await?;
+    numbers(rows)
+}
+
+/// How long a state a refusal of a send put an official number in (restricted, payment
+/// problem) holds before supervision may bring the number back to connected: Meta's state of the
+/// number does not show either, and only a send tells again.
+pub const OFFICIAL_HOLD_MS: i64 = 60 * 60 * 1000;
+
+/// The states of an official number Meta's answers decide (criteria C15; requirements of the
+/// update, section 4).
+const OFFICIAL_STATES: &[NumberState] = &[
+    NumberState::Connected,
+    NumberState::Restricted,
+    NumberState::Failed,
+    NumberState::KeysRefused,
+    NumberState::PaymentProblem,
+    NumberState::NotRegistered,
+];
+
+/// Moves an official number between the states Meta's answers decide. A removed number and a
+/// number of WAHA are never touched; a number restricted or with a payment problem goes back to
+/// connected only [`OFFICIAL_HOLD_MS`] after it took that state. Returns the state it had when it
+/// changed.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn set_official_state(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    number: Uuid,
+    state: NumberState,
+    now: i64,
+) -> Result<Option<NumberState>, RepoError> {
+    if !OFFICIAL_STATES.contains(&state) {
+        return Ok(None);
+    }
+    let before: Option<String> = sqlx::query_scalar(
+        "WITH old AS (SELECT state, state_since FROM number \
+                      WHERE organization_id = $1 AND id = $2 \
+                      AND phone_number_id IS NOT NULL AND removed_at IS NULL FOR UPDATE) \
+         UPDATE number SET state = $3, state_since = $4 \
+         FROM old WHERE organization_id = $1 AND id = $2 AND number.state <> $3 \
+           AND NOT ($3 = 'connected' AND old.state IN ('restricted', 'payment_problem') \
+                    AND old.state_since > $4 - $5) \
+         RETURNING old.state",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .bind(state.as_str())
+    .bind(now)
+    .bind(OFFICIAL_HOLD_MS)
+    .fetch_optional(&mut *connection)
+    .await?;
+    Ok(before.as_deref().and_then(NumberState::parse))
+}
+
+/// A refusal of Meta about an official number itself (restricted, keys refused, payment, not
+/// registered): the number takes `state` and, when it changed, the admin gets an alert of
+/// `alert`, in one transaction, unless an alert of that kind about that number is still unseen.
+/// Returns whether the state changed.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn official_trouble(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    number: Uuid,
+    state: NumberState,
+    alert: AlertKind,
+    code: arauto_protocol::errors::ErrorCode,
+    now: i64,
+) -> Result<bool, RepoError> {
+    let mut transaction = sqlx::Connection::begin(&mut *connection).await?;
+    let before = set_official_state(&mut transaction, organization, number, state, now).await?;
+    let alerted = before.is_some()
+        && !super::alert::unseen_about_number(&mut transaction, organization, alert, number)
+            .await?;
+    if alerted {
+        raise(
+            &mut transaction,
+            organization,
+            now,
+            &NewAlert {
+                kind: alert,
+                hermes: None,
+                device: None,
+                details: AlertDetails::new()
+                    .id("number", number)
+                    .word("code", code.as_str()),
+            },
+        )
+        .await?;
+    }
+    transaction.commit().await?;
+    if let Some(before) = before {
+        tracing::warn!(
+            number = %number,
+            from = before.as_str(),
+            to = state.as_str(),
+            "Meta refused an official number: it changed state"
+        );
+    }
+    Ok(before.is_some())
 }
 
 /// Records that a message of the time `at_ms` was recorded for the number: what the screens

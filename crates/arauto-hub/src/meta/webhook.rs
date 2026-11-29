@@ -402,7 +402,13 @@ async fn event(
         outside_the_time: outside || read.is_none(),
     };
     match store::record_signed_event(hub.pool(), organization, &key, engine, &signed, now).await {
-        Ok(EventStored::New | EventStored::Duplicate) => status(StatusCode::OK),
+        Ok(EventStored::New(woken)) => {
+            for hermes in woken {
+                crate::peer::poke(hub, hermes);
+            }
+            status(StatusCode::OK)
+        }
+        Ok(EventStored::Duplicate) => status(StatusCode::OK),
         Ok(EventStored::OutsideTheTime) if read.is_none() => {
             refused(StatusCode::BAD_REQUEST, "malformed")
         }

@@ -57,6 +57,10 @@ pub const WHATSAPP_CHECK_NUMBER: &str = "whatsapp_check_number";
 pub const WHATSAPP_SEND_TEXT: &str = "whatsapp_send_text";
 /// Sends a file by content, or by a public address the hub downloads it from.
 pub const WHATSAPP_SEND_FILE: &str = "whatsapp_send_file";
+/// Lists the approved message templates of an official number (protocol 4).
+pub const WHATSAPP_LIST_TEMPLATES: &str = "whatsapp_list_templates";
+/// Sends an approved message template from an official number (protocol 4).
+pub const WHATSAPP_SEND_TEMPLATE: &str = "whatsapp_send_template";
 /// Marks a chat as read.
 pub const WHATSAPP_MARK_READ: &str = "whatsapp_mark_read";
 /// Turns "typing" on or off.
@@ -84,6 +88,22 @@ const REACTION_MAX_BYTES: usize = 32;
 
 /// Shortest identifier of a message the hub gives.
 const MESSAGE_ID_MIN_LEN: usize = 16;
+
+/// Longest name of a template.
+const TEMPLATE_NAME_MAX_LEN: usize = 512;
+
+/// Most values in the body of a template.
+pub const TEMPLATE_BODY_VALUES_MAX: usize = 64;
+
+/// Longest value of a template body, in characters.
+pub const TEMPLATE_VALUE_MAX_CHARS: usize = 1_024;
+
+/// Longest name of a named variable.
+const TEMPLATE_VARIABLE_MAX_LEN: usize = 64;
+
+const TEMPLATE_NAME_PATTERN: &str = "^[a-z0-9_]{1,512}$";
+const TEMPLATE_LANGUAGE_PATTERN: &str = "^[a-z]{2,3}(_[A-Z]{2})?$";
+const TEMPLATE_VARIABLE_PATTERN: &str = "^[a-z][a-z0-9_]{0,63}$";
 
 // ---------------------------------------------------------------------------- values
 
@@ -308,6 +328,147 @@ impl fmt::Debug for FileArg {
     }
 }
 
+/// The name of a message template: `^[a-z0-9_]{1,512}$`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TemplateName(String);
+
+impl TemplateName {
+    /// Checks the format.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        (!text.is_empty()
+            && text.len() <= TEMPLATE_NAME_MAX_LEN
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_'))
+        .then(|| Self(text.to_owned()))
+    }
+
+    /// The name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The language code of a template, as listed: `^[a-z]{2,3}(_[A-Z]{2})?$`, like `en_US`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TemplateLanguage(String);
+
+impl TemplateLanguage {
+    /// Checks the format.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let (language, region) = match text.split_once('_') {
+            Some((language, region)) => (language, Some(region)),
+            None => (text, None),
+        };
+        let language_ok =
+            (2..=3).contains(&language.len()) && language.bytes().all(|b| b.is_ascii_lowercase());
+        let region_ok = region.is_none_or(|region| {
+            region.len() == 2 && region.bytes().all(|b| b.is_ascii_uppercase())
+        });
+        (language_ok && region_ok).then(|| Self(text.to_owned()))
+    }
+
+    /// The code.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The name of a named variable of a template body: `^[a-z][a-z0-9_]{0,63}$`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TemplateVariable(String);
+
+impl TemplateVariable {
+    /// Checks the format.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let bytes = text.as_bytes();
+        (bytes.first().is_some_and(u8::is_ascii_lowercase)
+            && bytes.len() <= TEMPLATE_VARIABLE_MAX_LEN
+            && bytes
+                .iter()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_'))
+        .then(|| Self(text.to_owned()))
+    }
+
+    /// The name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A value of a template body: from 1 to 1,024 characters, with no control character (so no
+/// line break and no tab), no Unicode line or paragraph separator and no four spaces in a row.
+/// Its `Debug` prints no part of it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct TemplateValue(String);
+
+impl fmt::Debug for TemplateValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "TemplateValue({} bytes)", self.0.len())
+    }
+}
+
+impl TemplateValue {
+    /// Checks the length and the characters.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let chars = text.chars().count();
+        ((1..=TEMPLATE_VALUE_MAX_CHARS).contains(&chars)
+            && !text
+                .chars()
+                .any(|c| c.is_control() || c == '\u{2028}' || c == '\u{2029}')
+            && !text.contains("    "))
+        .then(|| Self(text.to_owned()))
+    }
+
+    /// The value. Whoever calls this answers for where it goes: never a log or an error.
+    #[must_use]
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+/// The values of a template body, in the form the template uses.
+#[derive(Clone, PartialEq, Eq)]
+pub enum TemplateBody {
+    /// `body` as an array: the values in order, for the numbered variables.
+    Positional(Vec<TemplateValue>),
+    /// `body` as an object: each named variable and its value.
+    Named(Vec<(TemplateVariable, TemplateValue)>),
+}
+
+impl fmt::Debug for TemplateBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            TemplateBody::Positional(values) => write!(f, "Positional({} values)", values.len()),
+            TemplateBody::Named(values) => write!(f, "Named({} values)", values.len()),
+        }
+    }
+}
+
+impl TemplateBody {
+    /// How many values.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        match self {
+            TemplateBody::Positional(values) => values.len(),
+            TemplateBody::Named(values) => values.len(),
+        }
+    }
+
+    /// Whether there is no value.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
 // ---------------------------------------------------------------------------- calls
 
 /// Which part of a list.
@@ -365,6 +526,23 @@ pub struct SendFileArgs {
     pub caption: Option<WhatsappText>,
 }
 
+/// The arguments of `whatsapp_send_template`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SendTemplateArgs {
+    /// Where.
+    pub to: Recipient,
+    /// The template.
+    pub template: TemplateName,
+    /// Its language, as listed.
+    pub language: TemplateLanguage,
+    /// The address of the image of an image header (`header_image.url`), when given: the same
+    /// form as the `url` of `whatsapp_send_file`; whether it is a public https address is the
+    /// hub's to say.
+    pub header_image: Option<FileUrl>,
+    /// The values of the body; empty when `body` was left out.
+    pub body: TemplateBody,
+}
+
 /// What a WhatsApp call asks, once its arguments passed the check.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WhatsappOp {
@@ -402,6 +580,13 @@ pub enum WhatsappOp {
     SendText(SendTextArgs),
     /// `whatsapp_send_file`
     SendFile(SendFileArgs),
+    /// `whatsapp_list_templates` (protocol 4)
+    ListTemplates {
+        /// Only the templates of this language.
+        language: Option<TemplateLanguage>,
+    },
+    /// `whatsapp_send_template` (protocol 4)
+    SendTemplate(SendTemplateArgs),
     /// `whatsapp_mark_read`
     MarkRead {
         /// The chat.
@@ -469,6 +654,8 @@ impl WhatsappOp {
             WhatsappOp::CheckNumber { .. } => WHATSAPP_CHECK_NUMBER,
             WhatsappOp::SendText(_) => WHATSAPP_SEND_TEXT,
             WhatsappOp::SendFile(_) => WHATSAPP_SEND_FILE,
+            WhatsappOp::ListTemplates { .. } => WHATSAPP_LIST_TEMPLATES,
+            WhatsappOp::SendTemplate(_) => WHATSAPP_SEND_TEMPLATE,
             WhatsappOp::MarkRead { .. } => WHATSAPP_MARK_READ,
             WhatsappOp::SetTyping { .. } => WHATSAPP_SET_TYPING,
             WhatsappOp::React { .. } => WHATSAPP_REACT,
@@ -494,6 +681,8 @@ impl WhatsappOp {
             WhatsappOp::CheckNumber { .. }
             | WhatsappOp::SendText(_)
             | WhatsappOp::SendFile(_)
+            | WhatsappOp::ListTemplates { .. }
+            | WhatsappOp::SendTemplate(_)
             | WhatsappOp::MarkRead { .. }
             | WhatsappOp::SetTyping { .. }
             | WhatsappOp::React { .. }
@@ -513,6 +702,7 @@ impl WhatsappOp {
             WhatsappOp::CheckNumber { .. }
                 | WhatsappOp::SendText(_)
                 | WhatsappOp::SendFile(_)
+                | WhatsappOp::SendTemplate(_)
                 | WhatsappOp::React { .. }
                 | WhatsappOp::Forward { .. }
         )
@@ -609,6 +799,47 @@ pub(super) fn parse(tool: &str, a: &Map<String, Value>) -> Result<WhatsappCall, 
                 to: recipient(a)?,
                 file: file(a)?,
                 caption: text(a, "caption")?,
+            })
+        }
+        WHATSAPP_LIST_TEMPLATES => {
+            only(a, &["number", "language"])?;
+            WhatsappOp::ListTemplates {
+                language: optional(a, "language")
+                    .map(|value| {
+                        value
+                            .as_str()
+                            .and_then(TemplateLanguage::parse)
+                            .ok_or(ToolArgError::Invalid("language"))
+                    })
+                    .transpose()?,
+            }
+        }
+        WHATSAPP_SEND_TEMPLATE => {
+            only(
+                a,
+                &[
+                    "number",
+                    "to",
+                    "template",
+                    "language",
+                    "header_image",
+                    "body",
+                ],
+            )?;
+            WhatsappOp::SendTemplate(SendTemplateArgs {
+                to: recipient(a)?,
+                template: optional(a, "template")
+                    .ok_or(ToolArgError::Missing("template"))?
+                    .as_str()
+                    .and_then(TemplateName::parse)
+                    .ok_or(ToolArgError::Invalid("template"))?,
+                language: optional(a, "language")
+                    .ok_or(ToolArgError::Missing("language"))?
+                    .as_str()
+                    .and_then(TemplateLanguage::parse)
+                    .ok_or(ToolArgError::Invalid("language"))?,
+                header_image: header_image(a)?,
+                body: template_body(a)?,
             })
         }
         WHATSAPP_MARK_READ => {
@@ -782,6 +1013,58 @@ fn file(a: &Map<String, Value>) -> Result<FileArg, ToolArgError> {
         filename,
         source,
     })
+}
+
+/// `header_image`: an object with `url` and nothing else.
+fn header_image(a: &Map<String, Value>) -> Result<Option<FileUrl>, ToolArgError> {
+    let Some(value) = optional(a, "header_image") else {
+        return Ok(None);
+    };
+    let object = value
+        .as_object()
+        .filter(|object| object.keys().all(|key| key == "url"))
+        .ok_or(ToolArgError::Invalid("header_image"))?;
+    optional(object, "url")
+        .and_then(Value::as_str)
+        .and_then(FileUrl::parse)
+        .map(Some)
+        .ok_or(ToolArgError::Invalid("header_image"))
+}
+
+/// `body`: an array of values, or an object of named values; absent is an empty array.
+fn template_body(a: &Map<String, Value>) -> Result<TemplateBody, ToolArgError> {
+    let invalid = ToolArgError::Invalid("body");
+    match optional(a, "body") {
+        None => Ok(TemplateBody::Positional(Vec::new())),
+        Some(Value::Array(items)) => {
+            if items.len() > TEMPLATE_BODY_VALUES_MAX {
+                return Err(invalid);
+            }
+            items
+                .iter()
+                .map(|item| item.as_str().and_then(TemplateValue::parse).ok_or(invalid))
+                .collect::<Result<_, _>>()
+                .map(TemplateBody::Positional)
+        }
+        Some(Value::Object(items)) => {
+            if items.len() > TEMPLATE_BODY_VALUES_MAX {
+                return Err(invalid);
+            }
+            items
+                .iter()
+                .map(|(name, item)| {
+                    let name = TemplateVariable::parse(name).ok_or(invalid)?;
+                    let value = item
+                        .as_str()
+                        .and_then(TemplateValue::parse)
+                        .ok_or(invalid)?;
+                    Ok((name, value))
+                })
+                .collect::<Result<_, _>>()
+                .map(TemplateBody::Named)
+        }
+        Some(_) => Err(invalid),
+    }
 }
 
 /// `type/subtype`, with an optional `; key=value`, of a narrow set of characters.
@@ -1078,6 +1361,76 @@ pub(super) fn send_file_schema() -> Value {
     )
 }
 
+pub(super) fn list_templates_schema() -> Value {
+    object(
+        json!({
+            "number": number_property(),
+            "language": {
+                "type": "string",
+                "pattern": TEMPLATE_LANGUAGE_PATTERN,
+                "description": "Only the templates of this language, like en_US."
+            }
+        }),
+        &[],
+    )
+}
+
+pub(super) fn send_template_schema() -> Value {
+    let value = json!({
+        "type": "string",
+        "minLength": 1,
+        "maxLength": TEMPLATE_VALUE_MAX_CHARS,
+        "description": "One value: 1 to 1024 characters, no line break, no tab, no four spaces in a row."
+    });
+    object(
+        json!({
+            "number": number_property(),
+            "to": to_property(),
+            "template": {
+                "type": "string",
+                "pattern": TEMPLATE_NAME_PATTERN,
+                "description": "The name of the template, as listed."
+            },
+            "language": {
+                "type": "string",
+                "pattern": TEMPLATE_LANGUAGE_PATTERN,
+                "description": "The language of the template, as listed, like en_US."
+            },
+            "header_image": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string",
+                        "pattern": "^https://",
+                        "maxLength": WHATSAPP_FILE_URL_MAX_LEN,
+                        "description": "A public https address of a JPEG or PNG image, up to 5 MB."
+                    }
+                },
+                "required": ["url"],
+                "additionalProperties": false,
+                "description": "The image of the header; required when the template has an image header."
+            },
+            "body": {
+                "oneOf": [
+                    {
+                        "type": "array",
+                        "maxItems": TEMPLATE_BODY_VALUES_MAX,
+                        "items": value.clone()
+                    },
+                    {
+                        "type": "object",
+                        "maxProperties": TEMPLATE_BODY_VALUES_MAX,
+                        "propertyNames": {"pattern": TEMPLATE_VARIABLE_PATTERN},
+                        "additionalProperties": value
+                    }
+                ],
+                "description": "The values of the body: a list in order for numbered variables, or an object of name to value for named variables, as the template says."
+            }
+        }),
+        &["to", "template", "language"],
+    )
+}
+
 pub(super) fn set_typing_schema() -> Value {
     object(
         json!({
@@ -1170,6 +1523,11 @@ pub(super) mod tests {
                 WHATSAPP_SEND_FILE,
                 json!({"to": CHAT, "kind": "document", "mimetype": "application/pdf", "data": data}),
             ),
+            (WHATSAPP_LIST_TEMPLATES, json!({})),
+            (
+                WHATSAPP_SEND_TEMPLATE,
+                json!({"to": CHAT, "template": "welcome_offer", "language": "en_US"}),
+            ),
             (WHATSAPP_MARK_READ, json!({"chat": CHAT})),
             (WHATSAPP_SET_TYPING, json!({"chat": CHAT, "on": true})),
             (WHATSAPP_REACT, json!({"message_id": MESSAGE, "reaction": ""})),
@@ -1185,7 +1543,7 @@ pub(super) mod tests {
     #[test]
     fn every_tool_reads_its_valid_arguments() {
         let calls = one_valid_call_of_each_tool();
-        assert_eq!(calls.len(), 17);
+        assert_eq!(calls.len(), 19);
         let read = call(
             WHATSAPP_READ_CHAT,
             json!({"number": "balcao", "chat": CHAT, "limit": 200, "before": 1_700_000_000,
@@ -1657,6 +2015,8 @@ pub(super) mod tests {
                 (WHATSAPP_CHECK_NUMBER, Send, true),
                 (WHATSAPP_SEND_TEXT, Send, true),
                 (WHATSAPP_SEND_FILE, Send, true),
+                (WHATSAPP_LIST_TEMPLATES, Send, false),
+                (WHATSAPP_SEND_TEMPLATE, Send, true),
                 (WHATSAPP_MARK_READ, Send, false),
                 (WHATSAPP_SET_TYPING, Send, false),
                 (WHATSAPP_REACT, Send, true),
@@ -1664,6 +2024,298 @@ pub(super) mod tests {
                 (WHATSAPP_EDIT_MESSAGE, Modify, false),
                 (WHATSAPP_DELETE_MESSAGE, Modify, false),
             ]
+        );
+    }
+
+    fn template(extra: Value) -> Result<SendTemplateArgs, ToolArgError> {
+        let mut value = json!({"to": CHAT, "template": "welcome_offer", "language": "pt_BR"});
+        for (key, item) in args(extra) {
+            value[key] = item;
+        }
+        match call(WHATSAPP_SEND_TEMPLATE, value)?.op {
+            WhatsappOp::SendTemplate(sent) => Ok(sent),
+            other => panic!("not a template: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn list_templates_reads_its_arguments() {
+        let all = call(WHATSAPP_LIST_TEMPLATES, json!({})).unwrap();
+        assert_eq!(all.number, None);
+        assert_eq!(all.op, WhatsappOp::ListTemplates { language: None });
+        let one = call(
+            WHATSAPP_LIST_TEMPLATES,
+            json!({"number": "sales_1", "language": "pt_BR"}),
+        )
+        .unwrap();
+        assert_eq!(one.number, Some(NumberAlias::parse("sales_1").unwrap()));
+        assert_eq!(
+            one.op,
+            WhatsappOp::ListTemplates {
+                language: TemplateLanguage::parse("pt_BR")
+            }
+        );
+        assert_eq!(one.op.verb(), WhatsappVerb::Send);
+        assert!(!one.op.counts_toward_the_send_limit());
+        let null = call(WHATSAPP_LIST_TEMPLATES, json!({"language": null})).unwrap();
+        assert_eq!(null.op, WhatsappOp::ListTemplates { language: None });
+        for language in [
+            "", "p", "pt_br", "PT", "pt_BRA", "pt-BR", "engl_US", "en_", "_US", "pt_B1", " pt",
+        ] {
+            assert_eq!(
+                call(WHATSAPP_LIST_TEMPLATES, json!({"language": language})),
+                Err(ToolArgError::Invalid("language")),
+                "{language:?}"
+            );
+        }
+        assert_eq!(
+            call(WHATSAPP_LIST_TEMPLATES, json!({"language": 7})),
+            Err(ToolArgError::Invalid("language"))
+        );
+        assert_eq!(
+            call(WHATSAPP_LIST_TEMPLATES, json!({"limit": 5})),
+            Err(ToolArgError::UnknownArgument)
+        );
+        assert_eq!(
+            call(WHATSAPP_LIST_TEMPLATES, json!({"number": "Bad Alias"})),
+            Err(ToolArgError::Invalid("number"))
+        );
+        // The language of three letters, with and without a region.
+        for good in ["en", "fil", "en_US", "fil_PH"] {
+            assert!(TemplateLanguage::parse(good).is_some(), "{good}");
+        }
+    }
+
+    #[test]
+    fn send_template_reads_its_arguments() {
+        let bare = template(json!({})).unwrap();
+        assert_eq!(bare.to, Recipient::Chat(chat()));
+        assert_eq!(bare.template.as_str(), "welcome_offer");
+        assert_eq!(bare.language.as_str(), "pt_BR");
+        assert_eq!(bare.header_image, None);
+        assert_eq!(bare.body, TemplateBody::Positional(Vec::new()));
+        assert!(bare.body.is_empty());
+
+        let phone = template(json!({"to": "+55 (11) 98765-0001", "body": ["Ana", "20%"]})).unwrap();
+        assert_eq!(
+            phone.to,
+            Recipient::Phone(WhatsappPhone::parse("5511987650001").unwrap())
+        );
+        let TemplateBody::Positional(values) = &phone.body else {
+            panic!("not positional");
+        };
+        assert_eq!(
+            values.iter().map(TemplateValue::expose).collect::<Vec<_>>(),
+            ["Ana", "20%"]
+        );
+
+        let named = template(json!({
+            "body": {"first_name": "Ana", "code": "x1"},
+            "header_image": {"url": "https://files.example.org/a.png"}
+        }))
+        .unwrap();
+        assert_eq!(named.body.len(), 2);
+        let TemplateBody::Named(values) = &named.body else {
+            panic!("not named");
+        };
+        assert!(
+            values
+                .iter()
+                .any(|(name, value)| name.as_str() == "first_name" && value.expose() == "Ana")
+        );
+        assert_eq!(
+            named.header_image,
+            FileUrl::parse("https://files.example.org/a.png")
+        );
+        let sent = call(
+            WHATSAPP_SEND_TEMPLATE,
+            json!({"number": "sales_1", "to": CHAT, "template": "t", "language": "en"}),
+        )
+        .unwrap();
+        assert_eq!(sent.number, Some(NumberAlias::parse("sales_1").unwrap()));
+        assert_eq!(sent.op.verb(), WhatsappVerb::Send);
+        assert!(sent.op.counts_toward_the_send_limit());
+        assert_eq!(sent.op.name(), WHATSAPP_SEND_TEMPLATE);
+    }
+
+    #[test]
+    fn send_template_refuses_what_c11_says() {
+        let invalid = |name| Err(ToolArgError::Invalid(name));
+        // Required.
+        for (missing, value) in [
+            ("to", json!({"template": "t", "language": "en"})),
+            ("template", json!({"to": CHAT, "language": "en"})),
+            ("language", json!({"to": CHAT, "template": "t"})),
+        ] {
+            assert_eq!(
+                call(WHATSAPP_SEND_TEMPLATE, value),
+                Err(ToolArgError::Missing(missing))
+            );
+        }
+        assert_eq!(
+            call(
+                WHATSAPP_SEND_TEMPLATE,
+                json!({"to": CHAT, "template": "t", "language": "en", "x": 1})
+            ),
+            Err(ToolArgError::UnknownArgument)
+        );
+        assert_eq!(template(json!({"to": "../x"})), invalid("to"));
+        // The name.
+        let longest = "a".repeat(512);
+        assert!(template(json!({"template": longest})).is_ok());
+        for bad in [
+            "",
+            "Welcome",
+            "a-b",
+            "a b",
+            "a.b",
+            "\u{e9}",
+            &"a".repeat(513),
+        ] {
+            assert_eq!(
+                template(json!({"template": bad})),
+                invalid("template"),
+                "{bad:?}"
+            );
+        }
+        assert_eq!(template(json!({"template": 3})), invalid("template"));
+        // The language.
+        for bad in ["", "pt_br", "PT", "pt-BR", "pt_BRA", "x"] {
+            assert_eq!(
+                template(json!({"language": bad})),
+                invalid("language"),
+                "{bad:?}"
+            );
+        }
+        // The header image: an object with `url`, nothing else, in the form of a file address.
+        for bad in [
+            json!("https://files.example.org/a.png"),
+            json!({}),
+            json!({"url": 3}),
+            json!({"url": ""}),
+            json!({"url": "https://files.example.org/a b"}),
+            json!({"url": format!("https://files.example.org/{}", "a".repeat(2_048))}),
+            json!({"url": "https://files.example.org/a.png", "type": "image"}),
+            json!([]),
+        ] {
+            assert_eq!(
+                template(json!({"header_image": bad.clone()})),
+                invalid("header_image"),
+                "{bad}"
+            );
+        }
+        assert!(template(json!({"header_image": null})).is_ok());
+        // The body values.
+        let longest = "\u{e9}".repeat(1_024);
+        assert!(template(json!({"body": [longest]})).is_ok());
+        for bad in [
+            "".to_owned(),
+            "\u{e9}".repeat(1_025),
+            "one\ntwo".to_owned(),
+            "one\r\ntwo".to_owned(),
+            "one\rtwo".to_owned(),
+            "one\ttwo".to_owned(),
+            "one\u{2028}two".to_owned(),
+            "a    b".to_owned(),
+            "one\u{0}two".to_owned(),
+        ] {
+            assert_eq!(
+                template(json!({"body": [bad.clone()]})),
+                invalid("body"),
+                "{bad:?}"
+            );
+            assert_eq!(
+                template(json!({"body": {"v": bad.clone()}})),
+                invalid("body"),
+                "{bad:?}"
+            );
+        }
+        assert!(template(json!({"body": ["a   b", " lead", "trail "]})).is_ok());
+        for bad in [
+            json!("text"),
+            json!(5),
+            json!([1]),
+            json!([null]),
+            json!({"v": 1}),
+            json!([["a"]]),
+        ] {
+            assert_eq!(
+                template(json!({"body": bad.clone()})),
+                invalid("body"),
+                "{bad}"
+            );
+        }
+        // At most 64 values.
+        let many = |n: usize| (0..n).map(|i| format!("v{i}")).collect::<Vec<_>>();
+        assert!(template(json!({"body": many(64)})).is_ok());
+        assert_eq!(template(json!({"body": many(65)})), invalid("body"));
+        let named = |n: usize| -> Value {
+            Value::Object((0..n).map(|i| (format!("v{i}"), json!("x"))).collect())
+        };
+        assert!(template(json!({"body": named(64)})).is_ok());
+        assert_eq!(template(json!({"body": named(65)})), invalid("body"));
+        // The keys.
+        let key = |text: &str| template(json!({"body": {text: "x"}}));
+        assert!(key("a").is_ok());
+        assert!(key(&format!("a{}", "b".repeat(63))).is_ok());
+        for bad in [
+            "",
+            "1a",
+            "_a",
+            "A",
+            "a-b",
+            "a b",
+            "a.b",
+            &format!("a{}", "b".repeat(64)),
+        ] {
+            assert_eq!(key(bad), invalid("body"), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn template_values_do_not_show_in_debug() {
+        let sent = template(json!({
+            "body": ["CANARY one"],
+            "header_image": {"url": "https://canary.example.org/CANARY"}
+        }))
+        .unwrap();
+        let shown = format!("{sent:?}");
+        assert!(
+            !shown.contains("CANARY") && !shown.contains("canary"),
+            "{shown}"
+        );
+        let named = template(json!({"body": {"name": "CANARY"}})).unwrap();
+        assert!(!format!("{named:?}").contains("CANARY"));
+    }
+
+    #[test]
+    fn the_template_schemas_state_the_limits() {
+        let schema = |name: &str| crate::tools::find(name).unwrap().input_schema();
+        let send = schema(WHATSAPP_SEND_TEMPLATE);
+        assert_eq!(send["required"], json!(["to", "template", "language"]));
+        assert_eq!(
+            send["properties"]["template"]["pattern"],
+            TEMPLATE_NAME_PATTERN
+        );
+        assert_eq!(
+            send["properties"]["language"]["pattern"],
+            TEMPLATE_LANGUAGE_PATTERN
+        );
+        assert_eq!(
+            send["properties"]["header_image"]["properties"]["url"]["maxLength"],
+            WHATSAPP_FILE_URL_MAX_LEN
+        );
+        assert_eq!(send["properties"]["body"]["oneOf"][0]["maxItems"], 64);
+        assert_eq!(send["properties"]["body"]["oneOf"][1]["maxProperties"], 64);
+        assert_eq!(
+            send["properties"]["body"]["oneOf"][1]["propertyNames"]["pattern"],
+            TEMPLATE_VARIABLE_PATTERN
+        );
+        let list = schema(WHATSAPP_LIST_TEMPLATES);
+        assert!(list.get("required").is_none());
+        assert_eq!(
+            list["properties"]["language"]["pattern"],
+            TEMPLATE_LANGUAGE_PATTERN
         );
     }
 

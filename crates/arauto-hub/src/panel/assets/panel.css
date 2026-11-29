@@ -324,6 +324,8 @@ code { font-family: var(--f-mono); }
   font-family: var(--f-list); box-shadow: 0 0 0 100vmax var(--veil); overflow: hidden;
 }
 .modal[open] { display: flex; flex-direction: column; }
+/* a window that asks over another window (the move of a number, over the guide) */
+.modal.over-2 { z-index: 20; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 16px 8px 24px; }
 .modal h2 { font-family: var(--f-brand); font-size: var(--t-body); font-weight: 600; }
 .close {
@@ -653,7 +655,7 @@ a.value:hover { color: var(--purple-text); }
 .pips li { flex: 1 1 0; display: flex; }
 .pips li.first { margin-left: 10px; } .pips li.first:first-child { margin-left: 0; }
 .pips a, .pips span { flex: 1; display: block; height: 4px; border-radius: 2px; background: var(--rule); }
-.pips .done a { background: var(--purple-text); }
+.pips .done a, .pips .done span { background: var(--purple-text); }
 .pips .current span { height: 8px; border-radius: 4px; background: var(--purple); }
 .pips-caption { padding: 8px 24px 4px; font-size: var(--t-label); color: var(--text); }
 .pips-caption b { color: var(--strong); }

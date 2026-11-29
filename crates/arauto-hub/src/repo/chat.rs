@@ -44,7 +44,7 @@ pub async fn find(
 /// another, and the hub has no way to tell that the two are one: such a chat is a chat of
 /// its own, and it is marked.
 fn is_hidden(engine_chat: &EngineChatId) -> bool {
-    engine_chat.as_str().ends_with("@lid")
+    engine_chat.is_hidden()
 }
 
 /// The chat of `number` that the engine knows as `engine_chat`, created when the hub did not
@@ -159,7 +159,7 @@ pub async fn engine_ids(
                 .map_err(|_| RepoError::Inconsistent("an identifier of a chat does not open"))?;
             let text = std::str::from_utf8(&opened)
                 .map_err(|_| RepoError::Inconsistent("an identifier of a chat is not text"))?;
-            EngineChatId::parse(text)
+            EngineChatId::stored(text)
                 .map_err(|_| RepoError::Inconsistent("an identifier of a chat"))
         })
         .collect()
@@ -256,6 +256,54 @@ pub async fn find_by_phone(
         }
     }
     Ok(None)
+}
+
+/// Records `engine_chat` as one more identifier of the contact chat `chat` of `number`, inside
+/// the write of a signed event of Meta (criteria R11, point 3): a BSUID in the chat of its
+/// telephone, or a telephone in the chat of a BSUID, when both came in one `contacts[]` entry.
+/// It is recorded only when no chat of the number has that identifier yet: chats kept apart are
+/// not merged. Returns whether a row was written.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses; [`RepoError::Vault`] when the
+/// identifier cannot be sealed.
+pub async fn link_in(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    number: Uuid,
+    chat: Uuid,
+    engine_chat: &EngineChatId,
+    now: i64,
+) -> Result<bool, RepoError> {
+    let digest = key.whatsapp_digest(
+        WhatsappField::ChatEngineId,
+        number,
+        engine_chat.as_str().as_bytes(),
+    );
+    let id_enc = key.seal_whatsapp(
+        WhatsappField::ChatEngineId,
+        chat,
+        engine_chat.as_str().as_bytes(),
+    )?;
+    let written = sqlx::query(
+        "INSERT INTO chat_engine_id (organization_id, number_id, chat_id, id_digest, id_enc, \
+                                     created_at) \
+         SELECT $1, $2, c.id, $4, $5, $6 FROM chat c \
+         WHERE c.organization_id = $1 AND c.number_id = $2 AND c.id = $3 \
+           AND c.kind = 'contact' \
+         ON CONFLICT (number_id, id_digest) DO NOTHING",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .bind(chat)
+    .bind(digest.as_slice())
+    .bind(id_enc)
+    .bind(now)
+    .execute(connection)
+    .await?
+    .rows_affected();
+    Ok(written > 0)
 }
 
 /// Records the hidden identifier `hidden` (`digits@lid`) as one more identifier of the chat

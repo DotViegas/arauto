@@ -236,4 +236,23 @@ the message archive.
 - Only a check the admin asks for, a tick or a changed value changes a step: opening the guide, or reloading it, never asks Meta (a read changes nothing).
 - Each row keeps the step, the state, the name of a fixed sentence of the program (never a text of Meta), the time of the check, and who ticked it and when. No key, secret, verify value, PIN or code.
 - The verify value has its own small life, not a step: **made** (the hub draws it, shows it once, keeps only a digest, valid 15 minutes) -> **spent** (the first correct verify call from Meta) or **expired** (15 minutes; it is replaced by making another). Outside its time every verify call gets the same empty answer and changes nothing.
-- The states of an official **number** (unpaired, connected, restricted, failed, number swapped, removed) are a proposal of [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md) for the sending engine and are not built: no number uses the official engine yet.
+- The states of an official **number** are in section 9.
+
+## 9. Official number (29/11/2026)
+
+**Proposal, built, covered by tests against a fake Meta, not tried on a real Meta account** ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md)). An official number is a number whose engine is of the kind `meta_cloud`. `pairing` and `reconnecting` do not exist for it: Meta keeps no session that drops. Besides `connected` and `removed` it has four states, all set by what Meta answers:
+
+| From | To | Who triggers it |
+|---|---|---|
+| connected | **restricted** | Meta refused a call with 131048, 368 or 131031 (the number or its account is restricted), a failed delivery status carried one of them, or the supervision read the number's status as restricted, flagged or banned. AR-722 to the Hermes. |
+| connected | **keys refused** | Meta refused a call with 190, 200 or 10: the keys expired, were revoked or lack a permission. AR-702. |
+| connected | **payment problem** | Meta refused a send with 131042. AR-702. |
+| connected | **not registered** | Meta refused a call with 133010. AR-702. |
+| any of the four | **connected** | The supervision, every 5 minutes, read the number well (Cloud API registered, and the keys accepted). After a restriction or a payment problem met by a send, the supervision waits 1 hour before it can bring the number back. |
+| any | **removed** | The admin removes the number. |
+
+- **One alert on entering a state** (`official_restricted`, `official_keys_refused`, `official_payment_problem`, `official_not_registered`), with the number and the AR word in its details, and none while an unseen alert of that kind about that number exists.
+- **The same refusal is applied in three places:** on the call of a tool, on a failed delivery status (in the write that records the event) and in the supervision. A refusal the supervision meets that names none of the four changes no state (it is only logged).
+- **Two more alerts that are not states** (29/11/2026): `official_quality_dropped` (the quality goes from green to yellow or red, or from yellow to red; once per change, with the number and the quality) and `official_template_paused` (a cached template becomes paused or disabled; once per change, with the template's name, language and state).
+- **The move** is not a state: it is one audited write that gives the number row to the official engine and keeps its alias, accesses and chat lines; in the same write it ends the WhatsApp command chats of the Hermes whose record names the number ([07](07-telas.md), T10). It happens after Meta registered the number, so a refusal by Meta moves nothing ([07](07-telas.md), T10, mission 17).
+- **Not guaranteed.** The codes and what each one means were read in Meta's documentation, not seen on a real account ([meta-cloud-fatos](../referencia/meta-cloud-fatos.md), section 8). The state a number has in the hub can lag Meta's by up to the 5 minutes of the supervision.

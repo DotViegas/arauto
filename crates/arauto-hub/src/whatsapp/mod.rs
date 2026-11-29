@@ -29,6 +29,7 @@
 
 pub mod ceiling;
 pub(crate) mod hermes_session;
+mod official;
 mod refusals;
 mod token;
 
@@ -121,8 +122,9 @@ pub(crate) async fn answer(
             code: ErrorCode::Ar205,
             retry_after: None,
         },
+        // A code the connector's protocol cannot read goes as the nearest one it can.
         Err(refusal) => CallOutcome::Refused {
-            code: refusal.code,
+            code: refusal.code.for_protocol(proto),
             retry_after: refusal.retry_after,
         },
     }
@@ -153,6 +155,9 @@ pub(crate) async fn numbers_of(
         .map(|access| {
             json!({
                 "number": access.number.alias.as_str(),
+                // Which engine serves the number: "waha" or "official" (Meta's Cloud API). A
+                // field added on every protocol version: an older connector passes it on.
+                "engine": if access.number.is_official() { "official" } else { "waha" },
                 "state": access.number.state.as_str(),
                 "scope": access.grant.scope.as_str(),
                 "verbs": access.grant.verbs.words(),
@@ -471,10 +476,7 @@ impl<'a> Call<'a> {
         }
         let gives_a_phone = ids.iter().any(|id| id.phone().is_some());
         if held.is_none() && !gives_a_phone {
-            let hidden: Vec<&EngineChatId> = ids
-                .iter()
-                .filter(|id| id.as_str().ends_with("@lid"))
-                .collect();
+            let hidden: Vec<&EngineChatId> = ids.iter().filter(|id| id.is_hidden()).collect();
             if !hidden.is_empty() {
                 // A hidden contact chat: the engine keeps the telephone of a hidden identifier.
                 held = self.hidden_order_chat(&hidden, &counterparts).await;
@@ -578,6 +580,10 @@ impl<'a> Call<'a> {
             return Some(Held::hidden());
         };
         for id in hidden {
+            // Meta keeps no telephone the hub could ask for a BSUID: it fails closed.
+            if id.bsuid_text().is_some() {
+                return Some(Held::hidden());
+            }
             match engine
                 .engine
                 .client
@@ -845,8 +851,17 @@ impl<'a> Call<'a> {
     }
 
     async fn run(&self, op: &WhatsappOp) -> Answer {
+        // A number of the official engine answers through Meta's Cloud API and the archive.
+        if self.access.number.is_official() {
+            return self.official(op).await;
+        }
         match op {
             WhatsappOp::Status => self.status().await,
+            // Templates are Meta's: a number on WAHA has none.
+            WhatsappOp::ListTemplates { .. } | WhatsappOp::SendTemplate(_) => {
+                self.on_the_number(Verb::Send)?;
+                Err(ErrorCode::Ar716.into())
+            }
             WhatsappOp::ListChats(listing) => self.list_chats(*listing).await,
             WhatsappOp::ReadChat(read) => self.read_chat(read).await,
             WhatsappOp::GetContact { chat } => self.contact(*chat).await,
@@ -1341,15 +1356,21 @@ impl<'a> Call<'a> {
         let (reached, message) = self.message(given, Verb::Read).await?;
         // The number serves calls and its engine is there, as for a download.
         self.authorized().await?;
+        self.issue_media_link(reached.chat, &message).await
+    }
+
+    /// Issues the short-lived address of the file of `message` in `chat`, audited, once every
+    /// check of the call passed. On an official number, `message` names the row of the archive.
+    async fn issue_media_link(&self, chat: Uuid, message: &EngineMessageId) -> Answer {
         let issued = crate::media::issue(
             self.hub,
             self.organization,
             self.key,
             &repo::media_link::NewLink {
                 number: self.access.number.id,
-                chat: reached.chat,
+                chat,
                 hermes: self.hermes,
-                message: &message,
+                message,
             },
         )
         .await
@@ -1361,7 +1382,7 @@ impl<'a> Call<'a> {
                 Details::new()
                     .alias("alias", &self.access.number.alias)
                     .id("number", self.access.number.id)
-                    .id("chat", reached.chat),
+                    .id("chat", chat),
             );
         if let Err(error) = audit::record(self.hub.pool(), self.hub.now_ms(), &event).await {
             tracing::error!(%error, "the issue of a media address could not be audited");

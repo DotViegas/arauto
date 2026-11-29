@@ -84,3 +84,14 @@ in the author's public documentation and not yet checked against a real engine.
 - Alternatives considered: `reqwest`, for the reason above; the signature checked by a fixed
   header instead of the HMAC, which the engine documents and which does not prove the body; and the
   events secret typed by the admin, which would make a long-lived secret pass through a person.
+
+## Update of 29/11/2026
+
+The official WhatsApp engine ([decision 0057](0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built, not tried on a real Meta account) changes four statements of this decision, for its kind only; WAHA keeps all of them.
+
+- **One engine per organization** becomes **one engine per organization and kind** (`UNIQUE (organization_id, kind)`, migration 0027). A number has either a session name of WAHA or the phone number ID of the official engine, never both (migration 0028).
+- **No TLS up to the engine** holds for WAHA. The client of the official kind speaks TLS to one fixed host of Meta, `graph.facebook.com` on 443, with the program's own public root certificates, and to `lookaside.fbsbx.com` only to fetch a received file ([05](../05-modelo-de-ameacas.md), rows 24 and 27).
+- **The events inbox on the internal port only** holds for WAHA. The official kind receives Meta's webhook on a fourth listener of its own, public, serving only `/v1/meta/<handle>` ([03](../03-arquitetura.md), section 4). Its replay rule is not the 12-hour window of WAHA's events: the signature is checked first, a signed event older than Meta's 7 days of retries is not stored, one more than 5 minutes ahead is refused, and an event is one event by a keyed digest kept 8 days.
+- **The send ceiling of 0020 and AR-704:** unchanged; Meta's own speed limits also come back as AR-704, with a wait.
+
+The state machine of a number gains four states for the official kind ([10](../10-maquinas-de-estado.md), section 9). This decision's status does not change.

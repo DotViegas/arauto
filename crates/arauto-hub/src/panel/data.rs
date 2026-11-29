@@ -183,7 +183,18 @@ const fn explain_tone(standing: Option<Standing>) -> Tone {
 
 /// The sentence of an alert. The name of the Hermes and the address in it are values: the
 /// page escapes the whole sentence.
-fn notice(lang: Lang, alert: &Alert) -> Notice {
+fn notice(lang: Lang, alert: &Alert, aliases: &HashMap<String, String>) -> Notice {
+    // The official alerts name the number by its row; the alias is what the admin knows it by.
+    let alias = alert
+        .details
+        .get("number")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|id| aliases.get(id))
+        .map(String::as_str);
+    let of_number = |named: &'static str, generic: &'static str| match alias {
+        Some(alias) => text::fill(lang, named, &[("alias", alias)]),
+        None => text::tr(lang, generic).to_owned(),
+    };
     let unnamed = text::tr(lang, k("a Hermes"));
     let hermes = alert.hermes_name.as_deref().unwrap_or(unnamed);
     let named = |key: &'static str| text::fill(lang, key, &[("hermes", hermes)]);
@@ -270,6 +281,79 @@ fn notice(lang: Lang, alert: &Alert) -> Notice {
             };
             (true, k("Engine"), said)
         }
+        AlertKind::OfficialRestricted => (
+            true,
+            k("Restricted number"),
+            of_number(
+                k("WhatsApp restricted {alias}: it cannot send now."),
+                k("Meta restricted an official number or its account: it cannot send until Meta lifts it. See the alerts of the account in Meta's Business settings."),
+            ),
+        ),
+        AlertKind::OfficialKeysRefused => (
+            true,
+            k("Meta keys"),
+            of_number(
+                k("Meta refused the keys of {alias}. Replace them."),
+                k("Meta refused the keys of the official engine. Replace them in the setup guide of the official engine, missions 4 and 5."),
+            ),
+        ),
+        AlertKind::OfficialPaymentProblem => (
+            true,
+            k("Payment"),
+            of_number(
+                k("Meta refused a send of {alias} for a payment problem of the account. Check the payment method (mission 9)."),
+                k("Meta refused a send for a payment problem of the account. Check the payment method in the setup guide of the official engine, mission 9."),
+            ),
+        ),
+        AlertKind::OfficialNotRegistered => (
+            false,
+            k("Not registered"),
+            of_number(
+                k("{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more."),
+                k("Meta says an official number is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more."),
+            ),
+        ),
+        AlertKind::OfficialQualityDropped => (
+            false,
+            k("Quality"),
+            if alert.details.get("quality").and_then(serde_json::Value::as_str) == Some("red") {
+                of_number(
+                    k("The quality Meta gives {alias} dropped to low. Meta may restrict it: send fewer messages that people do not expect."),
+                    k("The quality Meta gives an official number dropped to low. Meta may restrict it: send fewer messages that people do not expect."),
+                )
+            } else {
+                of_number(
+                    k("The quality Meta gives {alias} dropped to medium. Send fewer messages that people do not expect."),
+                    k("The quality Meta gives an official number dropped to medium. Send fewer messages that people do not expect."),
+                )
+            },
+        ),
+        AlertKind::OfficialTemplatePaused => {
+            let template = alert
+                .details
+                .get("template")
+                .and_then(serde_json::Value::as_str);
+            let disabled =
+                alert.details.get("status").and_then(serde_json::Value::as_str) == Some("disabled");
+            let said = match (template, disabled) {
+                (Some(name), false) => text::fill(
+                    lang,
+                    k("Meta paused the template {template}: it cannot be sent until Meta lifts the pause. See it in the Actions of an official number."),
+                    &[("template", name)],
+                ),
+                (Some(name), true) => text::fill(
+                    lang,
+                    k("Meta disabled the template {template}: it cannot be sent any more. See it in the Actions of an official number."),
+                    &[("template", name)],
+                ),
+                (None, _) => text::tr(
+                    lang,
+                    k("Meta paused or disabled a template of the official numbers. See it in the Actions of an official number."),
+                )
+                .to_owned(),
+            };
+            (true, k("Template"), said)
+        }
         AlertKind::NumberSwapped => (
             true,
             k("Number swapped"),
@@ -308,6 +392,11 @@ pub(super) async fn frame(
         .filter(|installation| installation.restored_mode)
         .map(|installation| installation.restored_copy_of);
     let alerts = repo::alert::list(hub.pool(), organization, AlertFilter::Unseen, READ_MAX).await?;
+    let aliases: HashMap<String, String> = repo::number::list(hub.pool(), organization, false)
+        .await?
+        .iter()
+        .map(|number| (number.id.to_string(), number.alias.as_str().to_owned()))
+        .collect();
     let unknown_devices = repo::device::unknown_listed(hub.pool(), organization, READ_MAX)
         .await?
         .len();
@@ -318,7 +407,7 @@ pub(super) async fn frame(
         notices: alerts
             .iter()
             .take(NOTICES_SHOWN)
-            .map(|alert| notice(lang, alert))
+            .map(|alert| notice(lang, alert, &aliases))
             .collect(),
         unknown_devices,
     })
@@ -641,7 +730,67 @@ pub(super) fn number_state(state: NumberState) -> (Tone, &'static str) {
         NumberState::NumberSwapped => (Tone::Bad, k("Number swapped")),
         NumberState::Failed => (Tone::Bad, k("Failed")),
         NumberState::Removed => (Tone::Idle, k("Removed")),
+        NumberState::Restricted => (Tone::Bad, k("Restricted")),
+        NumberState::KeysRefused => (Tone::Bad, k("Keys refused")),
+        NumberState::PaymentProblem => (Tone::Bad, k("Payment problem")),
+        NumberState::NotRegistered => (Tone::Bad, k("Not registered")),
     }
+}
+
+/// The line under the row of an official number Meta refused, naming what to do and where.
+const fn official_explain(state: NumberState) -> Option<&'static str> {
+    match state {
+        NumberState::KeysRefused => Some(k(
+            "Meta refused the keys of {alias}. Replace them in its Actions, Replace keys.",
+        )),
+        NumberState::NotRegistered => Some(k(
+            "Meta says {alias} is not registered on the Cloud API. Register it again in its Actions, Register again.",
+        )),
+        NumberState::PaymentProblem => Some(k(
+            "Meta refused a send of {alias} for a payment problem of the account. Check the payment method in mission 9 of the setup guide.",
+        )),
+        NumberState::Restricted => Some(k(
+            "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        )),
+        _ => None,
+    }
+}
+
+/// What supervision last read of an official number, in the sub line of its row: the quality,
+/// the messaging limit its business portfolio shares, and the state of the display name. A part
+/// Meta has not shown yet is left out.
+fn official_sub(
+    lang: Lang,
+    quality: Option<&str>,
+    limit: Option<&str>,
+    name: Option<&str>,
+) -> Option<String> {
+    let quality = quality.and_then(|word| match word {
+        "GREEN" => Some(k("Quality high")),
+        "YELLOW" => Some(k("Quality medium")),
+        "RED" => Some(k("Quality low")),
+        "NA" => Some(k("Quality not rated")),
+        _ => None,
+    });
+    let limit = limit.and_then(|word| match word {
+        "TIER_250" => Some(k("limit 250 people a day, shared")),
+        "TIER_2K" => Some(k("limit 2,000 people a day, shared")),
+        "TIER_10K" => Some(k("limit 10,000 people a day, shared")),
+        "TIER_100K" => Some(k("limit 100,000 people a day, shared")),
+        "UNLIMITED" => Some(k("no limit on people a day")),
+        _ => None,
+    });
+    let name = name.map(|word| match word {
+        "APPROVED" | "AVAILABLE_WITHOUT_REVIEW" => k("name approved"),
+        "DECLINED" => k("name declined"),
+        _ => k("name in review"),
+    });
+    let parts: Vec<&str> = [quality, limit, name]
+        .into_iter()
+        .flatten()
+        .map(|key| text::tr(lang, key))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(" · "))
 }
 
 /// The telephones of the numbers, by alias. A telephone that does not open is left out: the
@@ -747,7 +896,17 @@ fn line_actions(
     organization: ResolvedOrg,
     session: Uuid,
     number: &repo::number::Number,
+    can_move: bool,
 ) -> Vec<LineAction> {
+    // An official number has none of the actions of WAHA (pairing, the session): who gives
+    // orders on it is the one action of the line.
+    if number.is_official() {
+        return if number.state == NumberState::Removed {
+            Vec::new()
+        } else {
+            vec![LineAction::Orders]
+        };
+    }
     let mut actions = match number.state {
         NumberState::Unpaired => vec![LineAction::Pair],
         NumberState::Pairing => {
@@ -767,9 +926,17 @@ fn line_actions(
         NumberState::Disconnected => vec![LineAction::PairAgain],
         NumberState::NumberSwapped => vec![LineAction::Decide],
         NumberState::Failed => vec![LineAction::Restart],
-        NumberState::Removed => return Vec::new(),
+        NumberState::Removed
+        | NumberState::Restricted
+        | NumberState::KeysRefused
+        | NumberState::PaymentProblem
+        | NumberState::NotRegistered => return Vec::new(),
     };
     actions.push(LineAction::Orders);
+    // The move to the official API, once the official engine is set up (decision 0057).
+    if can_move {
+        actions.push(LineAction::Move);
+    }
     actions.push(LineAction::Remove);
     actions
 }
@@ -819,12 +986,35 @@ pub(super) async fn numbers(
                 text: format!("{version} · {answered}"),
             }
         });
+    let official = super::official::line_of(hub, organization).await?;
+    let seen: HashMap<Uuid, repo::number::OfficialRead> =
+        repo::number::official_reads(hub.pool(), organization)
+            .await?
+            .into_iter()
+            .map(|read| (read.number, read))
+            .collect();
     let rows = numbers
         .iter()
         .map(|number| {
             let alias = number.alias.as_str();
             let (tone, state) = number_state(number.state);
+            let sub = seen.get(&number.id).and_then(|read| {
+                official_sub(
+                    lang,
+                    read.quality.as_deref(),
+                    read.limit.as_deref(),
+                    read.name_status.as_deref(),
+                )
+            });
+            let explain = number
+                .is_official()
+                .then(|| official_explain(number.state))
+                .flatten()
+                .map(|key| text::fill(lang, key, &[("alias", alias)]));
             NumberRow {
+                official: number.is_official(),
+                sub,
+                explain,
                 alias: alias.to_owned(),
                 phone: phones.remove(alias),
                 tone,
@@ -835,7 +1025,7 @@ pub(super) async fn numbers(
                     .map(|access| access.hermes.as_str().to_owned())
                     .collect(),
                 last_message: ago(lang, now, number.last_message_at),
-                actions: line_actions(hub, organization, session, number),
+                actions: line_actions(hub, organization, session, number, official.is_some()),
                 tags: tags
                     .iter()
                     .filter(|tag| tag.number == number.id)
@@ -851,7 +1041,7 @@ pub(super) async fn numbers(
         rows,
         engine,
         said: None,
-        official: super::official::line_of(hub, organization).await?,
+        official,
     })
 }
 

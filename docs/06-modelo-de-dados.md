@@ -14,7 +14,8 @@ organizacao
  │      └── acesso ── acesso_conversa
  ├── motor ── numero ── conversa
  │               └── mensagem ── midia        (message archive)
- │      └── engine_meta ── meta_setup_step, meta_event, meta_event_key   (official engine, proposal)
+ │      └── engine_meta ── meta_setup_step, meta_event, meta_event_key, meta_template   (official engine, proposal)
+ │               numero ── message_archive                          (archive of official numbers, 30 days)
  ├── aviso                                    (outbox)
  ├── evento_motor                             (inbox)
  ├── ligacao, fio ── recado                   (conversation between Hermes)
@@ -138,7 +139,16 @@ may appear with more than one), `nome_exibido` (untrusted text), `ultima_mensage
 
 **meta_setup_step** (the progress of the guided setup, [07](07-telas.md) T10 and [10](10-maquinas-de-estado.md) section 8): one row per step ever checked or ticked: `engine_id`, `step` (a closed list of 14: portfolio, app, app_secret, access_key, account, phone_number, template_key, webhook, app_subscribed, signed_event, payment, display_name, app_live, business_verification), `state` (pending, observed_ok, observed_failed, ticked), `result_key` (the name of a fixed sentence of the program, never a text of Meta), `checked_at`, and who ticked it and when. No secret, verify value, PIN or code is ever written to it.
 
-**meta_event** and **meta_event_key**: a call to Meta's webhook whose signature checked is stored as it came, sealed with the key of the organization (`body_enc`, `event_at`, `received_at`, `processed_at`, always empty in this part: nothing reads it yet) and kept 14 days from `received_at`, handled or not; its keyed digest (`key_digest`, of a message or of a status of a message) is kept 8 days from `seen_at`, longer than Meta retries, so a retry is one event. Both have purge rows in `retention` (14 and 8 days). The part that reads these events must replace the purge rule with process-before-purge.
+**meta_event** and **meta_event_key**: a call to Meta's webhook whose signature checked is stored as it came, sealed with the key of the organization (`body_enc`, `event_at`, `received_at`, `processed_at`) and kept 14 days from `received_at` in the first part, handled or not (rule replaced by migration 0028, below); its keyed digest (`key_digest`, of a message or of a status of a message) is kept 8 days from `seen_at`, longer than Meta retries, so a retry is one event. Both have purge rows in `retention` (14 and 8 days in migration 0027). Since migration 0028 an event is handled in the write that records it (`processed_at` is set; a message with neither a valid telephone nor a valid BSUID keeps the event unhandled, so nothing answered 200 is dropped), and `meta_event` is kept 2 days after it was handled and 14 days when it never was.
+
+**Official numbers, migration 0028** (29/11/2026, [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal; fact, code; covered by tests against a fake Meta, **not tried on a real Meta account**).
+
+- **number**: `session_name` may be empty, and `phone_number_id` (Meta's ID of the number, digits, unique among the numbers not removed) is new; a `CHECK` says that **exactly one of the two** is set, so a number is a WAHA number or an official one. New columns `quality_rating` (`GREEN`, `YELLOW`, `RED`, `NA`), `messaging_limit` (`TIER_250`, `TIER_2K`, `TIER_10K`, `TIER_100K`, `UNLIMITED`), `name_status`, `limits_seen_at` and `registered_at`. The states gain `restricted`, `keys_refused`, `payment_problem` and `not_registered` ([10](10-maquinas-de-estado.md), section 4). The code gives an official number a made-up session name that reaches no engine: every WAHA path is scoped to the WAHA engine.
+- **chat**: `last_inbound_at`, the time of the last message the contact sent that the hub saw. It is only a hint of whether Meta's 24-hour window is open. A contact Meta names only by a business-scoped user id (BSUID) has the engine identifier `<bsuid>@bsuid`, accepted only from a signed Meta event, sealed and found by a keyed digest in the same way as `@lid` (no new column); the BSUID must match a fixed pattern and is never logged or audited.
+- **message_archive** (the minimal archive of official numbers; Meta has no history API, so the chats exist only here): `id`, `organization_id`, `number_id`, `chat_id`, `id_digest` (a keyed digest of Meta's message id, unique per number), `meta_id_enc` (Meta's id, sealed), `direction` (`in`, `out`), `kind` (text, image, document, audio, video, sticker, location, contacts, reaction, template, other), `body_enc` (sealed with the organization key), `at`, `hermes_id` (who sent it, when a Hermes did), `delivery` (`accepted`, `sent`, `delivered`, `read`, `failed`; only for outgoing messages, and it only moves forward), `delivery_at`, `error_code` (an AR code, only when `failed`), `created_at` and `purge_at`. Kept 30 days (`retention`, purge target `message_archive`). The history of an official number starts when it became official: nothing of WAHA's history is copied.
+- **meta_template** (the cache of the templates Meta has for the Messaging account): `engine_id`, `name`, `language`, `category`, `status`, `parameter_format` (positional or named), `header` (none, text, image, other), `usable` (whether this version can send it), `body` (at most 1,024 characters), `body_variables`, `variable_names`, `footer`, `quality` and `fetched_at`. Refreshed by the supervision every 5 minutes, by the admin's button, and once more when a send names a template the cache lacks (at most once per 30 seconds per engine, `engine_meta.templates_miss_at`; `templates_at` is the last read).
+- **meta_setup_step** gains the step `test_message` (mission 8).
+- **Undo.** The previous image refuses a database that has migration 0028 ("newer than this program"). Going back needs the backup taken before `migrate --i-have-a-backup`, and only before a number was moved: after a move, restoring the backup loses the messages received and the moved row. There is no command to move an official number back to WAHA: undoing a move is pairing the telephone on WAHA again as a new number.
 
 Hermes never states the name of the engine session. It states the alias of the number, and the hub
 resolves the engine session from the accesses of the Hermes of that device.
@@ -183,7 +193,7 @@ This design of queues in the database comes from the source service.
 **midia**: `id`, `organizacao_id`, `sha256`, `tipo`, `tamanho`, `caminho`, `expurgar_em`.
 
 The message archive is what allows a Hermes to open and query its WhatsApp without depending on
-the engine being up. Retention and purge are mandatory: they are chats of third parties.
+the engine being up. Retention and purge are mandatory: they are chats of third parties. For an official number, section 4 (migration 0028) has the archive that exists today, `message_archive`; the design below is still the general one.
 
 ## 8. Audit
 
@@ -197,7 +207,7 @@ refusals of invites that nobody issued have no organization.
 The audit **never** contains message content, invite, credential, QR, pairing code or
 key.
 
-The official engine adds seven actions (28/11/2026, [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built): `meta.access_key_changed`, `meta.app_secret_changed`, `meta.webhook_verified` and `meta.app_subscribed` are security events; `meta.verify_value_issued`, `meta.setup_checked` and `meta.setup_ticked` are ordinary ones. A change of an id is recorded with the names of the fields only. None carries a key, a secret, a verify value, the webhook handle or a text of Meta; a check records the step and the fixed result.
+The official engine adds seven actions (28/11/2026, [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built): `meta.access_key_changed`, `meta.app_secret_changed`, `meta.webhook_verified` and `meta.app_subscribed` are security events; `meta.verify_value_issued`, `meta.setup_checked` and `meta.setup_ticked` are ordinary ones. A change of an id is recorded with the names of the fields only. Since 29/11/2026 the move also writes one `hermes.whatsapp_orders_changed` line per Hermes whose order record it ends (reason `number_moved`); and three more security events: `meta.number_added`, `meta.number_registered` and `meta.number_moved`, which carry the alias and the identifiers and never the PIN or the code. None carries a key, a secret, a verify value, the webhook handle or a text of Meta; a check records the step and the fixed result.
 
 **chamada_ferramenta**: metadata of each call, with short retention. `aparelho_id`, `numero_id`,
 `ferramenta`, `resultado` (ok, denied, error), `duracao_ms`, `quando`.

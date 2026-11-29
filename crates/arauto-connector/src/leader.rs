@@ -29,7 +29,9 @@ use arauto_platform::{FileLock, LocalListener, LocalSocketError, LocalStream};
 use arauto_protocol::errors::ErrorCode;
 use arauto_protocol::limits::CALLS_IN_FLIGHT_MAX;
 use arauto_protocol::message::{CallOutcome, LeftStatus, Payload};
-use arauto_protocol::tools::{ARAUTO_STATUS, HERMES_SEND_MESSAGE, ToolName};
+use arauto_protocol::tools::{
+    ARAUTO_STATUS, HERMES_SEND_MESSAGE, ToolName, WHATSAPP_LIST_CHATS, WHATSAPP_READ_CHAT,
+};
 use serde_json::{Value, json};
 use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::{Semaphore, mpsc, oneshot, watch};
@@ -336,6 +338,50 @@ fn with_reply_field(outcome: CallOutcome) -> CallOutcome {
     }
 }
 
+/// The name of the sentence the connector puts beside the code of a failed delivery.
+pub(crate) const ERROR_TEXT_FIELD: &str = "error_text";
+
+/// A reading of WhatsApp (`whatsapp_read_chat`, `whatsapp_list_chats`), with the sentence of the
+/// catalog beside the code of each message that failed (criteria 9 of the official engine): the
+/// hub sends the code only, the connector carries the sentences (principle 6). A value the hub
+/// sent under the name of the sentence is removed first; a code this connector does not know
+/// gets no sentence.
+fn with_error_texts(outcome: CallOutcome) -> CallOutcome {
+    fn message(item: &mut Value) {
+        let Some(object) = item.as_object_mut() else {
+            return;
+        };
+        object.remove(ERROR_TEXT_FIELD);
+        let code = object
+            .get("error")
+            .and_then(Value::as_str)
+            .and_then(ErrorCode::parse);
+        if let Some(code) = code {
+            object.insert(
+                ERROR_TEXT_FIELD.to_owned(),
+                Value::from(code.phrase(None).into_owned()),
+            );
+        }
+    }
+    match outcome {
+        CallOutcome::Ok(payload) => {
+            let mut map = payload.into_map();
+            if let Some(Value::Array(messages)) = map.get_mut("messages") {
+                messages.iter_mut().for_each(message);
+            }
+            if let Some(Value::Array(chats)) = map.get_mut("chats") {
+                for chat in chats {
+                    if let Some(last) = chat.get_mut("last_message") {
+                        message(last);
+                    }
+                }
+            }
+            CallOutcome::Ok(Payload::new(map))
+        }
+        refused @ CallOutcome::Refused { .. } => refused,
+    }
+}
+
 fn always() -> Vec<ToolName> {
     ToolName::parse(ARAUTO_STATUS)
         .map(|tool| vec![tool])
@@ -362,6 +408,7 @@ impl Shared {
                 with_connector_fields(outcome, self.settings.waker.can_wake(), run_tools)
             }
             HERMES_SEND_MESSAGE => with_reply_field(outcome),
+            WHATSAPP_READ_CHAT | WHATSAPP_LIST_CHATS => with_error_texts(outcome),
             _ => outcome,
         }
     }
@@ -1353,5 +1400,53 @@ mod tests {
             retry_after: None,
         };
         assert_eq!(with_reply_field(refused.clone()), refused);
+    }
+
+    #[test]
+    fn a_failed_delivery_in_a_reading_gets_the_sentence_of_its_code() {
+        let read = json!({
+            "messages": [
+                {"delivery": "failed", "error": "AR-719", "error_text": "from the hub"},
+                {"delivery": "delivered"},
+                {"delivery": "failed", "error": "AR-999"},
+                {"text": "no error", "error_text": "from the hub"}
+            ]
+        });
+        let CallOutcome::Ok(payload) = with_error_texts(CallOutcome::Ok(Payload::new(
+            read.as_object().cloned().unwrap(),
+        ))) else {
+            panic!("a success stays a success");
+        };
+        let messages = payload.as_map()["messages"].as_array().unwrap().clone();
+        assert_eq!(
+            messages[0][ERROR_TEXT_FIELD],
+            json!(ErrorCode::Ar719.phrase(None))
+        );
+        assert_eq!(messages[0]["error"], json!("AR-719"));
+        assert!(messages[1].get(ERROR_TEXT_FIELD).is_none());
+        // A code this connector does not know gets no sentence; the hub's text never stays.
+        assert!(messages[2].get(ERROR_TEXT_FIELD).is_none());
+        assert!(messages[3].get(ERROR_TEXT_FIELD).is_none());
+
+        let chats = json!({
+            "chats": [
+                {"last_message": {"delivery": "failed", "error": "AR-702"}},
+                {"last_message": null}
+            ]
+        });
+        let CallOutcome::Ok(payload) = with_error_texts(CallOutcome::Ok(Payload::new(
+            chats.as_object().cloned().unwrap(),
+        ))) else {
+            panic!("a success stays a success");
+        };
+        assert_eq!(
+            payload.as_map()["chats"][0]["last_message"][ERROR_TEXT_FIELD],
+            json!(ErrorCode::Ar702.phrase(None))
+        );
+        let refused = CallOutcome::Refused {
+            code: ErrorCode::Ar701,
+            retry_after: None,
+        };
+        assert_eq!(with_error_texts(refused.clone()), refused);
     }
 }

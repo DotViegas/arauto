@@ -178,7 +178,7 @@ only the guide.
 | Item | Remark |
 |---|---|
 | Shielded mode | The connector separate from Hermes, installed by a person. |
-| Second engine | Adapter for the official WhatsApp API. |
+| Second engine | Adapter for the official WhatsApp API. Built in two parts, on 28/11/2026 (the guided setup in the panel, the webhook listener and Meta's checks) and 29/11/2026 (sending, reading from a minimal archive, templates, received files, the states and alerts, protocol 4 and the move of a WAHA number), covered by automatic tests against a fake Meta and not tried on a real Meta account ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal). The contract test against the real API, by hand, with Meta's own test number, is still to be done. |
 | Conversation between Hermes: rooms and observer | The note between two Hermes already goes into the first MVP ([13](13-conversa-entre-hermes.md)). |
 | Other conversation platforms | E-mail, Telegram and others, on the same connection screen. |
 | Fleet management | Creating, updating and monitoring the Hermes from the panel. It requires reviewing the rule that the connector executes nothing by order of the hub. |
@@ -195,6 +195,7 @@ The standard comes from the source service and holds for all phases:
 - **Canary:** a known secret is planted in the tests and cannot appear in any output, log or
   response.
 - **Adversarial review** before each publication.
+- **Fake Meta** (`arauto-testkit`, 28 and 29/11/2026): the test hubs ask a fake Meta by default, so no automatic test can reach Meta; it answers the Graph calls, the webhook posts and every mapped error.
 - **Contract test**, done by hand, against the real engine and the real Hermes, with a test number,
   on each new version of one of them. It is the only exception to the rule of not testing on a real
   number.

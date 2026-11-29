@@ -247,6 +247,14 @@ pub struct NumberRow {
     pub actions: Vec<LineAction>,
     /// How it takes part in the records of who gives a Hermes orders (decision 0051).
     pub tags: Vec<OrderTag>,
+    /// Whether it is a number of the official engine (else it is one of WAHA).
+    pub official: bool,
+    /// What supervision last read from Meta of an official number, in the language of the page:
+    /// quality, the shared messaging limit and the state of the display name.
+    pub sub: Option<String>,
+    /// What to do about an official number Meta refused (keys, registration, payment,
+    /// restriction), in the language of the page: a line under its row.
+    pub explain: Option<String>,
 }
 
 /// How a number takes part in the record of a Hermes: it gives orders to it, or it is where the
@@ -278,6 +286,8 @@ pub enum LineAction {
     Decide,
     /// Choose a Hermes it gives orders to, or takes them for (decision 0051).
     Orders,
+    /// Move it from WAHA to the official API: opens mission 14 of the official guide.
+    Move,
     /// Remove it.
     Remove,
 }
@@ -1032,10 +1042,13 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
     for row in &page.rows {
         html.raw("<tr><td><span class=\"name\">")
             .text(&row.alias)
-            .raw("</span>");
-        if !row.tags.is_empty() {
-            html.raw("<span class=\"tags\">");
+            .raw("</span><span class=\"tags\"><span class=\"tag kind\">");
+        if row.official {
+            html.t(k("official · Meta"));
+        } else {
+            html.raw("WAHA");
         }
+        html.raw("</span>");
         for tag in &row.tags {
             html.raw("<a class=\"tag\" href=\"/hermes/whatsapp?name=")
                 .text(&tag.hermes)
@@ -1050,16 +1063,20 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
                 )
                 .raw("</a>");
         }
-        if !row.tags.is_empty() {
-            html.raw("</span>");
-        }
-        html.raw("</td><td class=\"wide-only mono\">");
+        html.raw("</span></td><td class=\"wide-only mono\">");
         match &row.phone {
             Some(phone) => html.text(phone),
             None => html.raw("—"),
         };
-        html.raw("</td><td>");
+        html.raw(if row.sub.is_some() {
+            "</td><td class=\"has-sub\">"
+        } else {
+            "</td><td>"
+        });
         state(html, row.tone, row.state);
+        if let Some(sub) = &row.sub {
+            html.raw("<span class=\"sub\">").text(sub).raw("</span>");
+        }
         html.raw("</td><td class=\"second-line\">");
         names(html, &row.hermes);
         html.raw("</td><td class=\"wide-only num\">")
@@ -1067,6 +1084,11 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
             .raw("</td><td class=\"actions-cell act\"><div class=\"actions\">");
         more_button(html, "/whatsapps/actions?alias=", &row.alias);
         html.raw("</div></td></tr>");
+        if let Some(explain) = &row.explain {
+            html.raw("<tr class=\"explain\"><td colspan=\"6\">")
+                .text(explain)
+                .raw("</td></tr>");
+        }
     }
     // The official engine being set up: Meta's test number, until the move brings a number.
     if let Some(official) = page.official {
@@ -1319,6 +1341,9 @@ mod tests {
                         takes_orders_here: false,
                     },
                 ],
+                official: true,
+                sub: Some(HOSTILE.to_owned()),
+                explain: Some(HOSTILE.to_owned()),
             }],
             engine: Some(EngineLine {
                 tone: Tone::Wait,

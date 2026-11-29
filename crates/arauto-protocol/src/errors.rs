@@ -105,6 +105,13 @@ error_codes! {
     Ar713 = "AR-713", "The result of the sending is unknown: the message may have been sent. Read the chat before sending it again.";
     Ar714 = "AR-714", "This chat is your command channel, as the admin recorded it, so Arauto does not write in it. Reply or report in it through your own WhatsApp, outside Arauto.";
     Ar715 = "AR-715", "The file at that address could not be fetched: it is not a public https address, it is too large, or it did not answer in time.";
+    Ar716 = "AR-716", "This action is not available on this number: its kind of WhatsApp connection (engine in arauto_status) does not offer it.";
+    Ar717 = "AR-717", "This contact has not written in the last 24 hours, so only an approved template can reach them. Use whatsapp_send_template.";
+    Ar718 = "AR-718", "That template cannot be sent: it does not exist in that language, is not approved, or is paused. List the templates again.";
+    Ar719 = "AR-719", "This contact chose not to receive marketing messages from this number. Do not send marketing messages to them again.";
+    Ar720 = "AR-720", "WhatsApp did not deliver this marketing message, to limit how many such messages a person receives. Sending again soon does not help.";
+    Ar721 = "AR-721", "WhatsApp could not deliver to this contact: the telephone may not use WhatsApp.";
+    Ar722 = "AR-722", "WhatsApp restricted this number or its account. Only the admin can solve it.";
 }
 
 impl ErrorCode {
@@ -116,7 +123,37 @@ impl ErrorCode {
         match self {
             ErrorCode::Ar714 => 2,
             ErrorCode::Ar715 => 3,
+            ErrorCode::Ar716
+            | ErrorCode::Ar717
+            | ErrorCode::Ar718
+            | ErrorCode::Ar719
+            | ErrorCode::Ar720
+            | ErrorCode::Ar721
+            | ErrorCode::Ar722 => 4,
             _ => 1,
+        }
+    }
+
+    /// The code a connector that speaks protocol version `proto` can read in place of `self`:
+    /// `self` when `proto >= self.since()`, else the older code the hub answers there.
+    ///
+    /// AR-715 below 3 is AR-711 (as the hub answers a file by address). AR-714 below 2 is not
+    /// mapped: the hub answers there the ordinary code of the refusal (AR-705 or AR-712), which
+    /// depends on the call, not on the code, so it stays with the hub (`order_chat_code`).
+    /// Protocol 4: AR-716 and AR-718 become AR-711; AR-717, AR-719, AR-720 and AR-721 become
+    /// AR-705; AR-722 becomes AR-702.
+    #[must_use]
+    pub const fn for_protocol(self, proto: u32) -> ErrorCode {
+        if proto >= self.since() {
+            return self;
+        }
+        match self {
+            ErrorCode::Ar715 | ErrorCode::Ar716 | ErrorCode::Ar718 => ErrorCode::Ar711,
+            ErrorCode::Ar717 | ErrorCode::Ar719 | ErrorCode::Ar720 | ErrorCode::Ar721 => {
+                ErrorCode::Ar705
+            }
+            ErrorCode::Ar722 => ErrorCode::Ar702,
+            other => other,
         }
     }
 
@@ -216,12 +253,13 @@ mod tests {
     use std::collections::HashSet;
 
     /// The catalog of `docs/11-conector.md`, section 8, written a second time.
-    const CATALOG: [&str; 41] = [
+    const CATALOG: [&str; 48] = [
         "AR-101", "AR-102", "AR-104", "AR-105", "AR-201", "AR-202", "AR-203", "AR-204", "AR-205",
         "AR-206", "AR-207", "AR-208", "AR-301", "AR-302", "AR-303", "AR-401", "AR-402", "AR-501",
         "AR-502", "AR-503", "AR-504", "AR-505", "AR-506", "AR-507", "AR-601", "AR-602", "AR-701",
         "AR-702", "AR-703", "AR-704", "AR-705", "AR-706", "AR-707", "AR-708", "AR-709", "AR-710",
-        "AR-711", "AR-712", "AR-713", "AR-714", "AR-715",
+        "AR-711", "AR-712", "AR-713", "AR-714", "AR-715", "AR-716", "AR-717", "AR-718", "AR-719",
+        "AR-720", "AR-721", "AR-722",
     ];
 
     fn every_phrase() -> Vec<(ErrorCode, String)> {
@@ -473,12 +511,19 @@ mod tests {
     }
 
     #[test]
-    fn only_ar714_needs_version_2_and_only_ar715_needs_version_3() {
+    fn since_by_code() {
         use crate::message::{PROTOCOL_VERSION, PROTOCOL_VERSION_MIN};
         for code in ErrorCode::ALL {
             let expected = match *code {
                 ErrorCode::Ar714 => 2,
                 ErrorCode::Ar715 => 3,
+                ErrorCode::Ar716
+                | ErrorCode::Ar717
+                | ErrorCode::Ar718
+                | ErrorCode::Ar719
+                | ErrorCode::Ar720
+                | ErrorCode::Ar721
+                | ErrorCode::Ar722 => 4,
                 _ => 1,
             };
             assert_eq!(code.since(), expected, "{code}");
@@ -487,6 +532,75 @@ mod tests {
                 "{code}"
             );
         }
+    }
+
+    #[test]
+    fn the_phrases_of_the_official_numbers_are_fixed() {
+        let expected = [
+            (
+                ErrorCode::Ar716,
+                "AR-716: This action is not available on this number: its kind of WhatsApp connection (engine in arauto_status) does not offer it.",
+            ),
+            (
+                ErrorCode::Ar717,
+                "AR-717: This contact has not written in the last 24 hours, so only an approved template can reach them. Use whatsapp_send_template.",
+            ),
+            (
+                ErrorCode::Ar718,
+                "AR-718: That template cannot be sent: it does not exist in that language, is not approved, or is paused. List the templates again.",
+            ),
+            (
+                ErrorCode::Ar719,
+                "AR-719: This contact chose not to receive marketing messages from this number. Do not send marketing messages to them again.",
+            ),
+            (
+                ErrorCode::Ar720,
+                "AR-720: WhatsApp did not deliver this marketing message, to limit how many such messages a person receives. Sending again soon does not help.",
+            ),
+            (
+                ErrorCode::Ar721,
+                "AR-721: WhatsApp could not deliver to this contact: the telephone may not use WhatsApp.",
+            ),
+            (
+                ErrorCode::Ar722,
+                "AR-722: WhatsApp restricted this number or its account. Only the admin can solve it.",
+            ),
+        ];
+        for (code, phrase) in expected {
+            assert_eq!(code.phrase(None), phrase);
+            assert_eq!(code.since(), 4, "{code}");
+        }
+    }
+
+    #[test]
+    fn for_protocol_gives_the_code_a_connector_of_that_version_reads() {
+        use ErrorCode::*;
+        for code in ErrorCode::ALL {
+            for proto in 1..=4u32 {
+                let expected = if proto >= code.since() {
+                    *code
+                } else {
+                    match *code {
+                        Ar715 | Ar716 | Ar718 => Ar711,
+                        Ar717 | Ar719 | Ar720 | Ar721 => Ar705,
+                        Ar722 => Ar702,
+                        // AR-714 is chosen by the hub by the call (AR-705 or AR-712).
+                        Ar714 => Ar714,
+                        other => panic!("{other} is unreadable below its version"),
+                    }
+                };
+                assert_eq!(code.for_protocol(proto), expected, "{code} at {proto}");
+                assert!(
+                    code.for_protocol(proto) == Ar714 || code.for_protocol(proto).since() <= proto,
+                    "{code} at {proto}"
+                );
+            }
+        }
+        assert_eq!(Ar716.for_protocol(3), Ar711);
+        assert_eq!(Ar716.for_protocol(4), Ar716);
+        assert_eq!(Ar715.for_protocol(2), Ar711);
+        assert_eq!(Ar715.for_protocol(3), Ar715);
+        assert_eq!(Ar701.for_protocol(1), Ar701);
     }
 
     #[test]

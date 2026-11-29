@@ -562,6 +562,153 @@ pub(crate) async fn end_with_the_hermes(
     Ok(())
 }
 
+/// A record that names a number of the hub, as the confirm window of the move lists it
+/// (requirements of the official engine, section 3.4; decision 6 of the user).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedRecord {
+    /// The Hermes whose record it is.
+    pub hermes: HermesName,
+    /// Its own WhatsApp runs on the number (it takes orders there); otherwise the number is a
+    /// telephone that gives it orders.
+    pub bridge: bool,
+}
+
+/// The rows of records whose telephone, in any form, is the telephone of the number `number`.
+async fn rows_naming(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    number: Uuid,
+) -> Result<Vec<(Uuid, Uuid, String, String)>, RepoError> {
+    Ok(sqlx::query_as(
+        "SELECT p.id, p.hermes_id, p.role, h.name FROM hermes_whatsapp_phone p \
+         JOIN hermes h ON h.organization_id = p.organization_id AND h.id = p.hermes_id \
+         WHERE p.organization_id = $1 AND h.deleted_at IS NULL \
+           AND EXISTS (SELECT 1 FROM hermes_whatsapp_phone_digest d \
+                       JOIN number n ON n.organization_id = d.organization_id \
+                                    AND n.phone_digest = d.digest \
+                       WHERE d.organization_id = p.organization_id AND d.phone_id = p.id \
+                         AND n.id = $2) \
+         ORDER BY h.name, p.role DESC, p.id",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .fetch_all(connection)
+    .await?)
+}
+
+/// Read-only: every Hermes whose record names the telephone of the number `number`, once each:
+/// what the move to the official engine ends.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn naming_number(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    number: Uuid,
+) -> Result<Vec<NamedRecord>, RepoError> {
+    let mut connection = pool.acquire().await?;
+    let rows = rows_naming(&mut connection, organization, number).await?;
+    let mut named: Vec<NamedRecord> = Vec::new();
+    for (_, _, role, name) in rows {
+        let hermes = HermesName::parse(&name)
+            .map_err(|_| RepoError::Inconsistent("the name of a Hermes"))?;
+        match named.iter_mut().find(|known| known.hermes == hermes) {
+            Some(known) => known.bridge |= role == "takes_orders",
+            None => named.push(NamedRecord {
+                hermes,
+                bridge: role == "takes_orders",
+            }),
+        }
+    }
+    Ok(named)
+}
+
+/// The move of a number to the official engine ends the WhatsApp command chats on it (decision
+/// 6 of the user): in the write of the move, every record that names its telephone goes. A
+/// Hermes whose own WhatsApp ran on it loses its whole record ("not recorded"); a Hermes that
+/// took orders from it loses that telephone only. One audit line per Hermes, as a save of its
+/// record, with the reason `number_moved`. Returns how many Hermes it touched.
+pub(crate) async fn end_with_the_move(
+    write: &mut SecurityWrite,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    number: Uuid,
+    now: i64,
+) -> Result<usize, RepoError> {
+    let rows = rows_naming(write.connection(), organization, number).await?;
+    let mut hermes_touched: Vec<Uuid> = Vec::new();
+    for (_, hermes, _, _) in &rows {
+        if !hermes_touched.contains(hermes) {
+            hermes_touched.push(*hermes);
+        }
+    }
+    for hermes in &hermes_touched {
+        let (mode, givers): (Option<String>, i64) = sqlx::query_as(
+            "SELECT max(whatsapp_mode), count(*) FILTER (WHERE role = 'gives_orders') \
+             FROM hermes_whatsapp_phone WHERE organization_id = $1 AND hermes_id = $2",
+        )
+        .bind(organization.id())
+        .bind(hermes)
+        .fetch_one(write.connection())
+        .await?;
+        let bridge = rows
+            .iter()
+            .any(|(_, of, role, _)| of == hermes && role == "takes_orders");
+        let after = if bridge {
+            sqlx::query(
+                "DELETE FROM hermes_whatsapp_phone WHERE organization_id = $1 AND hermes_id = $2",
+            )
+            .bind(organization.id())
+            .bind(hermes)
+            .execute(write.connection())
+            .await?;
+            0
+        } else {
+            let gone: Vec<Uuid> = rows
+                .iter()
+                .filter(|(_, of, _, _)| of == hermes)
+                .map(|(id, _, _, _)| *id)
+                .collect();
+            sqlx::query(
+                "DELETE FROM hermes_whatsapp_phone \
+                 WHERE organization_id = $1 AND hermes_id = $2 AND id = ANY($3)",
+            )
+            .bind(organization.id())
+            .bind(hermes)
+            .bind(&gone)
+            .execute(write.connection())
+            .await?;
+            givers - i64::try_from(gone.len()).unwrap_or(0)
+        };
+        let mode_word = match mode.as_deref() {
+            Some("self_chat") => "self_chat",
+            Some(_) => "bot",
+            None => "none",
+        };
+        let bridge_after = mode.is_some() && !bridge;
+        write
+            .record(
+                now,
+                &Event::new(Action::HermesWhatsappOrdersChanged, admin.actor())
+                    .in_organization(organization)
+                    .about(TargetKind::Hermes, *hermes)
+                    .with(
+                        Details::new()
+                            .flag("bridge_telephone_before", mode.is_some())
+                            .flag("bridge_telephone_after", bridge_after)
+                            .word("mode_before", mode_word)
+                            .word("mode_after", if bridge_after { mode_word } else { "none" })
+                            .number("telephones_before", givers)
+                            .number("telephones_after", after)
+                            .id("number", number)
+                            .word("reason", "number_moved"),
+                    ),
+            )
+            .await?;
+    }
+    Ok(hermes_touched.len())
+}
+
 /// One record row at the other end of the chats of a number: whose record it is, and the digest
 /// of each form of its telephone.
 #[derive(Debug, Clone)]

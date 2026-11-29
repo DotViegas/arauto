@@ -21,6 +21,11 @@ use std::path::{Path, PathBuf};
 /// why each one may.
 const WITHOUT_ORGANIZATION: &[(&str, &str)] = &[
     (
+        "archive_days",
+        "archive.rs: reads the days the archive of official numbers is kept, a row of \
+         `retention`, the same for every organization; it writes nothing",
+    ),
+    (
         "flush_refused",
         "writes the refusals of invites nobody issued: they belong to no organization",
     ),
@@ -28,6 +33,12 @@ const WITHOUT_ORGANIZATION: &[(&str, &str)] = &[
         "join_page",
         "finds an invite by the digest of the handle in the address of its page, which names no \
          organization; it is one read-only SELECT and the row it finds says which one it is",
+    ),
+    (
+        "phone_number_id_taken",
+        "number.rs: whether a phone number id of Meta is already a number of this hub, in any \
+         organization: Meta gives each id to one number, and the unique index is of the whole \
+         hub; one read-only SELECT, inside the write of the organization that adds it",
     ),
     (
         "retention",

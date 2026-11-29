@@ -67,6 +67,22 @@ pub async fn on_message(
     Ok(woken)
 }
 
+/// The notices of one new message a contact wrote in `chat` of the official number `number`
+/// (decision 0057): the same rules as a message of WAHA. Returns the Hermes whose sessions have
+/// something to send.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn on_official_message(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    number: Uuid,
+    chat: Uuid,
+    now: i64,
+) -> Result<Vec<Uuid>, RepoError> {
+    notify(connection, organization, number, chat, now).await
+}
+
 /// The notices of one new message in `chat` of `number`.
 async fn notify(
     connection: &mut PgConnection,

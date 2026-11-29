@@ -14,6 +14,14 @@
 //!   `error_user_title`, `error_user_msg` and `fbtrace_id` are never read into anything kept,
 //!   shown or logged. A body above [`ANSWER_MAX_BYTES`] or slower than [`DEADLINE`] is a failure.
 //!
+//! - **The one other host is Meta's media host** ([`MEDIA_HOST`], criteria R9): the file of a
+//!   received message is fetched from the address `GET /{media-id}` answered, read strictly
+//!   ([`MediaUrl`]): `https`, exactly that host, no port, no user, no fragment, exactly the path
+//!   [`MEDIA_PATH`]. Anything else is refused before a connection. The same rules hold there:
+//!   public IPs only, the public roots, no redirect, the key only in `Authorization`, one
+//!   connection per request, never shared with the other host. The address is never kept,
+//!   logged or shown.
+//!
 //! The transport is injected ([`GraphTransport`]), as the engine of WAHA is: the hub and the admin
 //! command use [`HttpsGraph`]; the tests use a fake Meta, and never call Meta.
 
@@ -49,9 +57,57 @@ pub const ANSWER_MAX_BYTES: usize = 256 * 1024;
 /// The time of a whole call, connection included.
 pub const DEADLINE: Duration = Duration::from_secs(15);
 
+/// Meta's media host: the files of received messages (criteria R9). A changed host at Meta fails
+/// closed, and is a change of this line after a dated fact.
+pub const MEDIA_HOST: &str = "lookaside.fbsbx.com";
+
+/// The one path of a file on [`MEDIA_HOST`].
+pub const MEDIA_PATH: &str = "/whatsapp_business/attachments/";
+
+/// The time of the download of one file from [`MEDIA_HOST`].
+pub const MEDIA_DEADLINE: Duration = Duration::from_secs(30);
+
+/// The longest query of an address of [`MEDIA_HOST`].
+const MEDIA_QUERY_MAX_LEN: usize = 2048;
+
 /// The longest path or query value accepted in a request: the longest access key the hub takes
 /// goes in `debug_token`'s query, so a key accepted when pasted is always judged by Meta.
 const VALUE_MAX_LEN: usize = super::ids::ACCESS_KEY_MAX_LEN;
+
+/// The longest value of a form: a message, as JSON, with a text of up to 4,096 characters.
+const FORM_VALUE_MAX_LEN: usize = 64 * 1024;
+
+/// The largest file uploaded to Meta in one call: an image of 5 MB, a document of up to 3 MB
+/// given by content.
+pub const UPLOAD_MAX_BYTES: usize = 5 * 1024 * 1024;
+
+/// A file the hub uploads to Meta (`POST /{phone number id}/media`), sent as a multipart form.
+pub struct Upload {
+    /// Its type, like `image/jpeg`: letters, digits, `/`, `.`, `+` and `-`.
+    pub mime: String,
+    /// Its name for Meta: letters, digits, `.`, `_` and `-`.
+    pub filename: String,
+    /// Its bytes, at most [`UPLOAD_MAX_BYTES`].
+    pub bytes: Bytes,
+}
+
+impl Upload {
+    fn ok(&self) -> bool {
+        let mime_ok = !self.mime.is_empty()
+            && self.mime.len() <= 128
+            && self
+                .mime
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'+' | b'-'));
+        let name_ok = !self.filename.is_empty()
+            && self.filename.len() <= 128
+            && self
+                .filename
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
+        mime_ok && name_ok && !self.bytes.is_empty() && self.bytes.len() <= UPLOAD_MAX_BYTES
+    }
+}
 
 /// GET or POST.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -113,8 +169,43 @@ impl fmt::Debug for GraphAuth {
     }
 }
 
-/// One call to the Graph API. The path is built only here, from ids in their format and fixed
-/// words; the version is added by the transport.
+/// The address of a file on [`MEDIA_HOST`], as Meta gave it in the answer of `GET /{media-id}`:
+/// what goes in the request line. Short-lived (Meta: about five minutes) and a secret of the
+/// file: its `Debug` prints nothing of it, and it is never kept.
+pub struct MediaUrl(String);
+
+impl MediaUrl {
+    /// Reads Meta's address strictly: `https://`, exactly [`MEDIA_HOST`] with no port and no
+    /// user, exactly [`MEDIA_PATH`], a query of visible ASCII and no fragment. Anything else is
+    /// `None`, before any connection.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let rest = text.strip_prefix("https://")?;
+        let rest = rest.strip_prefix(MEDIA_HOST)?;
+        let query = rest.strip_prefix(MEDIA_PATH)?.strip_prefix('?')?;
+        (!query.is_empty()
+            && query.len() <= MEDIA_QUERY_MAX_LEN
+            && query
+                .bytes()
+                .all(|b| b.is_ascii_graphic() && !matches!(b, b'#' | b'\\' | b'"' | b'<' | b'>')))
+        .then(|| Self(format!("{MEDIA_PATH}?{query}")))
+    }
+
+    /// The path and the query.
+    #[must_use]
+    pub fn target(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for MediaUrl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MediaUrl(..)")
+    }
+}
+
+/// One call to the Graph API, or the download of a file from [`MEDIA_HOST`]. The path is built
+/// only here, from ids in their format and fixed words; the version is added by the transport.
 pub struct GraphRequest {
     /// GET or POST.
     pub method: Method,
@@ -124,8 +215,14 @@ pub struct GraphRequest {
     pub query: Vec<(&'static str, String)>,
     /// The body of a POST, as a form.
     pub form: Vec<(&'static str, String)>,
+    /// A file, for an upload: the form and the file then go as a multipart form.
+    pub upload: Option<Upload>,
     /// Who it speaks as.
     pub auth: GraphAuth,
+    /// A download from [`MEDIA_HOST`], in place of a path of the Graph API.
+    pub media: Option<MediaUrl>,
+    /// The largest answer read.
+    pub answer_max: usize,
 }
 
 impl fmt::Debug for GraphRequest {
@@ -161,7 +258,35 @@ impl GraphRequest {
             path,
             query,
             form: Vec::new(),
+            upload: None,
             auth,
+            media: None,
+            answer_max: ANSWER_MAX_BYTES,
+        }
+    }
+
+    /// The download of the file at `url`, up to `max` bytes.
+    #[must_use]
+    pub fn media(url: MediaUrl, max: usize, auth: GraphAuth) -> Self {
+        Self {
+            method: Method::Get,
+            path: String::new(),
+            query: Vec::new(),
+            form: Vec::new(),
+            upload: None,
+            auth,
+            media: Some(url),
+            answer_max: max,
+        }
+    }
+
+    /// The host the request goes to.
+    #[must_use]
+    pub const fn host(&self) -> &'static str {
+        if self.media.is_some() {
+            MEDIA_HOST
+        } else {
+            GRAPH_HOST
         }
     }
 
@@ -173,8 +298,69 @@ impl GraphRequest {
             path,
             query: Vec::new(),
             form,
+            upload: None,
             auth,
+            media: None,
+            answer_max: ANSWER_MAX_BYTES,
         }
+    }
+
+    /// An upload of `file` to `path`, with the `form` beside it.
+    #[must_use]
+    pub fn upload(
+        path: String,
+        form: Vec<(&'static str, String)>,
+        file: Upload,
+        auth: GraphAuth,
+    ) -> Self {
+        Self {
+            method: Method::Post,
+            path,
+            query: Vec::new(),
+            form,
+            upload: Some(file),
+            auth,
+            media: None,
+            answer_max: ANSWER_MAX_BYTES,
+        }
+    }
+
+    /// The multipart body of an upload and its boundary: the form fields, then the file.
+    ///
+    /// # Errors
+    /// [`GraphFailure::Malformed`] for a field or a file outside its format.
+    pub fn multipart(&self, boundary: &str) -> Result<Bytes, GraphFailure> {
+        let Some(file) = &self.upload else {
+            return Err(GraphFailure::Malformed);
+        };
+        if !file.ok() {
+            return Err(GraphFailure::Malformed);
+        }
+        let mut out: Vec<u8> = Vec::with_capacity(file.bytes.len() + 1024);
+        for (name, value) in &self.form {
+            if value.len() > FORM_VALUE_MAX_LEN
+                || !name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+                || value.bytes().any(|b| b == b'\r' || b == b'\n')
+            {
+                return Err(GraphFailure::Malformed);
+            }
+            out.extend_from_slice(
+                format!(
+                    "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+                )
+                .as_bytes(),
+            );
+        }
+        out.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n",
+                file.filename, file.mime
+            )
+            .as_bytes(),
+        );
+        out.extend_from_slice(&file.bytes);
+        out.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        Ok(Bytes::from(out))
     }
 
     /// The path, the version in front, and the query: what goes in the request line.
@@ -182,13 +368,16 @@ impl GraphRequest {
     /// # Errors
     /// [`GraphFailure::Malformed`] for a path or a value outside its format.
     pub fn target(&self) -> Result<String, GraphFailure> {
+        if let Some(media) = &self.media {
+            return Ok(media.target().to_owned());
+        }
         if !path_ok(&self.path) {
             return Err(GraphFailure::Malformed);
         }
         let mut target = format!("/{GRAPH_VERSION}{}", self.path);
         if !self.query.is_empty() {
             target.push('?');
-            target.push_str(&encode_pairs(&self.query)?);
+            target.push_str(&encode_pairs(&self.query, VALUE_MAX_LEN)?);
         }
         Ok(target)
     }
@@ -198,16 +387,15 @@ impl GraphRequest {
     /// # Errors
     /// [`GraphFailure::Malformed`] for a value outside its format.
     pub fn body(&self) -> Result<String, GraphFailure> {
-        encode_pairs(&self.form)
+        encode_pairs(&self.form, FORM_VALUE_MAX_LEN)
     }
 }
 
 /// `name=value&...`, each value percent-encoded: only the unreserved characters go as they are.
-fn encode_pairs(pairs: &[(&'static str, String)]) -> Result<String, GraphFailure> {
+fn encode_pairs(pairs: &[(&'static str, String)], max: usize) -> Result<String, GraphFailure> {
     let mut out = String::new();
     for (index, (name, value)) in pairs.iter().enumerate() {
-        if value.len() > VALUE_MAX_LEN || !name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
-        {
+        if value.len() > max || !name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
             return Err(GraphFailure::Malformed);
         }
         if index > 0 {
@@ -389,13 +577,13 @@ impl HttpsGraph {
         }
     }
 
-    /// The checked addresses of Meta: every one public.
-    async fn addresses(&self) -> Result<Vec<SocketAddr>, GraphFailure> {
+    /// The checked addresses of `host`, one of Meta's two: every one public.
+    async fn addresses(&self, host: &'static str) -> Result<Vec<SocketAddr>, GraphFailure> {
         #[cfg(test)]
         if let Some((address, _, _)) = &self.test_target {
             return Ok(vec![*address]);
         }
-        let found: Vec<SocketAddr> = tokio::net::lookup_host((GRAPH_HOST, 443))
+        let found: Vec<SocketAddr> = tokio::net::lookup_host((host, 443))
             .await
             .map_err(|_| GraphFailure::Resolve)?
             .collect();
@@ -417,23 +605,34 @@ impl HttpsGraph {
         self.tls.clone()
     }
 
-    fn tls_name(&self) -> &'static str {
+    fn tls_name(&self, host: &'static str) -> &'static str {
         #[cfg(test)]
         if let Some((_, _, name)) = &self.test_target {
             return name;
         }
-        GRAPH_HOST
+        host
     }
 
     async fn once(&self, request: &GraphRequest) -> Result<GraphAnswer, GraphFailure> {
         let target = request.target()?;
-        let body = match request.method {
-            Method::Get => String::new(),
-            Method::Post => request.body()?,
+        let boundary = format!("arauto-{}", uuid::Uuid::new_v4().simple());
+        let (body, content_type) = match (request.method, &request.upload) {
+            (Method::Get, _) => (Bytes::new(), None),
+            // The encoded form may carry a PIN or a code: its text is wiped once copied into
+            // the body the connection sends.
+            (Method::Post, None) => (
+                Bytes::copy_from_slice(Zeroizing::new(request.body()?).as_bytes()),
+                Some("application/x-www-form-urlencoded".to_owned()),
+            ),
+            (Method::Post, Some(_)) => (
+                request.multipart(&boundary)?,
+                Some(format!("multipart/form-data; boundary={boundary}")),
+            ),
         };
+        let host = request.host();
         let tls = self.tls().ok_or(GraphFailure::Tls)?;
         let mut stream = None;
-        for address in self.addresses().await? {
+        for address in self.addresses(host).await? {
             if let Ok(connected) = TcpStream::connect(address).await {
                 stream = Some(connected);
                 break;
@@ -441,7 +640,8 @@ impl HttpsGraph {
         }
         let stream = stream.ok_or(GraphFailure::Connect)?;
         let _ = stream.set_nodelay(true);
-        let name = ServerName::try_from(self.tls_name()).map_err(|_| GraphFailure::Malformed)?;
+        let name =
+            ServerName::try_from(self.tls_name(host)).map_err(|_| GraphFailure::Malformed)?;
         let stream = TlsConnector::from(tls)
             .connect(name, stream)
             .await
@@ -462,23 +662,31 @@ impl HttpsGraph {
                 Method::Post => hyper::Method::POST,
             })
             .uri(target.as_str())
-            .header(HOST, GRAPH_HOST)
+            .header(HOST, host)
             .header(USER_AGENT, "arauto-hub")
-            .header(ACCEPT, "application/json")
+            .header(
+                ACCEPT,
+                if request.media.is_some() {
+                    "*/*"
+                } else {
+                    "application/json"
+                },
+            )
             .header(ACCEPT_ENCODING, "identity")
             .header(AUTHORIZATION, authorization);
-        if request.method == Method::Post {
-            builder = builder.header(CONTENT_TYPE, "application/x-www-form-urlencoded");
+        if let Some(content_type) = content_type {
+            builder = builder.header(CONTENT_TYPE, content_type);
         }
         let http = builder
-            .body(Full::new(Bytes::from(body)))
+            .body(Full::new(body))
             .map_err(|_| GraphFailure::Malformed)?;
         let response = sender
             .send_request(http)
             .await
             .map_err(|_| GraphFailure::Connect)?;
         let status = response.status().as_u16();
-        let body = Limited::new(response.into_body(), ANSWER_MAX_BYTES)
+        // A redirect is an answer like any other: it is never followed.
+        let body = Limited::new(response.into_body(), request.answer_max)
             .collect()
             .await
             .map_err(|error| {
@@ -500,7 +708,12 @@ impl GraphTransport for HttpsGraph {
         request: &'a GraphRequest,
     ) -> BoxFuture<'a, Result<GraphAnswer, GraphFailure>> {
         Box::pin(async move {
-            tokio::time::timeout(DEADLINE, self.once(request))
+            let deadline = if request.media.is_some() {
+                MEDIA_DEADLINE
+            } else {
+                DEADLINE
+            };
+            tokio::time::timeout(deadline, self.once(request))
                 .await
                 .map_err(|_| GraphFailure::Timeout)?
         })
@@ -572,6 +785,52 @@ mod tests {
         let mut request = GraphRequest::get("/debug_token".to_owned(), "", GraphAuth::key(&key()));
         request.query.push(("input_token", format!("{longest}k")));
         assert_eq!(request.target(), Err(GraphFailure::Malformed));
+    }
+
+    #[test]
+    fn only_an_address_of_meta_s_media_host_in_its_one_form_is_taken() {
+        let good =
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1234&ext=99&hash=Ab-_";
+        let url = MediaUrl::parse(good).unwrap();
+        assert_eq!(
+            url.target(),
+            "/whatsapp_business/attachments/?mid=1234&ext=99&hash=Ab-_"
+        );
+        assert_eq!(format!("{url:?}"), "MediaUrl(..)");
+        let request = GraphRequest::media(url, 10, GraphAuth::key(&key()));
+        assert_eq!(request.host(), MEDIA_HOST);
+        assert_eq!(
+            request.target().unwrap(),
+            "/whatsapp_business/attachments/?mid=1234&ext=99&hash=Ab-_"
+        );
+        for bad in [
+            "http://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1",
+            "HTTPS://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1",
+            "https://lookaside.fbsbx.com:443/whatsapp_business/attachments/?mid=1",
+            "https://lookaside.fbsbx.com:8443/whatsapp_business/attachments/?mid=1",
+            "https://user@lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1",
+            "https://lookaside.fbsbx.com.evil.example/whatsapp_business/attachments/?mid=1",
+            "https://evil.example/whatsapp_business/attachments/?mid=1",
+            "https://lookaside.fbsbx.com/whatsapp_business/other/?mid=1",
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/x?mid=1",
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/",
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?",
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1#top",
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1 2",
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1\r\nX: y",
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=\u{e9}",
+        ] {
+            assert!(MediaUrl::parse(bad).is_none(), "{bad}");
+        }
+        let long = format!(
+            "https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid={}",
+            "1".repeat(MEDIA_QUERY_MAX_LEN)
+        );
+        assert!(MediaUrl::parse(&long).is_none());
+        // A request of the Graph API stays on its host.
+        let graph = GraphRequest::get("/123".to_owned(), "", GraphAuth::key(&key()));
+        assert_eq!(graph.host(), GRAPH_HOST);
+        assert_eq!(graph.answer_max, ANSWER_MAX_BYTES);
     }
 
     #[test]

@@ -297,12 +297,27 @@
   });
 
   // The guide of the official engine: the focus goes to the title of its window, and Esc
-  // closes it the way its close link does (the progress is kept on the hub).
+  // closes it the way its close link does (the progress is kept on the hub). While the window
+  // that asks before the move is open over it (the guide is inert then), the focus goes to the
+  // title of that window and Esc is its "Go back", which returns to "Start the move".
   ready(function () {
     var guide = document.getElementById('guide');
     if (!guide || !guide.classList.contains('wide')) return;
+    var asking = document.querySelector('.modal.over-2');
+    if (asking) {
+      var askingTitle = document.getElementById('c-title');
+      if (askingTitle) askingTitle.focus();
+      var back = asking.querySelector('a.close');
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && back) back.click();
+      });
+      return;
+    }
+    // Back from that window, the address names the button (#start-move): it takes the focus.
+    var start = document.querySelector('#start-move:target');
     var title = document.getElementById('guide-title');
-    if (title) title.focus();
+    if (start) start.focus();
+    else if (title) title.focus();
     var close = guide.querySelector('a.close');
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape' && close) close.click();

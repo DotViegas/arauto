@@ -610,6 +610,44 @@ pub async fn issue_verify_value(
     Ok(Some(Issued { value, until }))
 }
 
+/// A message arrived for the phone number id `phone_number_id` of `engine`, which no number of
+/// the hub has: when it is the test number of the guide, the test message was answered
+/// (mission 8). Returns whether it was.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn test_message_answered(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    phone_number_id: &str,
+    now: i64,
+) -> Result<bool, RepoError> {
+    let test_number: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM engine_meta \
+                        WHERE organization_id = $1 AND engine_id = $2 AND phone_number_id = $3)",
+    )
+    .bind(organization.id())
+    .bind(engine)
+    .bind(phone_number_id)
+    .fetch_one(&mut *connection)
+    .await?;
+    if !test_number {
+        return Ok(false);
+    }
+    upsert_step(
+        connection,
+        organization,
+        engine,
+        Step::TestMessage,
+        StepState::ObservedOk,
+        ResultKey::TestMessageAnswered,
+        now,
+    )
+    .await?;
+    Ok(true)
+}
+
 async fn upsert_step(
     connection: &mut PgConnection,
     organization: ResolvedOrg,
@@ -936,10 +974,10 @@ pub async fn app_subscribed(
 }
 
 /// What [`record_signed_event`] did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventStored {
-    /// A new event, written.
-    New,
+    /// A new event, written and handled: the Hermes whose sessions have something to send.
+    New(Vec<Uuid>),
     /// Everything it carries was seen before: nothing new was written.
     Duplicate,
     /// Signed, and outside the time the hub takes: only the proof of the signature was kept.
@@ -1030,6 +1068,20 @@ pub async fn record_signed_event(
     .bind(now)
     .execute(&mut *transaction)
     .await?;
+    // Handled in the same write: messages in the archive, notices, deliveries.
+    let handled =
+        crate::meta::inbound::handle(&mut transaction, organization, key, engine, event.body, now)
+            .await?;
+    // A message the hub could not place (no telephone and no BSUID it reads) keeps the event
+    // unhandled, sealed, under the 14-day rule: nothing answered 200 is dropped (criteria R3,
+    // R11.5).
+    if !handled.kept_back {
+        sqlx::query("UPDATE meta_event SET processed_at = $2 WHERE id = $1")
+            .bind(id)
+            .bind(now)
+            .execute(&mut *transaction)
+            .await?;
+    }
     transaction.commit().await?;
-    Ok(EventStored::New)
+    Ok(EventStored::New(handled.woken))
 }

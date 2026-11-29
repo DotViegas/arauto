@@ -2402,10 +2402,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Адрес https вашего хаба и поле messages.",
     ),
     (
-        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
-        "Тестовое сообщение появится в следующей версии Arauto вместе с отправкой. Продолжайте со следующими миссиями: ни одной оно не нужно.",
-    ),
-    (
         "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
         "Meta берёт плату за сообщения, с которых начинается разговор. Без способа оплаты Meta их отклоняет.",
     ),
@@ -2549,10 +2545,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Stop here", "Остановиться здесь"),
     ("Start", "Начать"),
-    (
-        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
-        "Миссии с 13 по 18 появятся в следующей версии Arauto. Сделанное сохраняется.",
-    ),
     ("See the list", "Посмотреть список"),
     ("Next mission", "Следующая миссия"),
     (
@@ -2610,5 +2602,621 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "Используйте только приложение, созданное для Arauto в миссии 2. Приложение отправляет свои события WhatsApp только на один адрес: если направить на Arauto приложение другой системы, та система будет отключена.",
+    ),
+    // push 2 of the official engine: the test message and the move
+    (
+        "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
+        "Ваш ответ пришёл в Arauto: Meta доставляет хабу сообщения этого номера.",
+    ),
+    (
+        "A test message answered",
+        "Тестовое сообщение, на которое ответили",
+    ),
+    (
+        "Meta's test number writes only to phones on its test list. Add your phone in To, on API Setup, then send again.",
+        "Тестовый номер Meta пишет только на телефоны из своего тестового списка. Добавьте свой телефон в To на API Setup и отправьте снова.",
+    ),
+    (
+        "{a} → {b}: add your own phone. WhatsApp sends a code to it; type the code there.",
+        "{a} → {b}: добавьте свой телефон. WhatsApp отправит на него код; введите код там.",
+    ),
+    ("Meta|To", "To"),
+    ("Come back here.", "Вернитесь сюда."),
+    ("Send from Arauto", "Отправьте из Arauto"),
+    (
+        "Your phone (the one on Meta's test list)",
+        "Ваш телефон (из тестового списка Meta)",
+    ),
+    ("Send test message", "Отправить тестовое сообщение"),
+    (
+        "Meta took the test message from its test number.",
+        "Meta приняла тестовое сообщение от своего тестового номера.",
+    ),
+    (
+        "Now answer it on your phone with any word.",
+        "Теперь ответьте на него с телефона любым словом.",
+    ),
+    (
+        "The proof that everything works: Arauto sends, Meta delivers, your answer comes back.",
+        "Доказательство, что всё работает: Arauto отправляет, Meta доставляет, ваш ответ возвращается.",
+    ),
+    (
+        "A short message from Meta's test number.",
+        "Короткое сообщение от тестового номера Meta.",
+    ),
+    ("Approved", "Одобрен"),
+    (
+        "Approved, but this version cannot send it",
+        "Одобрен, но эта версия не может его отправить",
+    ),
+    ("Meta is reviewing", "Meta проверяет"),
+    ("Rejected", "Отклонён"),
+    ("Paused", "Приостановлен"),
+    ("Disabled", "Отключён"),
+    (
+        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "Шаблон создаёт система, которая запускает вашу кампанию; Meta его проверяет. Arauto только читает список у Meta и отправляет одобренные шаблоны.",
+    ),
+    (
+        "Templates Meta has for this account",
+        "Шаблоны Meta для этого аккаунта",
+    ),
+    (
+        "No template yet. When the template system creates one, it shows here.",
+        "Шаблонов пока нет. Когда система шаблонов создаст один, он появится здесь.",
+    ),
+    ("Category", "Категория"),
+    (
+        "The list was read from Meta {when}.",
+        "Список прочитан у Meta {when}.",
+    ),
+    ("Refresh from Meta", "Обновить из Meta"),
+    (
+        "Meta rejected {name}. The template system must change it and send it again.",
+        "Meta отклонила {name}. Система шаблонов должна изменить его и отправить снова.",
+    ),
+    (
+        "No approved template yet. The next mission opens when Meta approves one.",
+        "Одобренных шаблонов пока нет. Следующая миссия откроется, когда Meta одобрит один.",
+    ),
+    (
+        "A fixed message Meta approves beforehand. Only templates may start a conversation.",
+        "Фиксированное сообщение, которое Meta одобряет заранее. Начать разговор могут только шаблоны.",
+    ),
+    (
+        "A name, a language and a state.",
+        "Название, язык и состояние.",
+    ),
+    (
+        "Keys and app secret accepted by Meta (missions 4, 5).",
+        "Ключи и секрет приложения приняты Meta (миссии 4 и 5).",
+    ),
+    (
+        "Webhook connected and tested (mission 7).",
+        "Вебхук подключён и проверен (миссия 7).",
+    ),
+    (
+        "Test message sent and answered (mission 8).",
+        "Тестовое сообщение отправлено и получен ответ (миссия 8).",
+    ),
+    (
+        "Payment method: you said it is done (mission 9).",
+        "Способ оплаты: вы сказали, что это сделано (миссия 9).",
+    ),
+    (
+        "App published: you said it is done (mission 10).",
+        "Приложение опубликовано: вы сказали, что это сделано (миссия 10).",
+    ),
+    (
+        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
+        "Отображаемое имя: Meta проверяет его, когда номер добавлен; можно продолжать (миссия 11).",
+    ),
+    (
+        "Campaign template approved (mission 13).",
+        "Шаблон кампании одобрен (миссия 13).",
+    ),
+    (
+        "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
+        "Зелёный: Arauto увидел это у Meta. Кольцо: вы сказали, что это сделано. Янтарный: уведомление, оно вас не останавливает.",
+    ),
+    (
+        "Move {alias} to the official API?",
+        "Перенести {alias} на официальный API?",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA:",
+        "Номер {alias} уходит из приложения WhatsApp и из WAHA:",
+    ),
+    (
+        "You delete its WhatsApp account on the phone. Its history on the phone and in WAHA is lost.",
+        "Вы удаляете его аккаунт WhatsApp на телефоне. История на телефоне и в WAHA будет потеряна.",
+    ),
+    (
+        "WAHA stops serving it. The Hermes with access must not send until the end.",
+        "WAHA перестаёт его обслуживать. Hermes с доступом не должны отправлять сообщения до конца.",
+    ),
+    (
+        "Kept: the alias, the accesses, each contact's Hermes session. Not kept: groups.",
+        "Сохраняется: псевдоним, доступы, сессия Hermes каждого контакта. Не сохраняются: группы.",
+    ),
+    (
+        "The Hermes that send on this number have stopped, and nobody is in the middle of a conversation",
+        "Hermes, которые отправляют сообщения с этого номера, остановлены, и никто не находится посреди разговора",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed.",
+        "Поставьте галочку для подтверждения. Ничего не изменено.",
+    ),
+    (
+        "Type the alias to confirm:",
+        "Введите псевдоним для подтверждения:",
+    ),
+    (
+        "The alias typed is not the alias of this number. Nothing was changed.",
+        "Введённый псевдоним не совпадает с псевдонимом этого номера. Ничего не изменено.",
+    ),
+    ("Move the number", "Перенести номер"),
+    (
+        "Choose the number to move. It leaves the WhatsApp app and WAHA, and comes to Meta. Its alias, its accesses and each contact's Hermes session stay.",
+        "Выберите номер для переноса. Он уходит из приложения WhatsApp и из WAHA и переходит к Meta. Его псевдоним, доступы и сессия Hermes каждого контакта сохраняются.",
+    ),
+    ("Numbers of WAHA", "Номера WAHA"),
+    (
+        "No number of WAHA to move. Add and pair one with Connect WhatsApp (WAHA) first.",
+        "Нет номеров WAHA для переноса. Сначала добавьте и привяжите номер через «Подключить WhatsApp (WAHA)».",
+    ),
+    (
+        "The number {alias} leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "Номер {alias} уходит из приложения WhatsApp и из WAHA и переходит к Meta. Перед этим:",
+    ),
+    (
+        "{alias} is not a number of WAHA of this hub.",
+        "{alias} не является номером WAHA этого хаба.",
+    ),
+    ("Start the move", "Начать перенос"),
+    (
+        "A number can be on the WhatsApp app or on Meta's platform, not both.",
+        "Номер может быть в приложении WhatsApp или на платформе Meta, но не в обоих сразу.",
+    ),
+    ("The list above, all green.", "Список выше, весь зелёный."),
+    (
+        "On the phone of {alias}. Its chat history on the phone is lost. Messages sent to the number until mission 17 wait at Meta.",
+        "На телефоне {alias}. История чатов на телефоне будет потеряна. Сообщения, отправленные на номер до миссии 17, ждут у Meta.",
+    ),
+    ("On the phone", "На телефоне"),
+    (
+        "Open WhatsApp (or WhatsApp Business).",
+        "Откройте WhatsApp (или WhatsApp Business).",
+    ),
+    ("Meta|Account", "Account"),
+    ("Meta|Delete my account", "Delete my account"),
+    (
+        "Type the number and confirm.",
+        "Введите номер и подтвердите.",
+    ),
+    ("Then", "Затем"),
+    (
+        "I deleted the WhatsApp account",
+        "Я удалил(а) аккаунт WhatsApp",
+    ),
+    (
+        "Arauto cannot see the phone: your tick is what it keeps.",
+        "Arauto не видит телефон: он хранит только вашу галочку.",
+    ),
+    (
+        "Meta needs a few minutes before the number is free. Wait:",
+        "Meta нужно несколько минут, чтобы номер освободился. Подождите:",
+    ),
+    ("Time left: {left}", "Осталось времени: {left}"),
+    (
+        "The number should be free now.",
+        "Номер уже должен быть свободен.",
+    ),
+    (
+        "Meta refuses a number that is still on a WhatsApp app.",
+        "Meta отклоняет номер, который всё ещё в приложении WhatsApp.",
+    ),
+    (
+        "WhatsApp's own menus, on the phone. They may differ by phone and version.",
+        "Собственные меню WhatsApp на телефоне. Они могут отличаться в зависимости от телефона и версии.",
+    ),
+    ("Send code by SMS", "Отправить код по SMS"),
+    ("Send code by call", "Отправить код звонком"),
+    (
+        "Code Meta sent to the phone",
+        "Код, который Meta отправила на телефон",
+    ),
+    ("Verify", "Проверить"),
+    (
+        "Open Phone numbers in WhatsApp Manager",
+        "Откройте Phone numbers в WhatsApp Manager",
+    ),
+    ("{a} → {b} → {c} → {d}.", "{a} → {b} → {c} → {d}."),
+    ("Meta|Account tools", "Account tools"),
+    ("Meta|Add phone number", "Add phone number"),
+    (
+        "Type the display name of mission 11, then the number. Meta sends a code by SMS or call to the phone: type it there.",
+        "Введите отображаемое имя из миссии 11, затем номер. Meta отправит код по SMS или звонком на телефон: введите его там.",
+    ),
+    (
+        "Open the new number and copy its {a}.",
+        "Откройте новый номер и скопируйте его {a}.",
+    ),
+    (
+        "Found the number of {alias}: its code is verified.",
+        "Найден номер {alias}: его код подтверждён.",
+    ),
+    (
+        "Meta has not verified the display name yet; you can go on.",
+        "Meta ещё не подтвердила отображаемое имя; можно продолжать.",
+    ),
+    (
+        "Same telephone as {alias}. Next, Arauto registers it.",
+        "Тот же телефон, что у {alias}. Далее Arauto его зарегистрирует.",
+    ),
+    (
+        "Meta declined the display name (DECLINED). Change it (mission 11), then Check again.",
+        "Meta отклонила отображаемое имя (DECLINED). Измените его (миссия 11) и проверьте снова.",
+    ),
+    (
+        "The number Meta shows is different from the number of {alias}.",
+        "Номер, который показывает Meta, отличается от номера {alias}.",
+    ),
+    ("This id", "Этот ID"),
+    (
+        "Copy the id of the right number, or add the right number in Meta.",
+        "Скопируйте ID нужного номера или добавьте нужный номер в Meta.",
+    ),
+    (
+        "Meta has not verified that this number is yours yet.",
+        "Meta ещё не подтвердила, что этот номер ваш.",
+    ),
+    (
+        "Meta sent the code to the phone. Type it below.",
+        "Meta отправила код на телефон. Введите его ниже.",
+    ),
+    (
+        "Meta refused the code (code {code}). Check it, or ask for another.",
+        "Meta отклонила код (код {code}). Проверьте его или запросите другой.",
+    ),
+    (
+        "The number of your telephone inside Meta. Different from the telephone itself.",
+        "Номер вашего телефона внутри Meta. Это не сам телефон.",
+    ),
+    ("Digits only, about 15.", "Только цифры, около 15."),
+    ("Registered", "Зарегистрирован"),
+    (
+        "Registered on Meta's platform.",
+        "Зарегистрирован на платформе Meta.",
+    ),
+    (
+        "{alias} is official now: same alias and accesses.",
+        "{alias} теперь официальный: тот же псевдоним и доступы.",
+    ),
+    (
+        "The WAHA session of {alias} was stopped. Its history stays in WAHA.",
+        "Сессия WAHA для {alias} остановлена. Её история остаётся в WAHA.",
+    ),
+    (
+        "The WAHA session of {alias} was logged out and deleted.",
+        "Сессия WAHA для {alias} закрыта и удалена.",
+    ),
+    (
+        "WAHA did not answer. Ask whoever runs the hub to stop the WAHA session of {alias} by hand.",
+        "WAHA не ответил. Попросите того, кто обслуживает хаб, остановить сессию WAHA для {alias} вручную.",
+    ),
+    (
+        "When Meta approves the display name later, register again, with the same PIN, for people to see the name. Keep the PIN outside Arauto: Arauto does not keep it.",
+        "Когда Meta позже одобрит отображаемое имя, зарегистрируйтесь снова с тем же PIN, чтобы люди видели имя. Храните PIN вне Arauto: Arauto его не хранит.",
+    ),
+    (
+        "Meta refused the registration (code {code}). Nothing was moved.",
+        "Meta отклонила регистрацию (код {code}). Ничего не перенесено.",
+    ),
+    ("The way back", "Путь назад"),
+    (
+        "{alias} is still on WAHA, as it was. Its alias and accesses are as before.",
+        "{alias} по-прежнему в WAHA, как и был. Его псевдоним и доступы прежние.",
+    ),
+    (
+        "Install WhatsApp on the phone again and verify the number.",
+        "Снова установите WhatsApp на телефон и подтвердите номер.",
+    ),
+    (
+        "In WhatsApps, on the line {alias}: Actions → Pair again.",
+        "В WhatsApps, в строке {alias}: Действия → Привязать снова.",
+    ),
+    ("Two-step PIN", "PIN двухэтапной проверки"),
+    ("PIN (6 digits)", "PIN (6 цифр)"),
+    ("Register the number", "Зарегистрировать номер"),
+    (
+        "Also delete the WAHA session of this number with its history",
+        "Также удалить сессию WAHA этого номера вместе с историей",
+    ),
+    (
+        "Left unticked, WAHA only stops the session and keeps its history.",
+        "Если не отмечено, WAHA только останавливает сессию и хранит её историю.",
+    ),
+    (
+        "If the number already has a two-step PIN, type it. If not, choose 6 digits: they become its PIN. Keep them outside Arauto: Meta asks for them to register again. Arauto does not keep them.",
+        "Если у номера уже есть PIN двухэтапной проверки, введите его. Если нет, выберите 6 цифр: они станут его PIN. Храните их вне Arauto: Meta запрашивает их для повторной регистрации. Arauto их не хранит.",
+    ),
+    (
+        "Registering turns the number on in Meta's platform, for Arauto.",
+        "Регистрация включает номер на платформе Meta для Arauto.",
+    ),
+    (
+        "Arauto does it; Meta has no button for it.",
+        "Это делает Arauto; у Meta для этого нет кнопки.",
+    ),
+    ("{alias} is official", "{alias} официальный"),
+    (
+        "Your message arrived and Arauto's answer reached you. The Hermes with access use it as before.",
+        "Ваше сообщение пришло, и ответ Arauto дошёл до вас. Hermes с доступом пользуются им как раньше.",
+    ),
+    ("1. From your phone", "1. С вашего телефона"),
+    (
+        "Write any word to {alias} on WhatsApp.",
+        "Напишите любое слово номеру {alias} в WhatsApp.",
+    ),
+    (
+        "Your message arrived, signed by Meta.",
+        "Ваше сообщение пришло, подписанное Meta.",
+    ),
+    (
+        "Nothing has arrived yet. Check that the app is published (mission 10), then write again.",
+        "Пока ничего не пришло. Проверьте, что приложение опубликовано (миссия 10), и напишите снова.",
+    ),
+    ("Waiting for your message…", "Ожидание вашего сообщения…"),
+    ("2. Arauto answers", "2. Arauto отвечает"),
+    ("Send an answer", "Отправить ответ"),
+    (
+        "This is not a telephone. Type it with the country code, digits only after the +.",
+        "Это не телефонный номер. Введите его с кодом страны, после + только цифры.",
+    ),
+    (
+        "The PIN has 6 digits. Nothing was sent.",
+        "PIN состоит из 6 цифр. Ничего не отправлено.",
+    ),
+    (
+        "The code has 6 digits. Nothing was sent.",
+        "Код состоит из 6 цифр. Ничего не отправлено.",
+    ),
+    (
+        "This is not a number of WAHA of this hub. Nothing was changed.",
+        "Это не номер WAHA этого хаба. Ничего не изменено.",
+    ),
+    (
+        "This phone number ID already belongs to another number of the hub. Nothing was changed.",
+        "Этот ID номера телефона уже принадлежит другому номеру хаба. Ничего не изменено.",
+    ),
+    (
+        "The chat of that message is not in the hub any more. Nothing was sent.",
+        "Чата с этим сообщением больше нет в хабе. Ничего не отправлено.",
+    ),
+    ("Restricted number", "Ограниченный номер"),
+    (
+        "Meta restricted an official number or its account: it cannot send until Meta lifts it. See the alerts of the account in Meta's Business settings.",
+        "Meta ограничила официальный номер или его аккаунт: он не может отправлять, пока Meta не снимет ограничение. Посмотрите оповещения аккаунта в Business settings Meta.",
+    ),
+    ("Meta keys", "Ключи Meta"),
+    (
+        "Meta refused the keys of the official engine. Replace them in the setup guide of the official engine, missions 4 and 5.",
+        "Meta отклонила ключи официального движка. Замените их в руководстве по настройке официального движка, миссии 4 и 5.",
+    ),
+    ("Payment", "Оплата"),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method in the setup guide of the official engine, mission 9.",
+        "Meta отклонила отправку из-за проблемы с оплатой аккаунта. Проверьте способ оплаты в руководстве по настройке официального движка, миссия 9.",
+    ),
+    ("Not registered", "Не зарегистрирован"),
+    (
+        "Meta says an official number is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "Meta сообщает, что официальный номер не зарегистрирован в Cloud API. Зарегистрируйте его снова: Arauto ещё раз запросит PIN.",
+    ),
+    ("Restricted", "Ограничен"),
+    ("Keys refused", "Ключи отклонены"),
+    ("Payment problem", "Проблема с оплатой"),
+    ("Quality high", "Качество высокое"),
+    ("Quality medium", "Качество среднее"),
+    ("Quality low", "Качество низкое"),
+    ("Quality not rated", "Качество не оценено"),
+    (
+        "limit 250 people a day, shared",
+        "лимит 250 человек в день, общий",
+    ),
+    (
+        "limit 2,000 people a day, shared",
+        "лимит 2 000 человек в день, общий",
+    ),
+    (
+        "limit 10,000 people a day, shared",
+        "лимит 10 000 человек в день, общий",
+    ),
+    (
+        "limit 100,000 people a day, shared",
+        "лимит 100 000 человек в день, общий",
+    ),
+    ("no limit on people a day", "без лимита людей в день"),
+    ("name approved", "имя одобрено"),
+    ("name declined", "имя отклонено"),
+    ("name in review", "имя на проверке"),
+    (
+        "Same alias and accesses; the number leaves the phone app and WAHA. Opens the official guide at its last stage.",
+        "Те же псевдоним и доступы; номер уходит из приложения на телефоне и из WAHA. Открывает официальное руководство на последнем этапе.",
+    ),
+    ("Move to the official API", "Перенести на официальный API"),
+    // push 2 of the official engine: the test message and the move
+    (
+        "WhatsApp restricted {alias}: it cannot send now.",
+        "WhatsApp ограничил {alias}: сейчас он не может отправлять.",
+    ),
+    (
+        "Meta refused the keys of {alias}. Replace them.",
+        "Meta отклонила ключи {alias}. Замените их.",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method (mission 9).",
+        "Meta отклонила отправку с {alias} из-за проблемы с оплатой аккаунта. Проверьте способ оплаты (миссия 9).",
+    ),
+    (
+        "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
+        "{alias} не зарегистрирован в Cloud API. Зарегистрируйте его снова: Arauto ещё раз запросит PIN.",
+    ),
+    // push 2 of the official engine: the test message and the move
+    ("High", "Высокое"),
+    ("Medium", "Среднее"),
+    ("Low", "Низкое"),
+    ("Unknown", "Неизвестно"),
+    (
+        "250 people a day, shared by every number of this business portfolio",
+        "250 человек в день, общий лимит всех номеров этого бизнес-портфолио",
+    ),
+    (
+        "2,000 people a day, shared by every number of this business portfolio",
+        "2 000 человек в день, общий лимит всех номеров этого бизнес-портфолио",
+    ),
+    (
+        "10,000 people a day, shared by every number of this business portfolio",
+        "10 000 человек в день, общий лимит всех номеров этого бизнес-портфолио",
+    ),
+    (
+        "100,000 people a day, shared by every number of this business portfolio",
+        "100 000 человек в день, общий лимит всех номеров этого бизнес-портфолио",
+    ),
+    (
+        "No limit on people a day, shared by every number of this business portfolio",
+        "Без лимита людей в день, общего для всех номеров этого бизнес-портфолио",
+    ),
+    (
+        "Meta refused the keys of this number. Use Replace keys below.",
+        "Meta отклонила ключи этого номера. Используйте «Заменить ключи» ниже.",
+    ),
+    (
+        "Meta says this number is not registered on the Cloud API. Use Register again below.",
+        "Meta сообщает, что этот номер не зарегистрирован в Cloud API. Используйте «Зарегистрировать снова» ниже.",
+    ),
+    (
+        "Meta refused a send for a payment problem of the account. Check the payment method (mission 9 of the setup guide).",
+        "Meta отклонила отправку из-за проблемы с оплатой аккаунта. Проверьте способ оплаты (миссия 9 руководства по настройке).",
+    ),
+    (
+        "WhatsApp restricted this number: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp ограничил этот номер: сейчас он не может отправлять. Посмотрите оповещения аккаунта в Business settings Meta.",
+    ),
+    (
+        "Meta refused the registration (code {code}). The number stays as it was.",
+        "Meta отклонила регистрацию (код {code}). Номер остался как был.",
+    ),
+    (
+        "Registered again. The number answers as before.",
+        "Зарегистрирован снова. Номер отвечает как раньше.",
+    ),
+    (
+        "The templates were read from Meta.",
+        "Шаблоны прочитаны у Meta.",
+    ),
+    ("Quality", "Качество"),
+    ("Messaging limit", "Лимит сообщений"),
+    ("Not read from Meta yet", "Ещё не прочитано у Meta"),
+    ("Display name", "Отображаемое имя"),
+    ("Declined", "Отклонено"),
+    ("In review", "На проверке"),
+    ("Templates", "Шаблоны"),
+    (
+        "No template yet. Press Refresh from Meta to read the list.",
+        "Шаблонов пока нет. Нажмите «Обновить из Meta», чтобы прочитать список.",
+    ),
+    ("Header", "Заголовок"),
+    ("Values", "Значения"),
+    ("text", "текст"),
+    ("image", "изображение"),
+    ("not supported", "не поддерживается"),
+    (
+        "Templates are created in Meta's tools. Only approved ones can be sent.",
+        "Шаблоны создаются в инструментах Meta. Отправлять можно только одобренные.",
+    ),
+    ("Replace keys", "Заменить ключи"),
+    (
+        "Opens mission 4 with an empty field. Mission 5 does the same for the app secret.",
+        "Открывает миссию 4 с пустым полем. Миссия 5 делает то же для секрета приложения.",
+    ),
+    ("Setup guide", "Руководство по настройке"),
+    (
+        "The 18 missions and what Meta says now.",
+        "18 миссий и то, что Meta говорит сейчас.",
+    ),
+    ("Register again", "Зарегистрировать снова"),
+    (
+        "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
+        "Meta запрашивает его после одобрения нового отображаемого имени: введите PIN снова, тот же, что раньше. Arauto его не хранит.",
+    ),
+    (
+        "These WhatsApp command chats end with the move, and Arauto stops protecting them:",
+        "Эти командные чаты WhatsApp заканчиваются с переносом, и Arauto перестаёт их защищать:",
+    ),
+    (
+        "{hermes}: its own WhatsApp runs on this number. Its record of who gives it orders is removed; it then takes orders from another Hermes by notes.",
+        "{hermes}: его собственный WhatsApp работает на этом номере. Запись о том, кто отдаёт ему приказы, удаляется; после этого он получает приказы от другого Hermes через заметки.",
+    ),
+    (
+        "{hermes}: this number gives it orders on WhatsApp. This number leaves its record.",
+        "{hermes}: этот номер отдаёт ему приказы в WhatsApp. Этот номер исчезает из его записи.",
+    ),
+    ("Template", "Шаблон"),
+    (
+        "The quality Meta gives {alias} dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Качество, которое Meta присваивает {alias}, упало до низкого. Meta может ограничить номер: отправляйте меньше сообщений, которых люди не ждут.",
+    ),
+    (
+        "The quality Meta gives an official number dropped to low. Meta may restrict it: send fewer messages that people do not expect.",
+        "Качество, которое Meta присваивает официальному номеру, упало до низкого. Meta может ограничить номер: отправляйте меньше сообщений, которых люди не ждут.",
+    ),
+    (
+        "The quality Meta gives {alias} dropped to medium. Send fewer messages that people do not expect.",
+        "Качество, которое Meta присваивает {alias}, упало до среднего. Отправляйте меньше сообщений, которых люди не ждут.",
+    ),
+    (
+        "The quality Meta gives an official number dropped to medium. Send fewer messages that people do not expect.",
+        "Качество, которое Meta присваивает официальному номеру, упало до среднего. Отправляйте меньше сообщений, которых люди не ждут.",
+    ),
+    (
+        "Meta paused the template {template}: it cannot be sent until Meta lifts the pause. See it in the Actions of an official number.",
+        "Meta приостановила шаблон {template}: его нельзя отправлять, пока Meta не снимет паузу. Посмотрите его в «Действиях» официального номера.",
+    ),
+    (
+        "Meta disabled the template {template}: it cannot be sent any more. See it in the Actions of an official number.",
+        "Meta отключила шаблон {template}: его больше нельзя отправлять. Посмотрите его в «Действиях» официального номера.",
+    ),
+    (
+        "Meta paused or disabled a template of the official numbers. See it in the Actions of an official number.",
+        "Meta приостановила или отключила шаблон официальных номеров. Посмотрите его в «Действиях» официального номера.",
+    ),
+    (
+        "The number {alias} ({phone}) leaves the WhatsApp app and WAHA, and comes to Meta. Before that:",
+        "Номер {alias} ({phone}) уходит из приложения WhatsApp и из WAHA и переходит к Meta. Перед этим:",
+    ),
+    ("Keys", "Ключи"),
+    (
+        "Set {set} · Meta accepted them {ok}",
+        "Заданы {set} · Meta приняла {ok}",
+    ),
+    ("Set {set}", "Заданы {set}"),
+    ("Not set", "Не заданы"),
+    (
+        "Meta refused the keys of {alias}. Replace them in its Actions, Replace keys.",
+        "Meta отклонила ключи {alias}. Замените их в «Действиях» номера, «Заменить ключи».",
+    ),
+    (
+        "Meta says {alias} is not registered on the Cloud API. Register it again in its Actions, Register again.",
+        "Meta сообщает, что {alias} не зарегистрирован в Cloud API. Зарегистрируйте его снова в «Действиях» номера, «Зарегистрировать снова».",
+    ),
+    (
+        "Meta refused a send of {alias} for a payment problem of the account. Check the payment method in mission 9 of the setup guide.",
+        "Meta отклонила отправку с {alias} из-за проблемы с оплатой аккаунта. Проверьте способ оплаты в миссии 9 руководства по настройке.",
+    ),
+    (
+        "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
+        "WhatsApp ограничил {alias}: сейчас он не может отправлять. Посмотрите оповещения аккаунта в Business settings Meta.",
     ),
 ];

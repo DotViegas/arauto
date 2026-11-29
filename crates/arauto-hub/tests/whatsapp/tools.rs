@@ -34,10 +34,14 @@ const READ_TOOLS: [&str; 8] = [
     "whatsapp_get_group",
 ];
 
-const SEND_TOOLS: [&str; 7] = [
+/// With protocol 4, the template tools come with "send" on any number: on a number of WAHA they
+/// answer AR-716.
+const SEND_TOOLS: [&str; 9] = [
     "whatsapp_check_number",
     "whatsapp_send_text",
     "whatsapp_send_file",
+    "whatsapp_list_templates",
+    "whatsapp_send_template",
     "whatsapp_mark_read",
     "whatsapp_set_typing",
     "whatsapp_react",
@@ -109,7 +113,7 @@ async fn the_list_of_tools_follows_the_matrix_in_the_session_and_in_tools() {
     let status = ok(agent.call("arauto_status", json!({})).await);
     assert_eq!(
         status["numbers"],
-        json!([{"number": "balcao", "state": "connected", "scope": "all",
+        json!([{"number": "balcao", "engine": "waha", "state": "connected", "scope": "all",
                 "verbs": ["read", "send", "modify", "wake"], "chat_verbs": [],
                 "can_start_chats": false}])
     );
@@ -784,7 +788,7 @@ async fn a_number_that_is_not_connected_answers_ar702_and_a_swapped_one_stops_it
         second.next_tools().await,
         expected(&[&READ_TOOLS, &SEND_TOOLS])
     );
-    assert_eq!(names(second.tools.last().unwrap()).len(), 16);
+    assert_eq!(names(second.tools.last().unwrap()).len(), 18);
 }
 
 /// With the sweep far away, the notice of the admin command is what tells the sessions: an

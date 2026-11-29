@@ -173,6 +173,12 @@ actions! {
     MetaSetupChecked => "meta.setup_checked", false;
     /// The admin ticked a step of the guided setup the hub cannot observe.
     MetaSetupTicked => "meta.setup_ticked", false;
+    /// A number of the official engine was added: its alias, never its telephone or Meta's ids.
+    OfficialNumberAdded => "meta.number_added", true;
+    /// Meta registered an official number on the Cloud API for this hub. Never the PIN.
+    OfficialNumberRegistered => "meta.number_registered", true;
+    /// A number moved from WAHA to the official engine: the same row, alias and accesses.
+    NumberMovedToOfficial => "meta.number_moved", true;
     /// A number was added.
     NumberAdded => "number.added", true;
     /// A number was removed: every access to it ends.
@@ -701,6 +707,10 @@ mod tests {
             "meta.app_secret_changed",
             "meta.webhook_verified",
             "meta.app_subscribed",
+            // Which numbers speak through Meta, and the move of one from WAHA.
+            "meta.number_added",
+            "meta.number_registered",
+            "meta.number_moved",
         ]
         .into_iter()
         .collect();

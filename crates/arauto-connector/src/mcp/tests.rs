@@ -519,6 +519,77 @@ async fn the_list_of_tools_has_the_texts_of_the_catalog() {
     assert_eq!(error_of(&answer).0, -32_602);
 }
 
+/// The two template tools show with the verb send, with the catalog's own texts, and only when
+/// the hub released them (a hub of protocol 3 or less never does). Their arguments are checked
+/// here, before the backend sees them.
+#[tokio::test]
+async fn the_template_tools_show_when_released_and_check_their_arguments() {
+    let fake = Fake::new(&["arauto_status", "whatsapp_send_text"]);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let answer = client.ask("tools/list", json!({})).await;
+    let shown = |answer: &Value| -> Vec<String> {
+        answer["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(shown(&answer), ["arauto_status", "whatsapp_send_text"]);
+
+    fake.tools.send_replace(names(&[
+        "whatsapp_send_template",
+        "whatsapp_list_templates",
+        "whatsapp_send_text",
+    ]));
+    assert_eq!(
+        client.next().await,
+        json!({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+    );
+    let answer = client.ask("tools/list", json!({})).await;
+    assert_eq!(
+        shown(&answer),
+        [
+            "arauto_status",
+            "whatsapp_send_text",
+            "whatsapp_list_templates",
+            "whatsapp_send_template"
+        ]
+    );
+    let tool = |name: &str| {
+        let spec = tools::find(name).unwrap();
+        json!({"name": spec.name, "description": spec.description, "inputSchema": spec.input_schema()})
+    };
+    let listed = answer["result"]["tools"].as_array().unwrap();
+    assert_eq!(listed[2], tool("whatsapp_list_templates"));
+    assert_eq!(listed[3], tool("whatsapp_send_template"));
+
+    // A call with arguments out of form never reaches the backend.
+    let chat = "0b9c5f5e-6f0a-4c3e-9d54-1c2f3a4b5c6d";
+    let answer = client
+        .call(
+            "whatsapp_send_template",
+            json!({"to": chat, "template": "Bad Name", "language": "en_US"}),
+        )
+        .await;
+    assert_eq!(answer["result"]["isError"], json!(true));
+    assert_eq!(
+        answer["result"]["content"][0]["text"],
+        json!(ErrorCode::Ar711.phrase(None))
+    );
+    assert!(fake.calls().is_empty());
+    fake.answer("whatsapp_send_template", Answer::Now(connected()));
+    let answer = client
+        .call(
+            "whatsapp_send_template",
+            json!({"to": chat, "template": "welcome_offer", "language": "en_US", "body": ["Ana"]}),
+        )
+        .await;
+    assert_eq!(answer["result"]["isError"], json!(false));
+    assert_eq!(fake.calls().len(), 1);
+}
+
 #[tokio::test]
 async fn a_call_that_ran_gives_the_structured_content_and_its_text() {
     let fake = Fake::new(&["arauto_status"]);
@@ -570,6 +641,13 @@ async fn a_refusal_is_a_result_with_the_phrase_of_the_catalog() {
         (ErrorCode::Ar701, None),
         (ErrorCode::Ar710, None),
         (ErrorCode::Ar714, None),
+        (ErrorCode::Ar716, None),
+        (ErrorCode::Ar717, None),
+        (ErrorCode::Ar718, None),
+        (ErrorCode::Ar719, None),
+        (ErrorCode::Ar720, None),
+        (ErrorCode::Ar721, None),
+        (ErrorCode::Ar722, None),
         (ErrorCode::Ar706, wait),
         (ErrorCode::Ar203, wait),
     ] {

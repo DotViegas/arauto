@@ -139,6 +139,10 @@ impl Fixture {
         )
         .await
         .unwrap();
+        // No test reaches Meta: a fake Meta until a test gives its own.
+        running
+            .hub()
+            .replace_graph(Arc::new(crate::meta::FakeMeta::new()));
         self.running = Some(running);
     }
 
@@ -168,6 +172,10 @@ impl Fixture {
             .await;
             match started {
                 Ok(running) => {
+                    // No test reaches Meta: a fake Meta until a test gives its own.
+                    running
+                        .hub()
+                        .replace_graph(Arc::new(crate::meta::FakeMeta::new()));
                     self.running = Some(running);
                     return;
                 }

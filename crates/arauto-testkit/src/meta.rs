@@ -14,7 +14,8 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use arauto_hub::meta::graph::{
-    GRAPH_VERSION, GraphAnswer, GraphFailure, GraphRequest, GraphTransport, Method,
+    GRAPH_VERSION, GraphAnswer, GraphFailure, GraphRequest, GraphTransport, MEDIA_HOST, MEDIA_PATH,
+    Method,
 };
 use bytes::Bytes;
 use hkdf::hmac::{Hmac, KeyInit, Mac};
@@ -127,6 +128,34 @@ pub struct MetaState {
     /// The read of the Messaging account answers code 100 with no subcode, as Meta may for an
     /// id it does not know.
     pub account_unknown: bool,
+    /// Meta's `status` of the phone numbers (CONNECTED, RESTRICTED...).
+    pub phone_status: String,
+    /// Whether the phone numbers are registered on the Cloud API.
+    pub on_cloud_api: bool,
+    /// The quality rating of the phone numbers.
+    pub quality: String,
+    /// The messaging limit of the business portfolio, as Meta names it.
+    pub messaging_limit: String,
+    /// The templates of [`ACCOUNT_ID`], as Meta lists them.
+    pub templates: Vec<Value>,
+    /// Every send to `/{phone}/messages` answers this refusal: the HTTP status and the code.
+    pub refuse_messages: Option<(u16, i64)>,
+    /// How many messages and uploads were taken: the ids Meta gives come from it.
+    pub taken: u64,
+    /// The files of received messages, by media id: their type and bytes.
+    pub media: HashMap<String, (String, Vec<u8>)>,
+    /// The address `GET /{media-id}` answers, in place of the right one.
+    pub media_url: Option<String>,
+    /// The SHA-256 `GET /{media-id}` answers, in place of the right one.
+    pub media_sha256: Option<String>,
+    /// The size `GET /{media-id}` answers, in place of the right one.
+    pub media_size: Option<u64>,
+    /// The status the media host answers, in place of 200 (a redirect, a refusal).
+    pub media_status: Option<u16>,
+    /// Every `POST /{phone}/register` answers this refusal: the HTTP status and the code.
+    pub refuse_register: Option<(u16, i64)>,
+    /// The phone numbers say their code is not verified.
+    pub code_unverified: bool,
 }
 
 impl Default for MetaState {
@@ -148,6 +177,20 @@ impl Default for MetaState {
             unreachable: false,
             refuse_all: None,
             account_unknown: false,
+            phone_status: "CONNECTED".to_owned(),
+            on_cloud_api: true,
+            quality: "GREEN".to_owned(),
+            messaging_limit: "TIER_2K".to_owned(),
+            templates: vec![template_example()],
+            refuse_messages: None,
+            taken: 0,
+            media: HashMap::new(),
+            media_url: None,
+            media_sha256: None,
+            media_size: None,
+            media_status: None,
+            refuse_register: None,
+            code_unverified: false,
         }
     }
 }
@@ -157,6 +200,8 @@ impl Default for MetaState {
 pub struct Seen {
     /// GET or POST.
     pub method: Method,
+    /// The host it went to: the Graph host or the media host.
+    pub host: &'static str,
     /// The request line target, as the hub built it.
     pub target: String,
     /// The value of the `Authorization` header.
@@ -244,9 +289,10 @@ impl FakeMeta {
         let authorization = request.auth.header().to_string();
         self.seen.lock().unwrap().push(Seen {
             method: request.method,
+            host: request.host(),
             target: target.clone(),
             authorization: authorization.clone(),
-            body,
+            body: body.clone(),
         });
         let state = self.state.lock().unwrap().clone();
         if state.unreachable {
@@ -254,6 +300,9 @@ impl FakeMeta {
         }
         if let Some((status, code, subcode)) = state.refuse_all {
             return Ok(refusal(status, code, subcode));
+        }
+        if request.media.is_some() {
+            return Ok(Self::media_host(&state, &target, &authorization));
         }
         let rest = target
             .strip_prefix(&format!("/{GRAPH_VERSION}"))
@@ -281,6 +330,25 @@ impl FakeMeta {
             .map(|fields| fields.split(',').map(str::to_owned).collect())
             .unwrap_or_default();
         match (request.method, parts.as_slice()) {
+            (Method::Get, [media]) if state.media.contains_key(*media) => {
+                let (mime, bytes) = &state.media[*media];
+                use sha2::Digest;
+                let sha256 = state
+                    .media_sha256
+                    .clone()
+                    .unwrap_or_else(|| data_encoding::HEXLOWER.encode(&Sha256::digest(bytes)));
+                let url = state.media_url.clone().unwrap_or_else(|| {
+                    format!("https://{MEDIA_HOST}{MEDIA_PATH}?mid={media}&ext=1&hash=ATf-_x")
+                });
+                Ok(ok(json!({
+                    "messaging_product": "whatsapp",
+                    "url": url,
+                    "mime_type": mime,
+                    "sha256": sha256,
+                    "file_size": state.media_size.unwrap_or(bytes.len() as u64),
+                    "id": media,
+                })))
+            }
             (Method::Get, [account]) if *account == ACCOUNT_ID => {
                 if state.account_unknown {
                     return Ok(refusal(400, 100, None));
@@ -299,6 +367,10 @@ impl FakeMeta {
                             }
                             None => return Ok(refusal(400, 100, None)),
                         },
+                        "whatsapp_business_manager_messaging_limit" => {
+                            answer["whatsapp_business_manager_messaging_limit"] =
+                                json!(state.messaging_limit);
+                        }
                         "business_verification_status" => match &state.verification {
                             Some(status) => answer["business_verification_status"] = json!(status),
                             None => return Ok(refusal(400, 100, None)),
@@ -338,6 +410,52 @@ impl FakeMeta {
                 });
                 Ok(ok(json!({ "success": true })))
             }
+            (Method::Get, [account, "message_templates"]) if *account == ACCOUNT_ID => {
+                Ok(ok(json!({ "data": state.templates, "paging": {} })))
+            }
+            (Method::Post, [phone, "messages"])
+                if state.phones.iter().any(|known| known.id == *phone) =>
+            {
+                if let Some((status, code)) = state.refuse_messages {
+                    return Ok(refusal(status, code, None));
+                }
+                let taken = self.with(|state| {
+                    state.taken += 1;
+                    state.taken
+                });
+                if body.contains("status=read") {
+                    return Ok(ok(json!({ "success": true })));
+                }
+                Ok(ok(json!({
+                    "messaging_product": "whatsapp",
+                    "messages": [{ "id": format!("wamid.FAKE{taken:06}") }]
+                })))
+            }
+            (Method::Post, [phone, "media"])
+                if state.phones.iter().any(|known| known.id == *phone) =>
+            {
+                let taken = self.with(|state| {
+                    state.taken += 1;
+                    state.taken
+                });
+                Ok(ok(json!({ "id": format!("{}", 7_000_000 + taken) })))
+            }
+            (Method::Post, [phone, "register" | "request_code" | "verify_code"])
+                if state.phones.iter().any(|known| known.id == *phone) =>
+            {
+                if (body.contains("verify_code") || parts.get(1) == Some(&"verify_code"))
+                    && !body.contains("code=123456")
+                {
+                    return Ok(refusal(400, 136_025, None));
+                }
+                if parts.get(1) == Some(&"register") {
+                    if let Some((status, code)) = state.refuse_register {
+                        return Ok(refusal(status, code, None));
+                    }
+                    self.with(|state| state.on_cloud_api = true);
+                }
+                Ok(ok(json!({ "success": true })))
+            }
             (Method::Get, [phone]) => {
                 let Some(found) = state.phones.iter().find(|known| known.id == *phone) else {
                     return Ok(refusal(400, 100, Some(33)));
@@ -356,12 +474,60 @@ impl FakeMeta {
                             Some(status) => answer["name_status"] = json!(status),
                             None => return Ok(refusal(400, 100, None)),
                         },
+                        "quality_rating" => answer["quality_rating"] = json!(state.quality),
+                        "code_verification_status" => {
+                            answer["code_verification_status"] = json!(if state.code_unverified {
+                                "NOT_VERIFIED"
+                            } else {
+                                "VERIFIED"
+                            });
+                        }
+                        "platform_type" => {
+                            answer["platform_type"] = json!(if state.on_cloud_api {
+                                "CLOUD_API"
+                            } else {
+                                "NOT_APPLICABLE"
+                            });
+                        }
+                        "status" => answer["status"] = json!(state.phone_status),
                         _ => {}
                     }
                 }
                 Ok(ok(answer))
             }
             _ => Ok(refusal(400, 100, Some(33))),
+        }
+    }
+
+    /// The media host: the bytes of the file the address names, with the key in its header.
+    fn media_host(state: &MetaState, target: &str, authorization: &str) -> GraphAnswer {
+        let valid = authorization
+            .strip_prefix("Bearer ")
+            .and_then(|token| state.keys.get(token))
+            .is_some_and(|key| key.is_valid);
+        if !valid {
+            return refusal(401, 190, None);
+        }
+        if let Some(status) = state.media_status {
+            return GraphAnswer {
+                status,
+                body: Bytes::from_static(b""),
+            };
+        }
+        let id = target
+            .strip_prefix(MEDIA_PATH)
+            .and_then(|rest| rest.strip_prefix("?mid="))
+            .and_then(|rest| rest.split('&').next())
+            .unwrap_or_default();
+        match state.media.get(id) {
+            Some((_, bytes)) => GraphAnswer {
+                status: 200,
+                body: Bytes::from(bytes.clone()),
+            },
+            None => GraphAnswer {
+                status: 404,
+                body: Bytes::from_static(b""),
+            },
         }
     }
 
@@ -417,9 +583,129 @@ pub fn signature(secret: &str, body: &[u8]) -> String {
     )
 }
 
+/// The template of the fake Meta: approved, positional, an image header and two variables.
+#[must_use]
+pub fn template_example() -> Value {
+    json!({
+        "name": "welcome_offer", "language": "pt_BR", "category": "MARKETING",
+        "status": "APPROVED", "parameter_format": "POSITIONAL",
+        "components": [
+            { "type": "HEADER", "format": "IMAGE" },
+            { "type": "BODY", "text": "Hello {{1}}, see {{2}}." },
+            { "type": "FOOTER", "text": "Example footer" }
+        ],
+        "quality_score": { "score": "GREEN" }
+    })
+}
+
+/// A `messages` event of Meta with the status `status` of the message `message_id`, at
+/// `seconds`, failed with Meta's `code` when given.
+#[must_use]
+pub fn status_event(message_id: &str, status: &str, seconds: i64, code: Option<i64>) -> Vec<u8> {
+    let mut item = json!({
+        "id": message_id,
+        "status": status,
+        "timestamp": seconds.to_string(),
+        "recipient_id": "15550109999"
+    });
+    if let Some(code) = code {
+        item["errors"] = json!([{ "code": code, "title": format!("{PLANTED} title") }]);
+    }
+    json!({
+        "object": "whatsapp_business_account",
+        "entry": [{
+            "id": ACCOUNT_ID,
+            "changes": [{
+                "field": "messages",
+                "value": {
+                    "messaging_product": "whatsapp",
+                    "metadata": { "display_phone_number": "15550104567", "phone_number_id": PHONE_NUMBER_ID },
+                    "statuses": [item]
+                }
+            }]
+        }]
+    })
+    .to_string()
+    .into_bytes()
+}
+
 /// A `messages` event of Meta with one inbound message, at `seconds`.
 #[must_use]
 pub fn message_event(message_id: &str, seconds: i64, text: &str) -> Vec<u8> {
+    event_of(json!({
+        "from": "15550109999",
+        "id": message_id,
+        "timestamp": seconds.to_string(),
+        "type": "text",
+        "text": { "body": text }
+    }))
+}
+
+/// A signed-ready event of Meta: the contact sent a file of `kind` (`image`, `document`...),
+/// with Meta's media id, its type and name; with `answers`, as an answer to that message.
+#[must_use]
+pub fn media_event(
+    message_id: &str,
+    seconds: i64,
+    kind: &str,
+    media_id: &str,
+    mime: &str,
+    filename: Option<&str>,
+    answers: Option<&str>,
+) -> Vec<u8> {
+    let mut media = json!({ "id": media_id, "mime_type": mime, "sha256": "ignored" });
+    if let Some(filename) = filename {
+        media["filename"] = json!(filename);
+    }
+    let mut message = json!({
+        "from": "15550109999",
+        "id": message_id,
+        "timestamp": seconds.to_string(),
+        "type": kind,
+    });
+    message[kind] = media;
+    if let Some(answers) = answers {
+        message["context"] = json!({ "from": "15550104567", "id": answers });
+    }
+    event_of(message)
+}
+
+/// A signed-ready event of Meta: a text of a contact Meta names by `wa_id` and/or `user_id`
+/// (its BSUID, criteria R11), as its one `contacts[]` entry and the message carry them. With
+/// `split`, the entry carries only the BSUID and the telephone is only in the message's `from`:
+/// two sources, which never pair.
+#[must_use]
+pub fn contact_event(
+    message_id: &str,
+    seconds: i64,
+    text: &str,
+    wa_id: Option<&str>,
+    user_id: Option<&str>,
+    split: bool,
+) -> Vec<u8> {
+    let mut message = json!({
+        "id": message_id,
+        "timestamp": seconds.to_string(),
+        "type": "text",
+        "text": { "body": text }
+    });
+    let mut contact = json!({ "profile": { "name": "Test Person" } });
+    if let Some(wa_id) = wa_id {
+        message["from"] = json!(wa_id);
+        if !split {
+            contact["wa_id"] = json!(wa_id);
+        }
+    }
+    if let Some(user_id) = user_id {
+        message["from_user_id"] = json!(user_id);
+        contact["user_id"] = json!(user_id);
+    }
+    let mut event: Value = serde_json::from_slice(&event_of(message)).unwrap_or_default();
+    event["entry"][0]["changes"][0]["value"]["contacts"] = json!([contact]);
+    event.to_string().into_bytes()
+}
+
+fn event_of(message: Value) -> Vec<u8> {
     json!({
         "object": "whatsapp_business_account",
         "entry": [{
@@ -433,13 +719,7 @@ pub fn message_event(message_id: &str, seconds: i64, text: &str) -> Vec<u8> {
                         "phone_number_id": PHONE_NUMBER_ID
                     },
                     "contacts": [{ "profile": { "name": "Test Person" }, "wa_id": "15550109999" }],
-                    "messages": [{
-                        "from": "15550109999",
-                        "id": message_id,
-                        "timestamp": seconds.to_string(),
-                        "type": "text",
-                        "text": { "body": text }
-                    }]
+                    "messages": [message]
                 }
             }]
         }]

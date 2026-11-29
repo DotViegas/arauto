@@ -305,6 +305,9 @@ async fn file(hub: &Hub, digest: &MediaDigest) -> Result<crate::engine::FileCont
         .grant
         .in_chat(line, Verb::Read)
         .map_err(|_| NotServed::Gone)?;
+    if access.number.is_official() {
+        return official_file(hub, organization, &key, &link).await;
+    }
     let ids = repo::chat::engine_ids(hub.pool(), organization, &key, link.number, link.chat)
         .await
         .map_err(|error| failed(&error))?;
@@ -315,6 +318,56 @@ async fn file(hub: &Hub, digest: &MediaDigest) -> Result<crate::engine::FileCont
         .await
         .map_err(|_| NotServed::Busy)?;
     download(&engine, &access.number.session, engine_chat, &link.message).await
+}
+
+/// The file of a message of an official number: the address names its row of the archive, and
+/// the file comes from Meta by the media id sealed there (criteria R9), up to 10 MB.
+async fn official_file(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    link: &repo::media_link::Link,
+) -> Result<crate::engine::FileContent, NotServed> {
+    use arauto_protocol::errors::ErrorCode;
+    let failed = |error: &dyn std::fmt::Display| {
+        tracing::error!(%error, "a media address of an official number could not be read");
+        NotServed::Busy
+    };
+    let row = uuid::Uuid::parse_str(link.message.as_str()).map_err(|_| NotServed::Gone)?;
+    let (archived, _) = repo::archive::one(hub.pool(), organization, key, link.chat, row)
+        .await
+        .map_err(|error| failed(&error))?
+        .ok_or(NotServed::Gone)?;
+    let media_id = archived
+        .body
+        .get("media_id")
+        .and_then(serde_json::Value::as_str)
+        .ok_or(NotServed::Gone)?;
+    let engine = repo::meta::get(hub.pool(), organization)
+        .await
+        .map_err(|error| failed(&error))?
+        .ok_or(NotServed::Busy)?;
+    let access_key = engine
+        .access_key(hub.vault())
+        .map_err(|error| failed(&error))?
+        .ok_or(NotServed::Busy)?;
+    let file = crate::meta::cloud::download_media(
+        &*hub.graph(),
+        &access_key,
+        media_id,
+        WHATSAPP_FILE_BY_ADDRESS_MAX_BYTES,
+    )
+    .await
+    .map_err(|failure| match failure.code {
+        // No file any more, or one above the limit: it does not serve.
+        ErrorCode::Ar712 | ErrorCode::Ar709 => NotServed::Gone,
+        _ => NotServed::Busy,
+    })?;
+    Ok(crate::engine::FileContent {
+        mimetype: crate::engine::MimeType::parse(file.mimetype).map_err(|_| NotServed::Busy)?,
+        filename: None,
+        data: file.data,
+    })
 }
 
 async fn download(

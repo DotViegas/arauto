@@ -10,6 +10,7 @@
 //! |---|---|
 //! | A contact with a telephone identifier | the contact key |
 //! | A group | the group key, from the identifier of the engine without `@g.us` |
+//! | A contact Meta names only by its BSUID (official number) | the hidden key, at once |
 //! | A contact known only by a hidden identifier | the engine is asked for the telephone: known, the contact key; "not known", the hidden key; failed, [`Keyed::EngineFailed`] and the notice goes back to the queue, until [`ENGINE_FAILURES_MAX`] failures in a row, when the hidden key is used |
 //!
 //! When the engine says the telephone of a hidden identifier, the hub also records the pairing
@@ -79,6 +80,11 @@ pub(crate) async fn key_of(
     if first.kind() == ChatKind::Group {
         let group = first.as_str().strip_suffix("@g.us").unwrap_or_default();
         return Ok(typed(&whatsapp_group_key(business.digits(), group)));
+    }
+    // A contact Meta names only by its BSUID (criteria R11): no engine to ask, the hidden key at
+    // once, over the BSUID as Meta gives it.
+    if let Some(bsuid) = ids.iter().find_map(EngineChatId::bsuid_text) {
+        return Ok(typed(&whatsapp_hidden_key(business.digits(), bsuid)));
     }
     let Some(hidden) = ids.iter().find(|id| id.as_str().ends_with("@lid")) else {
         return Ok(Keyed::Nothing);

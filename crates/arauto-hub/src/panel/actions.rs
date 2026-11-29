@@ -48,6 +48,9 @@ const W_DISCONNECT: &str = k("Stops {alias} for every Hermes. Asks for the alias
 const W_RESTART: &str = k("Starts the failed session of {alias} again.");
 const W_DECIDE: &str = k("Another phone paired as {alias}: keep it or undo.");
 const W_ORDERS: &str = k("Which Hermes takes orders in the chats of this number.");
+const W_MOVE: &str = k(
+    "Same alias and accesses; the number leaves the phone app and WAHA. Opens the official guide at its last stage.",
+);
 const W_REMOVE: &str = k("Takes {alias} out of the hub. Asks for the alias.");
 
 /// Where an action goes.
@@ -285,6 +288,12 @@ fn number_item<'a>(action: &'a LineAction, alias: &'a str) -> Item<'a> {
         ),
         LineAction::Decide => link(CHECK, k("Decide"), W_DECIDE, "/whatsapps/decide?alias="),
         LineAction::Orders => link(CHAT, k("Orders"), W_ORDERS, "/whatsapps/orders?alias="),
+        LineAction::Move => link(
+            REDO,
+            k("Move to the official API"),
+            W_MOVE,
+            "/whatsapps/official?m=14&amp;alias=",
+        ),
         LineAction::Remove => link(TRASH, k("Remove"), W_REMOVE, "/whatsapps/remove?alias="),
         LineAction::Restart => Item {
             icon: REDO,
@@ -431,6 +440,17 @@ pub(super) async fn answer(
     };
     let frame = data::frame(hub, organization, lang).await?;
     let list = data::numbers(hub, organization, lang, session.id).await?;
+    // An official number has a window of its own: its templates, its keys, its registration.
+    if list
+        .rows
+        .iter()
+        .any(|row| row.official && row.alias == alias.as_str())
+        && let Some(page) =
+            super::official::actions_window(hub, organization, &session, lang, alias.as_str())
+                .await?
+    {
+        return Ok(page);
+    }
     Ok(numbers_page(&frame, &list, alias.as_str()).map_or_else(
         || http::see_other("/whatsapps"),
         |html| http::page(StatusCode::OK, html),

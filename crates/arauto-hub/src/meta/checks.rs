@@ -689,6 +689,8 @@ pub async fn check_one(
         Step::Webhook => vec![check_webhook(inputs)],
         Step::AppSubscribed => vec![check_app_subscribed(transport, inputs).await],
         Step::SignedEvent => vec![check_signed_event(inputs)],
+        // Observed when the answer arrives by the webhook: nothing to ask Meta.
+        Step::TestMessage => Vec::new(),
         Step::DisplayName => vec![check_display_name(transport, inputs).await],
         Step::BusinessVerification => vec![check_business_verification(transport, inputs).await],
         Step::TemplateKey | Step::Payment | Step::AppLive => return None,
