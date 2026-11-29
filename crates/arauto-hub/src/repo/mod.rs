@@ -42,6 +42,7 @@
 //! | [`sent_message`] | The messages a Hermes sent through Arauto, as digests, to label a reading. |
 //! | [`media_link`] | The short-lived addresses of the files of messages, kept as digests (decision 0055). |
 //! | [`engine_event`] | The inbox of events of the engine. |
+//! | [`meta`] | The official engine (Meta's Cloud API): its ids, its sealed secrets, the progress of its guided setup and the signed events of its webhook. |
 //! | [`access`] | The matrix of accesses: what each Hermes may do on each number and in each chat. |
 //! | [`org`] | The org chart of the Hermes: levels, places, roles, and Publish, which writes them with the links in one write. |
 //! | [`panel`] | The entry code and the sessions of the panel of the admin. |
@@ -71,6 +72,7 @@ pub mod enroll;
 pub mod hermes;
 pub mod invite;
 pub mod media_link;
+pub mod meta;
 pub mod number;
 pub mod orders;
 pub mod org;

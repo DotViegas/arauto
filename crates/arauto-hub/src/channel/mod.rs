@@ -226,6 +226,15 @@ pub struct Hub {
     media_served: Semaphore,
     /// The HTTPS client of the files `whatsapp_send_file` names by address (decision 0055).
     fetcher: crate::fetch::Fetcher,
+    /// How many calls of Meta's webhook are served at one time (decision 0057).
+    meta_calls: Semaphore,
+    /// How many bodies of Meta's webhook are read at one time, apart from the calls served.
+    meta_reads: Semaphore,
+    /// The address Meta's webhook calls, when the hub has its port.
+    webhook_url: Option<PublicUrl>,
+    /// How the panel's guide asks Meta's Graph API: `graph.facebook.com` over TLS, or the fake
+    /// Meta a test puts in its place.
+    graph: std::sync::RwLock<Arc<dyn crate::meta::graph::GraphTransport>>,
     admission: Arc<Admission>,
     budget: Arc<HubBudget>,
     links: DashMap<u64, LinkHandle>,
@@ -338,6 +347,41 @@ impl Hub {
 
     pub(crate) fn fetcher(&self) -> &crate::fetch::Fetcher {
         &self.fetcher
+    }
+
+    pub(crate) fn meta_calls(&self) -> &Semaphore {
+        &self.meta_calls
+    }
+
+    pub(crate) fn meta_reads(&self) -> &Semaphore {
+        &self.meta_reads
+    }
+
+    /// The address Meta's webhook calls, when the hub has its port.
+    #[must_use]
+    pub fn webhook_url(&self) -> Option<&PublicUrl> {
+        self.webhook_url.as_ref()
+    }
+
+    /// The way the panel's guide asks Meta's Graph API.
+    #[must_use]
+    pub fn graph(&self) -> Arc<dyn crate::meta::graph::GraphTransport> {
+        // A poisoned lock still holds a whole transport: one write replaces it at once.
+        Arc::clone(
+            &self
+                .graph
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
+
+    /// Puts another transport in the place of Meta's Graph API: a test's fake Meta. Nothing of
+    /// the hub calls it.
+    pub fn replace_graph(&self, graph: Arc<dyn crate::meta::graph::GraphTransport>) {
+        *self
+            .graph
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = graph;
     }
 
     pub(crate) fn admission(&self) -> &Arc<Admission> {
@@ -580,6 +624,7 @@ pub struct Running {
     connectors: SocketAddr,
     internal: SocketAddr,
     panel: Option<SocketAddr>,
+    webhook: Option<SocketAddr>,
     accept: Vec<JoinHandle<()>>,
     /// The sweep and the listener: aborted at the stop.
     background: Vec<JoinHandle<()>>,
@@ -604,6 +649,12 @@ impl Running {
     #[must_use]
     pub fn panel_addr(&self) -> Option<SocketAddr> {
         self.panel
+    }
+
+    /// The address the port of Meta's webhook is bound to. `None` when the hub has none.
+    #[must_use]
+    pub fn webhook_addr(&self) -> Option<SocketAddr> {
+        self.webhook
     }
 
     /// What the connections share.
@@ -744,6 +795,16 @@ pub async fn start<P: Purposes>(
         None => None,
     };
     let panel_addr = panel.as_ref().map(|(_, address)| *address);
+    // Meta's webhook, too: no port without its configuration.
+    let webhook = match &config.webhook {
+        Some(webhook) => {
+            let listener = listen(webhook.listen).await?;
+            let address = local(&listener, webhook.listen)?;
+            Some((listener, address))
+        }
+        None => None,
+    };
+    let webhook_addr = webhook.as_ref().map(|(_, address)| *address);
     // The panel serves one organization: the one the admin command resolves. Found once, now;
     // with zero or several the panel says nothing of a first access.
     let panel_organization = if config.panel.is_some() {
@@ -776,6 +837,10 @@ pub async fn start<P: Purposes>(
         public_url: config.public_url.clone(),
         media_served: Semaphore::new(crate::media::MEDIA_SERVED_MAX),
         fetcher: crate::fetch::Fetcher::system(),
+        meta_calls: Semaphore::new(crate::meta::webhook::CALLS_MAX),
+        meta_reads: Semaphore::new(crate::meta::webhook::READS_MAX),
+        webhook_url: config.webhook.as_ref().map(|webhook| webhook.url.clone()),
+        graph: std::sync::RwLock::new(Arc::new(crate::meta::graph::HttpsGraph::meta())),
         admission: Admission::new(
             settings.without_session_max,
             settings.without_session_per_origin_max,
@@ -813,6 +878,14 @@ pub async fn start<P: Purposes>(
             Arc::clone(&purposes),
         )),
     ];
+    if let Some((listener, _)) = webhook {
+        accept.push(tokio::spawn(http::accept(
+            listener,
+            Port::Webhook,
+            Arc::clone(&hub),
+            Arc::clone(&purposes),
+        )));
+    }
     if let Some((listener, _)) = panel {
         accept.push(tokio::spawn(http::accept(
             listener,
@@ -832,6 +905,7 @@ pub async fn start<P: Purposes>(
         connectors: connectors_addr,
         internal: internal_addr,
         panel: panel_addr,
+        webhook: webhook_addr,
         accept,
         background,
         purger,

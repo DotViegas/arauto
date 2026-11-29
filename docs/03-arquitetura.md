@@ -63,12 +63,15 @@ The project has two programs, the **hub** and the **connector**, and uses a thir
 | `archive` | The message archive and the search in it. |
 | `peers` | The conversation between Hermes: peer list, threads, notes and ceilings ([13](13-conversa-entre-hermes.md)). |
 | `engine` | The only client of the engine and the only receiver of its events. |
+| `meta` | The official engine's side (28/11/2026, [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built for the guided setup only, not tried on a real Meta account): the client of Meta's Graph API, the checks of the guided setup, the setup steps and the receiver of Meta's webhook. It sends nothing to WhatsApp yet. |
 
 The `engine` module stays behind an interface, `WhatsappEngine`, with four groups of operations: the
 life of the engine session (create, configure, start, restart, pair, log out), the chats (list, read,
 groups, contacts), the sending (text, file, reaction, edit, delete) and the events. WAHA is an
 adapter of it. A second adapter, for the official WhatsApp API, fits in the same place. The exact
 list of operations and the fake engine of the tests are deliveries of Phase 2.
+
+**The official engine, 28/11/2026** ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal). Fact, code of 28/11/2026, covered by tests against a fake Meta, **not tried on a real Meta account**: the engine has a second kind, `meta_cloud` (one engine per organization and kind; every query of WAHA names its own kind), and the hub has the guided setup of that kind (the panel window and `arauto-hub admin whatsapp official`), the Graph client and a fourth listener for Meta's webhook. Not built: the adapter behind `WhatsappEngine` (sending, reading, templates), the message archive for this kind, the register of the number and the move of a WAHA number. Nothing a Hermes sees changes: no new tool, no protocol change, no connector build. The kind is a remote service: nothing of it runs on the machine of whoever installs.
 
 The design foresees a single point of the code that calls the engine, and it only accepts an engine
 session that is already authorized. The type that represents "authorized" can only be created by the
@@ -82,12 +85,15 @@ not from scattered checks.
 | **Panel** | Admins, through the browser | By default, only private network or VPN. Whoever installs may open it to the internet ([decisoes/0028](decisoes/0028-painel-fechado-por-padrao.md)). |
 | **Connectors** | The connectors: download, enrollment and channel | It needs to be reachable by the Hermes. |
 | **Engine events** | The engine | Internal network only. |
+| **Meta webhook** | Meta's servers | Public, on a domain of its own. Off unless both `ARAUTO_LISTEN_WEBHOOK` and `ARAUTO_WEBHOOK_URL` are set. |
 | **Health and metrics** | Monitoring | Internal network only. |
 
 Panel and connectors stay at different addresses. This way the admin's login never travels to the
 port of the connectors. The TLS of the two ports belongs to whoever installs. In the hub, on
 12/11/2026, the panel has a port of its own, off by default, and no address of it exists on the
 other two ([decision 0040](decisoes/0040-painel-dentro-do-hub.md)).
+
+**The fourth listener (28/11/2026, fact, code, not tried on a real Meta account).** It serves only `GET` and `POST /v1/meta/<handle>`; every other path and method gets the empty 404, as does an unknown handle, a wrong or missing signature, and a wrong, expired or spent verify value. The port opens only when `ARAUTO_LISTEN_WEBHOOK` (the address to listen on, `0.0.0.0:8446` in the Easypanel compose) and `ARAUTO_WEBHOOK_URL` (the public `https://` address of its own domain, with no port) are both set; one alone is "off", and a URL with a port is a configuration error. It shares no address with the panel or with the connectors, and has its own ceilings (up to 32 bodies read at one time, each within 3 seconds and at most 3 MB, and up to 16 calls served once their body is in; above either, 503 and Meta retries), so a flood on it cannot use the connection budget of the connectors. It is **not** the engine's port of decision 0022: the engine of this kind is Meta's service, and its calls reach a public path of the hub ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal). Whoever installs gives that domain to the proxy; the hub does not rely on Meta's address ranges.
 
 ## 5. What runs where
 
@@ -173,6 +179,7 @@ What is lost in each disaster:
 ## 9. Known limits
 
 - The engine is a single point of failure for all the numbers.
+- For the official engine the hub checks Meta's settings (for example, whether the app is subscribed to the Messaging account) and says what is wrong, but it cannot correct them, unlike the engine session of WAHA: they live in the admin's account at Meta (28/11/2026, proposal).
 - The tools appear on all of Hermes's conversation platforms. The hub does not know which of
   Hermes's conversations a call came from.
 - The registry of the connections lives in the memory of one process: a second hub for the same

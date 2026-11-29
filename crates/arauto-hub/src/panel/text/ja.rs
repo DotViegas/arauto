@@ -1732,4 +1732,868 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "期限切れ"),
     ("Left", "退出"),
     ("Restart pending", "再起動待ち"),
+    // official.rs
+    ("stage|Start", "開始"),
+    ("stage|Meta", "Meta"),
+    ("stage|Keys", "キー"),
+    ("stage|Connect", "接続"),
+    ("stage|Test", "テスト"),
+    ("stage|Ready", "準備"),
+    ("stage|Move", "移行"),
+    ("Before you start", "始める前に"),
+    (
+        "Find your company's business portfolio",
+        "会社のビジネスポートフォリオを探す",
+    ),
+    (
+        "Create a new app, only for Arauto",
+        "Arauto 専用の新しいアプリを作成する",
+    ),
+    (
+        "Find the WhatsApp account and the test number Meta made",
+        "WhatsApp アカウントと、Meta が作成したテスト用番号を探す",
+    ),
+    (
+        "Create the key Arauto uses to send messages",
+        "Arauto がメッセージを送信するためのキーを作成する",
+    ),
+    (
+        "Copy the app secret, so Arauto knows the messages come from Meta",
+        "アプリシークレットをコピーし、メッセージが Meta から届いていると Arauto が分かるようにする",
+    ),
+    (
+        "Make a separate key for the system that creates your templates",
+        "テンプレートを作成するシステム用に、別のキーを作成する",
+    ),
+    (
+        "Connect Meta to Arauto, so messages arrive",
+        "Meta と Arauto を接続し、メッセージが届くようにする",
+    ),
+    (
+        "Send a test message and answer it",
+        "テストメッセージを送信して返信する",
+    ),
+    (
+        "Add a payment method to the account",
+        "アカウントに支払い方法を追加する",
+    ),
+    (
+        "Publish the app, so real messages arrive",
+        "アプリを公開し、実際のメッセージが届くようにする",
+    ),
+    (
+        "Choose the name people will see",
+        "相手に表示される名前を決める",
+    ),
+    (
+        "Check that your company is verified by Meta",
+        "会社が Meta で認証済みであることを確認する",
+    ),
+    (
+        "Have the campaign template approved",
+        "キャンペーン用テンプレートを承認してもらう",
+    ),
+    (
+        "Check that everything is ready, and confirm the move",
+        "すべて準備できたことを確認し、移行を確定する",
+    ),
+    (
+        "Delete the WhatsApp account on the phone",
+        "スマートフォンの WhatsApp アカウントを削除する",
+    ),
+    ("Add the number in Meta", "Meta に番号を追加する"),
+    (
+        "Register the number for Arauto",
+        "Arauto 用に番号を登録する",
+    ),
+    ("A real message both ways", "双方向の実際のメッセージ"),
+    (
+        "Something failed in the hub. See the hub's log, then try again.",
+        "ハブで問題が発生しました。ハブのログを確認して、もう一度お試しください。",
+    ),
+    (
+        "Tick the box first. Nothing was saved.",
+        "先にチェックボックスにチェックを入れてください。何も保存されていません。",
+    ),
+    (
+        "Arauto already checked this with Meta: a tick does not stand in for its check.",
+        "Arauto はすでにこの項目を Meta で確認しています。チェックは Arauto の確認の代わりにはなりません。",
+    ),
+    (
+        "You said this is done. Arauto cannot check it.",
+        "完了したとのことですが、Arauto はこれを確認できません。",
+    ),
+    (
+        "The Messaging account belongs to this business portfolio.",
+        "このメッセージングアカウントは、このビジネスポートフォリオに属しています。",
+    ),
+    (
+        "This Messaging account belongs to another business portfolio: check mission 1 or 3.",
+        "このメッセージングアカウントは別のビジネスポートフォリオに属しています。ミッション 1 または 3 を確認してください。",
+    ),
+    ("Found: the app {name}.", "見つかりました: アプリ {name}。"),
+    (
+        "Meta accepted the app secret.",
+        "Meta がアプリシークレットを受け付けました。",
+    ),
+    (
+        "Meta accepted the key: it does not expire and has the two permissions Arauto needs.",
+        "Meta がキーを受け付けました。有効期限はなく、Arauto に必要な 2 つの権限があります。",
+    ),
+    (
+        "Meta accepted the key. It also has the permission business_management, which Arauto does not need: you may make it again without it.",
+        "Meta がキーを受け付けました。Arauto に不要な権限 business_management も含まれています。その権限なしで作り直すこともできます。",
+    ),
+    (
+        "Found: the Messaging account {name}.",
+        "見つかりました: メッセージングアカウント {name}。",
+    ),
+    (
+        "Found: the number ending in {digits}, named {name}.",
+        "見つかりました: 末尾が {digits} の番号（名前: {name}）。",
+    ),
+    (
+        "Meta verified Arauto's address.",
+        "Meta が Arauto のアドレスを確認しました。",
+    ),
+    (
+        "The app receives the events of this Messaging account.",
+        "アプリはこのメッセージングアカウントのイベントを受信します。",
+    ),
+    (
+        "Arauto received a signed event from Meta: the app secret and the address work.",
+        "Arauto が Meta から署名付きイベントを受信しました。アプリシークレットとアドレスは正常です。",
+    ),
+    (
+        "The display name is set ({status}).",
+        "表示名が設定されています（{status}）。",
+    ),
+    (
+        "The display name is set and Meta has not approved it yet ({status}). It can go on: Meta reviews it later.",
+        "表示名は設定済みですが、Meta はまだ承認していません（{status}）。先に進めます。Meta は後で審査します。",
+    ),
+    ("The business is verified.", "会社は認証済みです。"),
+    (
+        "Paste the {field} first.",
+        "先に {field} を貼り付けてください。",
+    ),
+    (
+        "Checked after the step \"{step}\".",
+        "「{step}」のステップの後に確認しました。",
+    ),
+    (
+        "Meta does not show this to Arauto. Tick it when it is done.",
+        "Meta はこれを Arauto に表示しません。完了したらチェックを入れてください。",
+    ),
+    (
+        "Arauto has not received a signed event yet. In Meta's webhook settings, press Test beside the field messages.",
+        "Arauto はまだ署名付きイベントを受信していません。Meta の Webhook 設定で、messages フィールドの横にあるテストを押してください。",
+    ),
+    (
+        "An ID has only digits. Copy it again from Meta's screen.",
+        "ID は数字だけです。Meta の画面からもう一度コピーしてください。",
+    ),
+    (
+        "This looks like a key, not an ID. Clear it and paste it only in the field {field}.",
+        "これは ID ではなくキーのようです。消去して、「{field}」フィールドだけに貼り付けてください。",
+    ),
+    (
+        "This looks like an ID, not a key. Paste it in the field {field}.",
+        "これはキーではなく ID のようです。「{field}」フィールドに貼り付けてください。",
+    ),
+    (
+        "This does not look like Meta's access key. Copy the whole key again.",
+        "これは Meta のアクセスキーではないようです。キー全体をもう一度コピーしてください。",
+    ),
+    (
+        "This does not look like an app secret. Copy it again from the app's basic settings.",
+        "これはアプリシークレットではないようです。アプリの基本設定からもう一度コピーしてください。",
+    ),
+    (
+        "The same ID is in two fields. Each field takes its own ID: check the {field}.",
+        "同じ ID が 2 つのフィールドに入っています。各フィールドにはそれぞれの ID を入れます。「{field}」フィールドを確認してください。",
+    ),
+    (
+        "Meta refused the app ID and the app secret together. Copy the app secret again from the app's basic settings, and check the App ID.",
+        "Meta はアプリ ID とアプリシークレットの組み合わせを拒否しました。アプリの基本設定からアプリシークレットをもう一度コピーし、アプリ ID を確認してください。",
+    ),
+    (
+        "Meta refused the key: it was revoked, has expired or was not copied whole. Make a new key for the system user and paste it again.",
+        "Meta がキーを拒否しました。失効している、期限が切れている、または全体がコピーされていません。システムユーザーの新しいキーを作成して、もう一度貼り付けてください。",
+    ),
+    (
+        "This is a temporary key: it stops working soon. Make the key of the system user with the expiration set to never.",
+        "これは一時的なキーで、まもなく使えなくなります。有効期限を Never にして、システムユーザーのキーを作成してください。",
+    ),
+    (
+        "This key is not of a system user. Make the key in the screen of the system user.",
+        "このキーはシステムユーザーのものではありません。システムユーザーの画面でキーを作成してください。",
+    ),
+    (
+        "This key was made for another app. Make it again and choose the app of the App ID.",
+        "このキーは別のアプリ用に作成されています。作り直して、アプリ ID のアプリを選んでください。",
+    ),
+    (
+        "This key cannot send messages. Tick the permission whatsapp_business_messaging and make the key again.",
+        "このキーではメッセージを送信できません。権限 whatsapp_business_messaging にチェックを入れて、キーを作り直してください。",
+    ),
+    (
+        "This key cannot read the account. Tick the permission whatsapp_business_management and make the key again.",
+        "このキーではアカウントを読み取れません。権限 whatsapp_business_management にチェックを入れて、キーを作り直してください。",
+    ),
+    (
+        "Meta says the key lacks a permission for this. Check that the system user has the app and both accounts, then make the key again.",
+        "Meta によると、このキーにはこの操作に必要な権限がありません。システムユーザーがアプリと 2 つのアカウントの両方を持っていることを確認して、キーを作り直してください。",
+    ),
+    (
+        "Meta does not know this ID, or the key cannot see it: check that you copied the {field}.",
+        "Meta はこの ID を認識していないか、キーから見えません。「{field}」フィールドをコピーしたか確認してください。",
+    ),
+    (
+        "The system user has no access to the WhatsApp account: in Business settings, give it both the WhatsApp account and the Messaging account, then check again.",
+        "システムユーザーは WhatsApp アカウントにアクセスできません。ビジネス設定で、WhatsApp アカウントとメッセージングアカウントの両方を割り当ててから、もう一度確認してください。",
+    ),
+    (
+        "This phone number ID is not in this Messaging account. Copy the Phone number ID from the same API Setup screen.",
+        "この電話番号 ID は、このメッセージングアカウントにありません。同じ API Setup 画面から電話番号 ID をコピーしてください。",
+    ),
+    (
+        "Meta has not verified Arauto's address yet. Check the address, make a new verify value (it lasts {minutes} minutes), paste it, and press Verify and save in Meta.",
+        "Meta はまだ Arauto のアドレスを確認していません。アドレスを確認し、新しい確認値を作成して（有効期間は {minutes} 分）貼り付け、Meta で Verify and save を押してください。",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet. Press Subscribe the app.",
+        "アプリはまだこのメッセージングアカウントのイベントを受信していません。「アプリを購読」を押してください。",
+    ),
+    (
+        "Meta declined the display name. Choose another name in WhatsApp Manager.",
+        "Meta が表示名を拒否しました。WhatsApp Manager で別の名前を選んでください。",
+    ),
+    (
+        "The business is not verified yet ({status}).",
+        "会社はまだ認証されていません（{status}）。",
+    ),
+    (
+        "Meta is blocking this for now, for a policy reason. See the alerts of the account in Meta's Business settings.",
+        "Meta はポリシー上の理由で、現在これをブロックしています。Meta のビジネス設定で、アカウントのアラートを確認してください。",
+    ),
+    (
+        "Meta asked Arauto to wait. Try again in a few minutes.",
+        "Meta が Arauto に待つよう求めました。数分後にもう一度お試しください。",
+    ),
+    (
+        "Meta had a problem answering. Try again in a few minutes.",
+        "Meta の応答に問題がありました。数分後にもう一度お試しください。",
+    ),
+    (
+        "Meta refused it (code {code}).",
+        "Meta に拒否されました（コード {code}）。",
+    ),
+    (
+        "Arauto could not reach Meta. Check the internet connection of the server and try again.",
+        "Arauto は Meta に接続できませんでした。サーバーのインターネット接続を確認して、もう一度お試しください。",
+    ),
+    ("Meta found the app.", "Meta がアプリを見つけました。"),
+    (
+        "Meta found the Messaging account.",
+        "Meta がメッセージングアカウントを見つけました。",
+    ),
+    (
+        "Meta found the phone number in the Messaging account.",
+        "Meta がメッセージングアカウント内の電話番号を見つけました。",
+    ),
+    ("The display name is set.", "表示名が設定されています。"),
+    (
+        "The display name is set and Meta has not approved it yet. It can go on: Meta reviews it later.",
+        "表示名は設定済みですが、Meta はまだ承認していません。先に進めます。Meta は後で審査します。",
+    ),
+    (
+        "The business is not verified yet.",
+        "会社はまだ認証されていません。",
+    ),
+    (
+        "Meta refused it. Check again in a moment.",
+        "Meta に拒否されました。しばらくしてからもう一度確認してください。",
+    ),
+    (
+        "Checked after an earlier mission.",
+        "以前のミッションの後に確認しました。",
+    ),
+    ("Business portfolio ID", "ビジネスポートフォリオ ID"),
+    ("App ID", "アプリ ID"),
+    (
+        "Messaging account ID (formerly WhatsApp Business Account ID)",
+        "メッセージングアカウント ID（旧 WhatsApp Business アカウント ID）",
+    ),
+    ("Phone number ID", "電話番号 ID"),
+    ("The business portfolio", "ビジネスポートフォリオ"),
+    ("The app", "アプリ"),
+    ("The app secret", "アプリシークレット"),
+    ("The access key of Arauto", "Arauto のアクセスキー"),
+    ("The Messaging account", "メッセージングアカウント"),
+    ("The phone number", "電話番号"),
+    ("The separate key for templates", "テンプレート用の別のキー"),
+    ("The webhook address", "Webhook のアドレス"),
+    (
+        "The app receives the account's events",
+        "アプリはアカウントのイベントを受信する",
+    ),
+    ("A signed test event", "署名付きテストイベント"),
+    ("A payment method", "支払い方法"),
+    ("The display name", "表示名"),
+    ("The app in Live mode", "Live モードのアプリ"),
+    ("The business verification", "会社の認証"),
+    ("Meta access token", "Meta アクセストークン"),
+    ("App secret", "アプリシークレット"),
+    ("ID", "ID"),
+    ("an earlier mission", "以前のミッション"),
+    ("Where", "場所"),
+    (
+        "(opens Meta in a new tab)",
+        "（Meta を新しいタブで開きます）",
+    ),
+    ("What to copy", "コピーするもの"),
+    (
+        "This screen looks different?",
+        "この画面が違って見えますか？",
+    ),
+    ("What it is", "これは何か"),
+    ("What it looks like", "見た目"),
+    ("Meta's page", "Meta のページ"),
+    ("Read it at Meta", "Meta で確認する"),
+    (
+        "Meta moves its screens from time to time. The value is the same wherever it is: paste it and Check tells you if it is right.",
+        "Meta は画面を随時変更します。値はどこにあっても同じです。貼り付けて確認を押すと、正しいかどうかが分かります。",
+    ),
+    ("Screens checked on", "画面の確認日"),
+    ("Meta's page for this step", "このステップの Meta のページ"),
+    ("on Meta:", "Meta で:"),
+    (
+        "{label} set {set} · Meta accepted it {ok}",
+        "{label} を {set} に設定 · Meta が {ok} に受け付け",
+    ),
+    ("{label} set {set}", "{label} を {set} に設定"),
+    ("Replace", "置き換える"),
+    (
+        "Arauto never shows it again, not even to you.",
+        "Arauto はこれを二度と表示しません。あなたにも表示しません。",
+    ),
+    ("Save and check", "保存して確認"),
+    ("Paste it only here.", "ここにだけ貼り付けてください。"),
+    (
+        "Do not send it in a chat or e-mail. Arauto keeps it sealed and never shows it again.",
+        "チャットやメールで送らないでください。Arauto は封印して保管し、二度と表示しません。",
+    ),
+    (
+        "Saved. Checked after mission 4, with the key.",
+        "保存しました。ミッション 4 の後、キーで確認しました。",
+    ),
+    ("Paste them in Arauto", "Arauto に貼り付ける"),
+    ("Paste it in Arauto", "Arauto に貼り付ける"),
+    ("Check with Meta", "Meta と照合する"),
+    (
+        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto は、18 個の短いミッションで Meta の操作を案内します。各ミッションは Meta の該当画面を開き、何をコピーしてどこに貼り付けるかを示し、その場で確認します。",
+    ),
+    ("You need", "必要なもの"),
+    (
+        "Admin access to your company's business portfolio on Meta (Facebook).",
+        "Meta（Facebook）にある会社のビジネスポートフォリオの管理者アクセス。",
+    ),
+    (
+        "A computer: Meta's screens are easier there.",
+        "パソコン: Meta の画面はパソコンのほうが操作しやすいです。",
+    ),
+    (
+        "Your own phone, for the test message (mission 8).",
+        "ご自身のスマートフォン（テストメッセージ用、ミッション 8）。",
+    ),
+    (
+        "Only for the last stage: the phone of the number you will move.",
+        "最後のステージのみ: 移行する番号のスマートフォン。",
+    ),
+    (
+        "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
+        "どのミッションでも中断できます。Arauto はこれまでの操作を保存し、あなたまたは別の管理者が、最初の未完了のミッションから再開できます。",
+    ),
+    ("Only digits, about 15 of them.", "数字のみ、約 15 桁。"),
+    ("Open Business info", "Business info を開く"),
+    (
+        "Sign in with the account that is admin of the company.",
+        "会社の管理者であるアカウントでサインインします。",
+    ),
+    (
+        "In the menu on the left: {a} → {b}.",
+        "左側のメニューで: {a} → {b}。",
+    ),
+    ("Meta|Settings", "Settings"),
+    ("Meta|Business info", "Business info"),
+    ("Field on Meta", "Meta のフィールド"),
+    ("Meta|Business portfolio ID", "Business portfolio ID"),
+    ("Where on the screen", "画面上の場所"),
+    (
+        "Under the company name, at the top of the page.",
+        "会社名の下、ページの上部。",
+    ),
+    ("Looks like", "見た目"),
+    (
+        "The number Meta gives your company's account. Your app and your WhatsApp numbers belong to it.",
+        "Meta が会社のアカウントに付ける番号です。アプリと WhatsApp 番号はそのアカウントに属します。",
+    ),
+    (
+        "Digits only. Shown with the words “Business portfolio ID”.",
+        "数字のみ。「Business portfolio ID」という語とともに表示されます。",
+    ),
+    (
+        "Create a new app even if your company already has one. An app sends its WhatsApp events to one address only: pointing an app of another system at Arauto would cut that system off.",
+        "会社にすでにアプリがあっても、新しいアプリを作成してください。アプリは WhatsApp のイベントを 1 つのアドレスにしか送信しません。別のシステムのアプリを Arauto に向けると、そのシステムが切断されます。",
+    ),
+    ("Open Create app", "「アプリを作成」を開く"),
+    (
+        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
+        "{a}: 名前（例: 「Arauto」）とメールアドレスを入力します。{b}。",
+    ),
+    ("Meta|App details", "App details"),
+    ("Meta|Next", "Next"),
+    ("{a}: choose {b}. {c}.", "{a}: {b} を選びます。{c}。"),
+    ("Meta|Use cases", "Use cases"),
+    (
+        "Meta|Connect with customers through WhatsApp",
+        "Connect with customers through WhatsApp",
+    ),
+    (
+        "{a}: choose your company's portfolio (the one of mission 1). {b}.",
+        "{a}: 会社のポートフォリオ（ミッション 1 のもの）を選びます。{b}。",
+    ),
+    ("Meta|Business", "Business"),
+    (
+        "{a}: Meta lists business verification and App Review. You do not need to send App Review to use your own number. {b}.",
+        "{a}: Meta には会社の認証と App Review が表示されます。ご自身の番号を使うだけなら App Review の提出は不要です。{b}。",
+    ),
+    ("Meta|Requirements", "Requirements"),
+    ("{a} → {b}.", "{a} → {b}。"),
+    ("Meta|Overview", "Overview"),
+    ("Meta|Create app", "Create app"),
+    ("Meta|App ID", "App ID"),
+    (
+        "{a} → {b}, first field at the top.",
+        "{a} → {b}、上部の最初のフィールド。",
+    ),
+    ("Meta|App settings", "App settings"),
+    ("Meta|Basic", "Basic"),
+    (
+        "The number of the app you just created. Arauto talks to Meta in the name of this app.",
+        "作成したばかりのアプリの番号です。Arauto はこのアプリの名義で Meta と通信します。",
+    ),
+    (
+        "Digits only. Also on the app's card in My Apps, as “App ID”.",
+        "数字のみ。My Apps のアプリのカードにも「App ID」として表示されます。",
+    ),
+    ("Open the app's API Setup", "アプリの API Setup を開く"),
+    (
+        "In the app: {a} → {b} → {c}.",
+        "アプリで: {a} → {b} → {c}。",
+    ),
+    ("Meta|Customize", "Customize"),
+    ("Meta|API Setup", "API Setup"),
+    (
+        "If Meta asks for an account, choose your company's account in {a}.",
+        "Meta がアカウントを求めたら、{a} で会社のアカウントを選びます。",
+    ),
+    ("Meta|Messaging account", "Messaging account"),
+    (
+        "Leave the {a} for now: that key lasts one day. The right key comes in mission 4.",
+        "今は {a} に触れないでください。そのキーは 1 日しか有効ではありません。正しいキーはミッション 4 で作成します。",
+    ),
+    ("Meta|Generate access token", "Generate access token"),
+    ("1st value on Meta", "Meta の 1 つ目の値"),
+    ("Meta|Messaging account ID", "Messaging account ID"),
+    (
+        "(formerly WhatsApp Business Account ID)",
+        "（旧 WhatsApp Business アカウント ID）",
+    ),
+    ("2nd value on Meta", "Meta の 2 つ目の値"),
+    (
+        "{a}, under the test number in {b}",
+        "{a}、{b} のテスト用番号の下",
+    ),
+    ("Meta|Phone number ID", "Phone number ID"),
+    ("Meta|From", "From"),
+    (
+        "Both are only digits. They are different numbers: do not swap them.",
+        "どちらも数字のみです。別の番号なので、取り違えないでください。",
+    ),
+    ("Messaging account ID", "メッセージングアカウント ID"),
+    ("Test number's phone number ID", "テスト用番号の電話番号 ID"),
+    (
+        "The account that holds your WhatsApp numbers, and the test number Meta gives every new app for free.",
+        "WhatsApp の番号を保管するアカウントと、Meta がすべての新しいアプリに無料で提供するテスト用番号。",
+    ),
+    (
+        "Two different numbers, digits only, both on the API Setup page.",
+        "2 つの異なる番号で、数字のみ。どちらも API Setup ページにあります。",
+    ),
+    ("Open System users", "「システムユーザー」を開く"),
+    (
+        "{a} → {b} → {c}: name it {name}, role {d}.",
+        "{a} → {b} → {c}: 名前を {name}、ロールを {d} にします。",
+    ),
+    ("Meta|System users", "System users"),
+    ("Meta|Add", "Add"),
+    ("Meta|Employee", "Employee"),
+    (
+        "Select it → {a}: the app of mission 2 with {b}; then both accounts, each with {c}: the one under {d} and the one under {e}.",
+        "それを選択 → {a}: ミッション 2 のアプリに {b}。続いて 2 つのアカウントそれぞれに {c}: {d} の下のものと {e} の下のもの。",
+    ),
+    ("Meta|Assign assets", "Assign assets"),
+    ("Meta|Manage app", "Manage app"),
+    ("Meta|Full control", "Full control"),
+    ("Meta group|WhatsApp accounts", "WhatsApp accounts"),
+    ("Meta group|Messaging accounts", "Messaging accounts"),
+    (
+        "{a}: choose the app; expiry Never; tick {send} and {manage}. {a}.",
+        "{a}: アプリを選び、有効期限は Never、{send} と {manage} にチェックを入れます。{a}。",
+    ),
+    ("Meta|Generate token", "Generate token"),
+    ("Value on Meta", "Meta の値"),
+    (
+        "The key Meta shows once, in the window, right after Generate token.",
+        "Generate token の直後にウィンドウで Meta が一度だけ表示するキー。",
+    ),
+    (
+        "A long text of letters and digits, hundreds of characters.",
+        "英数字の長いテキストで、数百文字あります。",
+    ),
+    (
+        "the key from Generate token",
+        "Generate token で作成したキー",
+    ),
+    ("Mission {n}:", "ミッション {n}:"),
+    ("Check again", "もう一度確認"),
+    (
+        "A permanent key of a “system user”: a user of your company that is a program, not a person.",
+        "「システムユーザー」の永続キー: 会社のユーザーで、人ではなくプログラムです。",
+    ),
+    (
+        "A long text. The key of the API Setup page is a different, temporary one.",
+        "長いテキストです。API Setup ページのキーは別の一時的なものです。",
+    ),
+    ("Open the app's Basic settings", "アプリの基本設定を開く"),
+    (
+        "{a} → {b}. Meta asks for your Facebook password.",
+        "{a} → {b}。Meta から Facebook のパスワードを求められます。",
+    ),
+    ("Meta|App secret", "App secret"),
+    ("Meta|Show", "Show"),
+    (
+        "Beside App ID, at the top of Basic.",
+        "Basic の上部、App ID の隣。",
+    ),
+    (
+        "32 letters and digits (0–9, a–f).",
+        "英数字 32 文字（0–9、a–f）。",
+    ),
+    (
+        "Meta signs every message it sends Arauto with this secret. Arauto refuses anything not signed with it.",
+        "Meta は Arauto に送るすべてのメッセージにこのシークレットで署名します。Arauto は、これで署名されていないものをすべて拒否します。",
+    ),
+    (
+        "32 characters, hidden until you click Show.",
+        "32 文字。「表示」をクリックするまで隠されています。",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
+        "このキーは Arauto 用ではありません。Arauto はテンプレートを送信するだけで、作成は別のシステムが行い、そのシステムには専用のキーが必要です。Arauto にはそのためのフィールドがありません。",
+    ),
+    (
+        "{a} → {b}: another system user, with another name.",
+        "{a} → {b}: 別のシステムユーザー（別の名前）。",
+    ),
+    (
+        "{a}: the same accounts, with {b}.",
+        "{a}: 同じアカウントで、{b}。",
+    ),
+    (
+        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
+        "{a}: {manage} のみ。{send} はオフのままにします。そのシステムはテンプレートを作成するだけで、送信しません。",
+    ),
+    (
+        "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
+        "そのキーは、そのシステムのチームが求める方法で渡してください。Arauto には絶対に貼り付けないでください。",
+    ),
+    ("When it is done", "完了したら"),
+    (
+        "I made it and gave it to the team of the templates system",
+        "作成して、テンプレートシステムのチームに渡しました",
+    ),
+    (
+        "Arauto cannot see this key: your tick is what it keeps.",
+        "Arauto はこのキーを見られません。保存するのはあなたのチェックだけです。",
+    ),
+    (
+        "Two keys, two systems: if one leaks, the other still holds.",
+        "2 つのキー、2 つのシステム: 片方が漏れても、もう片方は守られます。",
+    ),
+    (
+        "The same kind of long key as in mission 4.",
+        "ミッション 4 と同じ種類の長いキー。",
+    ),
+    ("Copy", "コピー"),
+    (
+        "Open the app's Configuration",
+        "アプリの Configuration を開く",
+    ),
+    ("{a} → {b} → {c}.", "{a} → {b} → {c}。"),
+    ("Meta|Configuration", "Configuration"),
+    (
+        "Paste the two values below in {a} and {b}, then {c}.",
+        "下の 2 つの値を {a} と {b} に貼り付けてから、{c}。",
+    ),
+    ("Meta|Callback URL", "Callback URL"),
+    ("Meta|Verify token", "Verify token"),
+    ("Meta|Verify and save", "Verify and save"),
+    (
+        "In the list that appears, subscribe {field}, then click {a} on its line.",
+        "表示される一覧で {field} を購読し、その行の {a} を押します。",
+    ),
+    ("Meta|Test", "Test"),
+    ("Copy into Meta", "Meta にコピー"),
+    (
+        "The hub has no address for Meta yet. Who installed Arauto sets ARAUTO_LISTEN_WEBHOOK and ARAUTO_WEBHOOK_URL on the hub's server.",
+        "ハブにはまだ Meta 用のアドレスがありません。Arauto をインストールした人が、ハブのサーバーで ARAUTO_LISTEN_WEBHOOK と ARAUTO_WEBHOOK_URL を設定します。",
+    ),
+    (
+        "The verify value works for {left} more, once.",
+        "確認値はあと {left} 有効で、一度だけ使えます。",
+    ),
+    (
+        "A verify value was made and is shown only once. If you did not paste it in Meta, make another.",
+        "確認値を作成しました。表示されるのは一度だけです。Meta に貼り付けていない場合は、もう一度作成してください。",
+    ),
+    ("Make a verify value", "確認値を作成"),
+    (
+        "Waiting for Meta to check the address…",
+        "Meta がアドレスを確認するのを待っています…",
+    ),
+    (
+        "The app does not receive the account's events yet.",
+        "アプリはまだアカウントのイベントを受信していません。",
+    ),
+    (
+        "Waiting for Meta's test event (step 3 above).",
+        "Meta のテストイベントを待っています（上のステップ 3）。",
+    ),
+    ("Subscribe the app", "アプリを購読"),
+    (
+        "The webhook is the address where Meta delivers the messages people send to your number, and the delivery news of what Arauto sends.",
+        "Webhook は、人々があなたの番号に送ったメッセージと、Arauto が送ったメッセージの配信通知を、Meta が届けるアドレスです。",
+    ),
+    (
+        "An https address of your hub, and the field messages.",
+        "ハブの https アドレスと、messages フィールド。",
+    ),
+    (
+        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
+        "テストメッセージは、Arauto の次のバージョンで送信機能とともに提供されます。次のミッションに進んでください。どれもテストメッセージは必要ありません。",
+    ),
+    (
+        "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
+        "Meta は、会話を開始するメッセージに料金がかかります。支払い方法がないと、Meta はそれを拒否します。",
+    ),
+    (
+        "Open the accounts in Business settings",
+        "ビジネス設定でアカウントを開く",
+    ),
+    (
+        "{a} → {b} → the account of mission 3.",
+        "{a} → {b} → ミッション 3 のアカウント。",
+    ),
+    ("Meta|Messaging accounts", "Messaging accounts"),
+    (
+        "In the panel on the right: {a} → {b}.",
+        "右側のパネルで: {a} → {b}。",
+    ),
+    ("Meta|Payment method", "Payment method"),
+    ("Meta|Payment settings", "Payment settings"),
+    ("I added a payment method", "支払い方法を追加しました"),
+    (
+        "Arauto cannot read it from Meta: your tick is what it keeps.",
+        "Arauto はこれを Meta から読み取れません。保存するのはあなたのチェックだけです。",
+    ),
+    (
+        "The payment method belongs to the Messaging account, not to your ads.",
+        "支払い方法は、広告ではなくメッセージングアカウントに属します。",
+    ),
+    (
+        "A card or another method, in the account's panel.",
+        "カードなどの方法を、アカウントのパネルで設定します。",
+    ),
+    (
+        "While the app is in development, Meta's test works but some real messages do not reach Arauto. Publishing your own app needs no review by Meta.",
+        "アプリが開発中の間は、Meta のテストは動作しますが、一部の実際のメッセージは Arauto に届きません。ご自身のアプリの公開に Meta の審査は不要です。",
+    ),
+    (
+        "{a} → {b}: fill {c} (your company's privacy page) and {d}. {e}.",
+        "{a} → {b}: {c}（会社のプライバシーページ）と {d} を入力します。{e}。",
+    ),
+    ("Meta|Privacy Policy URL", "Privacy Policy URL"),
+    ("Meta|Category", "Category"),
+    ("Meta|Save changes", "Save changes"),
+    ("Meta|Publish", "Publish"),
+    (
+        "Done when {a} shows the app with {b}.",
+        "完了条件: {a} でアプリが {b} と表示されること。",
+    ),
+    ("Meta|My Apps", "My Apps"),
+    ("Meta|Mode: Live", "Mode: Live"),
+    (
+        "The app is published (Mode: Live)",
+        "アプリが公開されています（Mode: Live）",
+    ),
+    (
+        "Arauto cannot read this from Meta. The first real message, in the last mission, proves it.",
+        "Arauto はこれを Meta から読み取れません。最後のミッションの最初の実際のメッセージが、それを証明します。",
+    ),
+    (
+        "In development, an app is only for its makers; published, it serves real people.",
+        "開発中のアプリは作成者だけのものです。公開すると、実際の人々に対応します。",
+    ),
+    (
+        "On the app's card in My Apps: “Mode: Live”.",
+        "My Apps のアプリのカードで: 「Mode: Live」。",
+    ),
+    (
+        "You type the display name when you add the campaign number (mission 16). Choose it now, following Meta's rules, so Meta accepts it.",
+        "表示名は、キャンペーン用の番号を追加するとき（ミッション 16）に入力します。Meta が受け付けるよう、今のうちに Meta のルールに従って決めてください。",
+    ),
+    ("Open Meta's name rules", "Meta の名前ルールを開く"),
+    (
+        "The name must be your company's, or clearly tied to it.",
+        "名前は会社の名前、または会社と明確に結び付いたものにしてください。",
+    ),
+    (
+        "Later, to change it: {a} → {b} → the number → {c} → {d} → {e}.",
+        "あとで変更するには: {a} → {b} → 番号 → {c} → {d} → {e}。",
+    ),
+    ("Meta|WhatsApp Manager", "WhatsApp Manager"),
+    ("Meta|Phone numbers", "Phone numbers"),
+    ("Meta|Profile", "Profile"),
+    ("Meta|Display name", "Display name"),
+    ("Meta|Edit", "Edit"),
+    ("I chose the name", "名前を決めました"),
+    (
+        "Arauto reads the name and Meta's review from Meta after mission 16.",
+        "Arauto は、ミッション 16 の後に Meta から名前と審査結果を読み取ります。",
+    ),
+    (
+        "The name at the top of the chat on people's phones.",
+        "相手のスマートフォンのチャット上部に表示される名前。",
+    ),
+    ("Your company's name.", "会社の名前。"),
+    ("What Meta says", "Meta の説明"),
+    (
+        "Not verified, you can go on: until it is verified, Meta lets you write to 250 people a day.",
+        "未認証でも先に進めます。認証されるまでは、Meta は 1 日 250 人まで連絡できるようにします。",
+    ),
+    (
+        "Open Authorizations and verifications",
+        "Authorizations and verifications を開く",
+    ),
+    (
+        "Meta|Authorizations and verifications",
+        "Authorizations and verifications",
+    ),
+    (
+        "Follow Meta's steps. Meta reviews it; Arauto reads the result.",
+        "Meta の手順に従ってください。審査は Meta が行い、Arauto は結果を読み取ります。",
+    ),
+    ("I sent it for verification", "認証に提出しました"),
+    (
+        "Arauto reads Meta's answer when you check again.",
+        "もう一度確認すると、Arauto が Meta の回答を読み取ります。",
+    ),
+    (
+        "Meta's check that your company exists. It raises how many people you can write to per day.",
+        "会社が実在することを Meta が確認するものです。1 日に連絡できる人数が増えます。",
+    ),
+    (
+        "A status: verified, in review or not verified.",
+        "状態: 認証済み、審査中、または未認証。",
+    ),
+    ("Stages", "ステージ"),
+    ("Missions", "ミッション"),
+    (
+        "Mission {n}: {goal} · {state}",
+        "ミッション {n}: {goal} · {state}",
+    ),
+    ("done", "完了"),
+    ("current", "現在"),
+    ("left", "残り"),
+    (
+        "{n} missions in {stages} stages",
+        "{stages} ステージ、{n} ミッション",
+    ),
+    ("Mission {n} of {all}", "ミッション {n} / {all}"),
+    ("{done} done · {left} left", "完了 {done} · 残り {left}"),
+    ("Stop here", "ここで止める"),
+    ("Start", "開始"),
+    (
+        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
+        "ミッション 13 から 18 は、Arauto の次のバージョンで提供されます。これまでの操作は保存されます。",
+    ),
+    ("See the list", "一覧を見る"),
+    ("Next mission", "次のミッション"),
+    (
+        "The next mission opens when this one is done.",
+        "このミッションが完了すると、次のミッションが開きます。",
+    ),
+    (
+        "Connect WhatsApp (official · Meta)",
+        "WhatsApp を接続（公式 · Meta）",
+    ),
+    ("Close: your progress is kept", "閉じる: 進捗は保存されます"),
+    ("Mission {n}", "ミッション {n}"),
+    ("setting up", "設定中"),
+    ("not set", "未設定"),
+    ("Meta test number", "Meta のテスト用番号"),
+    ("official · Meta", "公式 · Meta"),
+    ("Setting up", "設定中"),
+    ("Continue setup", "設定を続ける"),
+    // official.rs (R8)
+    (
+        "Meta did not say when this access token expires: create a permanent token (mission 4).",
+        "Meta はこのアクセストークンの有効期限を示しませんでした。永続トークンを作成してください（ミッション 4）。",
+    ),
+    (
+        "The app receives the events of this Messaging account. Another app receives them too: check that Arauto's app is its own, made in mission 2.",
+        "アプリはこのメッセージングアカウントのイベントを受信しています。別のアプリも受信しています。Arauto のアプリが専用のもので、ミッション 2 で作成したものか確認してください。",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet, and another app does. Check that Arauto's app is its own, made in mission 2, then press Subscribe the app.",
+        "アプリはまだこのメッセージングアカウントのイベントを受信しておらず、別のアプリが受信しています。Arauto のアプリが専用のもので、ミッション 2 で作成したものか確認してから、「アプリを購読」を押してください。",
+    ),
+    (
+        "Subscribe the app to the Messaging account?",
+        "アプリをメッセージングアカウントに購読させますか？",
+    ),
+    (
+        "Arauto asks Meta to send the events of this Messaging account to the app of mission 2. This changes a setting at Meta; other apps are not touched.",
+        "Arauto は、このメッセージングアカウントのイベントをミッション 2 のアプリに送るよう Meta に依頼します。Meta の設定が 1 つ変わります。ほかのアプリには手を加えません。",
+    ),
+    (
+        "Another app already receives the events of this Messaging account. If it is another system's, leave it: it keeps them. Arauto must use its own app, never that one.",
+        "別のアプリがすでにこのメッセージングアカウントのイベントを受信しています。ほかのシステムのものなら、そのままにしてください。受信は続きます。Arauto は自分専用のアプリを使う必要があり、そのアプリは使いません。",
+    ),
+    (
+        "I confirm: subscribe the app of mission 2 to this Messaging account",
+        "確認しました: ミッション 2 のアプリをこのメッセージングアカウントに購読させる",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed at Meta.",
+        "確認するにはチェックボックスにチェックを入れてください。Meta では何も変更されていません。",
+    ),
+    (
+        "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
+        "ミッション 2 で Arauto 用に作成したアプリだけを使ってください。アプリは WhatsApp のイベントを 1 つのアドレスにしか送信しません。別のシステムのアプリを Arauto に向けると、そのシステムが切断されます。",
+    ),
 ];

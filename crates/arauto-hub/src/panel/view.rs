@@ -300,6 +300,15 @@ pub struct NumbersPage {
     pub engine: Option<EngineLine>,
     /// What a write just did, above the table.
     pub said: Option<StatusLine>,
+    /// The official engine being set up, when there is one.
+    pub official: Option<OfficialLine>,
+}
+
+/// What the list of the numbers says of the official engine while it is set up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OfficialLine {
+    /// The mission the guide resumes at.
+    pub mission: usize,
 }
 
 /// What a write just did, in the line between the heading and the table of a list.
@@ -984,8 +993,16 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
             );
         }
     }
+    html.raw(" · <span class=\"state idle\">Meta</span> ")
+        .t(if page.official.is_some() {
+            k("setting up")
+        } else {
+            k("not set")
+        });
     html.raw("</p></div><div class=\"heading-buttons\"><a class=\"button primary\" href=\"/whatsapps/add\">")
         .t(k("Connect WhatsApp (WAHA)"))
+        .raw("</a><a class=\"button\" id=\"open-official\" href=\"/whatsapps/official\">")
+        .t(k("Connect WhatsApp (official · Meta)"))
         .raw("</a><a class=\"button trial\" href=\"/whatsapps/native\">")
         .t(k("Connect WhatsApp (native · in test)"))
         .raw("</a></div></div>");
@@ -1005,7 +1022,7 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
         .raw("</th><th scope=\"col\"><span class=\"sr-only\">")
         .t(k("Actions"))
         .raw("</span></th></tr></thead><tbody>");
-    if page.rows.is_empty() {
+    if page.rows.is_empty() && page.official.is_none() {
         html.raw("<tr class=\"empty\"><td colspan=\"6\">")
             .t(k(
                 "No number yet. Add the first one with the \"Connect WhatsApp (WAHA)\" button.",
@@ -1050,6 +1067,26 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
             .raw("</td><td class=\"actions-cell act\"><div class=\"actions\">");
         more_button(html, "/whatsapps/actions?alias=", &row.alias);
         html.raw("</div></td></tr>");
+    }
+    // The official engine being set up: Meta's test number, until the move brings a number.
+    if let Some(official) = page.official {
+        html.raw("<tr><td><span class=\"name\">")
+            .t(k("Meta test number"))
+            .raw("</span><span class=\"tags\"><span class=\"tag kind\">")
+            .t(k("official · Meta"))
+            .raw("</span></span></td><td class=\"wide-only mono\">—</td><td class=\"has-sub\"><span class=\"state wait\">")
+            .t(k("Setting up"))
+            .raw("</span><span class=\"sub\">")
+            .fill(
+                k("Mission {n} of {all}"),
+                &[
+                    ("n", Arg::Number(official.mission)),
+                    ("all", Arg::Number(18)),
+                ],
+            )
+            .raw("</span></td><td class=\"second-line\">—</td><td class=\"wide-only num\">—</td><td class=\"actions-cell act two\"><div class=\"actions\"><a class=\"button\" id=\"open-continue\" href=\"/whatsapps/official\">")
+            .t(k("Continue setup"))
+            .raw("</a></div></td></tr>");
     }
     html.raw("</tbody></table></div><p class=\"note\">")
         .t(k("The last message is shown only by its time, never its content. The panel lists what goes through the hub: other linked devices of the same number only show on the phone."))
@@ -1293,8 +1330,10 @@ mod tests {
                 texts: vec![("alias", HOSTILE.to_owned()), ("state", HOSTILE.to_owned())],
                 codes: Vec::new(),
             }),
+            official: Some(OfficialLine { mission: 7 }),
         };
         clean(&numbers(&frame, &numbers_page));
+        assert!(numbers(&frame, &numbers_page).contains("Mission 7 of 18"));
 
         let access_page = AccessPage {
             numbers: vec![(HOSTILE.to_owned(), Some(HOSTILE.to_owned()))],

@@ -16,3 +16,7 @@ Hub and engine remain two processes. The hub is the only one that talks to the e
 - The configuration of an engine session exists in one place only.
 - Changing the version of the engine remains an act of whoever installs. The hub does not control containers. (17/11/2026, at the maintainer's request: in the proposal of [0052](0052-a-instalacao-traz-o-motor.md), not built, the recipe of the project pins the version and whoever installs applies it.)
 - The hub needs a contract test against the engine at each new version.
+
+## Note of 28/11/2026
+
+The official WhatsApp engine ([decision 0057](0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal) is a second kind of engine that is a remote service run by Meta, not a process beside the hub, so the separation of this decision holds: the hub is still the only client of the engine. One difference: for that kind the hub checks the engine's settings (for example, whether the app is subscribed to the Messaging account) and says what is wrong, but it cannot correct them, because they live in the admin's account at Meta. As this decision asks, each Graph version of Meta needs a contract test; none against the real API exists yet, and the Graph version is a constant of the build. This decision is not otherwise changed.

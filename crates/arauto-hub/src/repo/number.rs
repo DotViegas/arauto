@@ -168,7 +168,7 @@ pub async fn add(
 ) -> Result<AddOutcome, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
     let engine: Option<Uuid> =
-        sqlx::query_scalar("SELECT id FROM engine WHERE organization_id = $1")
+        sqlx::query_scalar("SELECT id FROM engine WHERE organization_id = $1 AND kind = 'waha'")
             .bind(organization.id())
             .fetch_optional(write.connection())
             .await?;

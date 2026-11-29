@@ -1666,4 +1666,850 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "समाप्त"),
     ("Left", "छोड़ा"),
     ("Restart pending", "रीस्टार्ट बाकी"),
+    // official.rs
+    ("stage|Start", "शुरुआत"),
+    ("stage|Meta", "Meta"),
+    ("stage|Keys", "कुंजियाँ"),
+    ("stage|Connect", "कनेक्ट"),
+    ("stage|Test", "टेस्ट"),
+    ("stage|Ready", "तैयार"),
+    ("stage|Move", "बदलाव"),
+    ("Before you start", "शुरू करने से पहले"),
+    (
+        "Find your company's business portfolio",
+        "कंपनी का बिज़नेस पोर्टफ़ोलियो ढूँढें",
+    ),
+    (
+        "Create a new app, only for Arauto",
+        "सिर्फ़ Arauto के लिए एक नया ऐप बनाएँ",
+    ),
+    (
+        "Find the WhatsApp account and the test number Meta made",
+        "WhatsApp अकाउंट और Meta का बनाया टेस्ट नंबर ढूँढें",
+    ),
+    (
+        "Create the key Arauto uses to send messages",
+        "वह कुंजी बनाएँ जिससे Arauto संदेश भेजता है",
+    ),
+    (
+        "Copy the app secret, so Arauto knows the messages come from Meta",
+        "ऐप की गुप्त कुंजी कॉपी करें, ताकि Arauto जान सके कि संदेश Meta से आ रहे हैं",
+    ),
+    (
+        "Make a separate key for the system that creates your templates",
+        "टेम्पलेट बनाने वाले सिस्टम के लिए अलग कुंजी बनाएँ",
+    ),
+    (
+        "Connect Meta to Arauto, so messages arrive",
+        "Meta को Arauto से जोड़ें, ताकि संदेश पहुँचें",
+    ),
+    (
+        "Send a test message and answer it",
+        "एक टेस्ट संदेश भेजें और उसका जवाब दें",
+    ),
+    (
+        "Add a payment method to the account",
+        "अकाउंट में भुगतान का तरीका जोड़ें",
+    ),
+    (
+        "Publish the app, so real messages arrive",
+        "ऐप को पब्लिश करें, ताकि असली संदेश पहुँचें",
+    ),
+    ("Choose the name people will see", "वह नाम चुनें जो लोग देखेंगे"),
+    (
+        "Check that your company is verified by Meta",
+        "जाँचें कि आपकी कंपनी Meta से सत्यापित है",
+    ),
+    (
+        "Have the campaign template approved",
+        "कैंपेन का टेम्पलेट मंज़ूर करवाएँ",
+    ),
+    (
+        "Check that everything is ready, and confirm the move",
+        "जाँचें कि सब कुछ तैयार है, और बदलाव की पुष्टि करें",
+    ),
+    (
+        "Delete the WhatsApp account on the phone",
+        "फ़ोन पर WhatsApp अकाउंट डिलीट करें",
+    ),
+    ("Add the number in Meta", "Meta में नंबर जोड़ें"),
+    (
+        "Register the number for Arauto",
+        "Arauto के लिए नंबर रजिस्टर करें",
+    ),
+    ("A real message both ways", "दोनों दिशाओं में एक असली संदेश"),
+    (
+        "Something failed in the hub. See the hub's log, then try again.",
+        "हब में कुछ विफल हो गया। हब का लॉग देखें, फिर दोबारा कोशिश करें।",
+    ),
+    (
+        "Tick the box first. Nothing was saved.",
+        "पहले बॉक्स पर निशान लगाएँ। कुछ भी सेव नहीं हुआ।",
+    ),
+    (
+        "Arauto already checked this with Meta: a tick does not stand in for its check.",
+        "Arauto यह Meta के साथ पहले ही जाँच चुका है: निशान उसकी जाँच की जगह नहीं लेता।",
+    ),
+    (
+        "You said this is done. Arauto cannot check it.",
+        "आपने कहा कि यह हो गया है। Arauto इसे जाँच नहीं सकता।",
+    ),
+    (
+        "The Messaging account belongs to this business portfolio.",
+        "मैसेजिंग अकाउंट इसी बिज़नेस पोर्टफ़ोलियो का है।",
+    ),
+    (
+        "This Messaging account belongs to another business portfolio: check mission 1 or 3.",
+        "यह मैसेजिंग अकाउंट किसी दूसरे बिज़नेस पोर्टफ़ोलियो का है: मिशन 1 या 3 जाँचें।",
+    ),
+    ("Found: the app {name}.", "मिला: ऐप {name}।"),
+    (
+        "Meta accepted the app secret.",
+        "Meta ने ऐप की गुप्त कुंजी स्वीकार कर ली।",
+    ),
+    (
+        "Meta accepted the key: it does not expire and has the two permissions Arauto needs.",
+        "Meta ने कुंजी स्वीकार कर ली: यह कभी समाप्त नहीं होती और इसमें Arauto की ज़रूरत की दोनों अनुमतियाँ हैं।",
+    ),
+    (
+        "Meta accepted the key. It also has the permission business_management, which Arauto does not need: you may make it again without it.",
+        "Meta ने कुंजी स्वीकार कर ली। इसमें business_management की अनुमति भी है, जिसकी Arauto को ज़रूरत नहीं: आप इसे उसके बिना दोबारा बना सकते हैं।",
+    ),
+    (
+        "Found: the Messaging account {name}.",
+        "मिला: मैसेजिंग अकाउंट {name}।",
+    ),
+    (
+        "Found: the number ending in {digits}, named {name}.",
+        "मिला: {digits} पर खत्म होने वाला नंबर, नाम {name}।",
+    ),
+    (
+        "Meta verified Arauto's address.",
+        "Meta ने Arauto का पता सत्यापित कर लिया।",
+    ),
+    (
+        "The app receives the events of this Messaging account.",
+        "ऐप को इस मैसेजिंग अकाउंट की इवेंट मिलती हैं।",
+    ),
+    (
+        "Arauto received a signed event from Meta: the app secret and the address work.",
+        "Arauto को Meta से हस्ताक्षरित इवेंट मिला: ऐप की गुप्त कुंजी और पता काम कर रहे हैं।",
+    ),
+    (
+        "The display name is set ({status}).",
+        "डिस्प्ले नाम सेट है ({status})।",
+    ),
+    (
+        "The display name is set and Meta has not approved it yet ({status}). It can go on: Meta reviews it later.",
+        "डिस्प्ले नाम सेट है और Meta ने उसे अभी मंज़ूर नहीं किया ({status})। आप आगे बढ़ सकते हैं: Meta उसे बाद में जाँचेगा।",
+    ),
+    ("The business is verified.", "कंपनी सत्यापित है।"),
+    ("Paste the {field} first.", "पहले {field} फ़ील्ड पेस्ट करें।"),
+    (
+        "Checked after the step \"{step}\".",
+        "\"{step}\" चरण के बाद जाँचा गया।",
+    ),
+    (
+        "Meta does not show this to Arauto. Tick it when it is done.",
+        "Meta यह Arauto को नहीं दिखाता। पूरा होने पर निशान लगाएँ।",
+    ),
+    (
+        "Arauto has not received a signed event yet. In Meta's webhook settings, press Test beside the field messages.",
+        "Arauto को अभी तक कोई हस्ताक्षरित इवेंट नहीं मिला। Meta की वेबहुक सेटिंग में messages फ़ील्ड के बगल में Test दबाएँ।",
+    ),
+    (
+        "An ID has only digits. Copy it again from Meta's screen.",
+        "ID में सिर्फ़ अंक होते हैं। उसे Meta की स्क्रीन से दोबारा कॉपी करें।",
+    ),
+    (
+        "This looks like a key, not an ID. Clear it and paste it only in the field {field}.",
+        "यह कुंजी जैसा लगता है, ID जैसा नहीं। इसे मिटाएँ और सिर्फ़ {field} फ़ील्ड में पेस्ट करें।",
+    ),
+    (
+        "This looks like an ID, not a key. Paste it in the field {field}.",
+        "यह ID जैसा लगता है, कुंजी जैसा नहीं। इसे {field} फ़ील्ड में पेस्ट करें।",
+    ),
+    (
+        "This does not look like Meta's access key. Copy the whole key again.",
+        "यह Meta की एक्सेस कुंजी जैसा नहीं लगता। पूरी कुंजी दोबारा कॉपी करें।",
+    ),
+    (
+        "This does not look like an app secret. Copy it again from the app's basic settings.",
+        "यह ऐप की गुप्त कुंजी जैसा नहीं लगता। इसे ऐप की बेसिक सेटिंग से दोबारा कॉपी करें।",
+    ),
+    (
+        "The same ID is in two fields. Each field takes its own ID: check the {field}.",
+        "एक ही ID दो फ़ील्ड में है। हर फ़ील्ड में उसकी अपनी ID जाती है: {field} फ़ील्ड जाँचें।",
+    ),
+    (
+        "Meta refused the app ID and the app secret together. Copy the app secret again from the app's basic settings, and check the App ID.",
+        "Meta ने ऐप ID और ऐप की गुप्त कुंजी को साथ में अस्वीकार कर दिया। गुप्त कुंजी को ऐप की बेसिक सेटिंग से दोबारा कॉपी करें और ऐप ID जाँचें।",
+    ),
+    (
+        "Meta refused the key: it was revoked, has expired or was not copied whole. Make a new key for the system user and paste it again.",
+        "Meta ने कुंजी अस्वीकार कर दी: वह रद्द हो गई है, समाप्त हो गई है या पूरी कॉपी नहीं हुई। सिस्टम यूज़र के लिए नई कुंजी बनाएँ और दोबारा पेस्ट करें।",
+    ),
+    (
+        "This is a temporary key: it stops working soon. Make the key of the system user with the expiration set to never.",
+        "यह अस्थायी कुंजी है: यह जल्दी ही काम करना बंद कर देगी। सिस्टम यूज़र की कुंजी बनाएँ और समाप्ति Never पर रखें।",
+    ),
+    (
+        "This key is not of a system user. Make the key in the screen of the system user.",
+        "यह कुंजी किसी सिस्टम यूज़र की नहीं है। कुंजी सिस्टम यूज़र की स्क्रीन में बनाएँ।",
+    ),
+    (
+        "This key was made for another app. Make it again and choose the app of the App ID.",
+        "यह कुंजी किसी दूसरे ऐप के लिए बनी थी। इसे दोबारा बनाएँ और ऐप ID वाला ऐप चुनें।",
+    ),
+    (
+        "This key cannot send messages. Tick the permission whatsapp_business_messaging and make the key again.",
+        "यह कुंजी संदेश नहीं भेज सकती। whatsapp_business_messaging अनुमति पर निशान लगाएँ और कुंजी दोबारा बनाएँ।",
+    ),
+    (
+        "This key cannot read the account. Tick the permission whatsapp_business_management and make the key again.",
+        "यह कुंजी अकाउंट नहीं पढ़ सकती। whatsapp_business_management अनुमति पर निशान लगाएँ और कुंजी दोबारा बनाएँ।",
+    ),
+    (
+        "Meta says the key lacks a permission for this. Check that the system user has the app and both accounts, then make the key again.",
+        "Meta कहता है कि इसके लिए कुंजी में कोई अनुमति नहीं है। जाँचें कि सिस्टम यूज़र के पास ऐप और दोनों अकाउंट हैं, फिर कुंजी दोबारा बनाएँ।",
+    ),
+    (
+        "Meta does not know this ID, or the key cannot see it: check that you copied the {field}.",
+        "Meta इस ID को नहीं जानता, या कुंजी इसे देख नहीं सकती: जाँचें कि आपने {field} फ़ील्ड कॉपी किया है।",
+    ),
+    (
+        "The system user has no access to the WhatsApp account: in Business settings, give it both the WhatsApp account and the Messaging account, then check again.",
+        "सिस्टम यूज़र के पास WhatsApp अकाउंट की पहुँच नहीं है: बिज़नेस सेटिंग में उसे WhatsApp अकाउंट और मैसेजिंग अकाउंट दोनों दें, फिर दोबारा जाँचें।",
+    ),
+    (
+        "This phone number ID is not in this Messaging account. Copy the Phone number ID from the same API Setup screen.",
+        "यह फ़ोन नंबर ID इस मैसेजिंग अकाउंट में नहीं है। फ़ोन नंबर ID उसी API Setup स्क्रीन से कॉपी करें।",
+    ),
+    (
+        "Meta has not verified Arauto's address yet. Check the address, make a new verify value (it lasts {minutes} minutes), paste it, and press Verify and save in Meta.",
+        "Meta ने अभी Arauto का पता सत्यापित नहीं किया। पता जाँचें, नया सत्यापन मान बनाएँ (यह {minutes} मिनट चलता है), उसे पेस्ट करें और Meta में Verify and save दबाएँ।",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet. Press Subscribe the app.",
+        "ऐप को अभी इस मैसेजिंग अकाउंट की इवेंट नहीं मिल रही हैं। \"ऐप को सब्सक्राइब करें\" दबाएँ।",
+    ),
+    (
+        "Meta declined the display name. Choose another name in WhatsApp Manager.",
+        "Meta ने डिस्प्ले नाम अस्वीकार कर दिया। WhatsApp Manager में कोई दूसरा नाम चुनें।",
+    ),
+    (
+        "The business is not verified yet ({status}).",
+        "कंपनी अभी सत्यापित नहीं है ({status})।",
+    ),
+    (
+        "Meta is blocking this for now, for a policy reason. See the alerts of the account in Meta's Business settings.",
+        "Meta अभी नीति के कारण इसे रोक रहा है। Meta की बिज़नेस सेटिंग में अकाउंट के अलर्ट देखें।",
+    ),
+    (
+        "Meta asked Arauto to wait. Try again in a few minutes.",
+        "Meta ने Arauto से इंतज़ार करने को कहा। कुछ मिनट बाद दोबारा कोशिश करें।",
+    ),
+    (
+        "Meta had a problem answering. Try again in a few minutes.",
+        "Meta को जवाब देने में समस्या हुई। कुछ मिनट बाद दोबारा कोशिश करें।",
+    ),
+    (
+        "Meta refused it (code {code}).",
+        "Meta ने इसे अस्वीकार कर दिया (कोड {code})।",
+    ),
+    (
+        "Arauto could not reach Meta. Check the internet connection of the server and try again.",
+        "Arauto Meta तक नहीं पहुँच सका। सर्वर का इंटरनेट कनेक्शन जाँचें और दोबारा कोशिश करें।",
+    ),
+    ("Meta found the app.", "Meta को ऐप मिल गया।"),
+    (
+        "Meta found the Messaging account.",
+        "Meta को मैसेजिंग अकाउंट मिल गया।",
+    ),
+    (
+        "Meta found the phone number in the Messaging account.",
+        "Meta को मैसेजिंग अकाउंट में फ़ोन नंबर मिल गया।",
+    ),
+    ("The display name is set.", "डिस्प्ले नाम सेट है।"),
+    (
+        "The display name is set and Meta has not approved it yet. It can go on: Meta reviews it later.",
+        "डिस्प्ले नाम सेट है और Meta ने उसे अभी मंज़ूर नहीं किया। आप आगे बढ़ सकते हैं: Meta उसे बाद में जाँचेगा।",
+    ),
+    (
+        "The business is not verified yet.",
+        "कंपनी अभी सत्यापित नहीं है।",
+    ),
+    (
+        "Meta refused it. Check again in a moment.",
+        "Meta ने इसे अस्वीकार कर दिया। थोड़ी देर बाद दोबारा जाँचें।",
+    ),
+    (
+        "Checked after an earlier mission.",
+        "पिछले मिशन के बाद जाँचा गया।",
+    ),
+    ("Business portfolio ID", "बिज़नेस पोर्टफ़ोलियो ID"),
+    ("App ID", "ऐप ID"),
+    (
+        "Messaging account ID (formerly WhatsApp Business Account ID)",
+        "मैसेजिंग अकाउंट ID (पहले WhatsApp Business अकाउंट ID)",
+    ),
+    ("Phone number ID", "फ़ोन नंबर ID"),
+    ("The business portfolio", "बिज़नेस पोर्टफ़ोलियो"),
+    ("The app", "ऐप"),
+    ("The app secret", "ऐप की गुप्त कुंजी"),
+    ("The access key of Arauto", "Arauto की एक्सेस कुंजी"),
+    ("The Messaging account", "मैसेजिंग अकाउंट"),
+    ("The phone number", "फ़ोन नंबर"),
+    ("The separate key for templates", "टेम्पलेट के लिए अलग कुंजी"),
+    ("The webhook address", "वेबहुक का पता"),
+    (
+        "The app receives the account's events",
+        "ऐप को अकाउंट की इवेंट मिलती हैं",
+    ),
+    ("A signed test event", "एक हस्ताक्षरित टेस्ट इवेंट"),
+    ("A payment method", "भुगतान का तरीका"),
+    ("The display name", "डिस्प्ले नाम"),
+    ("The app in Live mode", "Live मोड में ऐप"),
+    ("The business verification", "कंपनी का सत्यापन"),
+    ("Meta access token", "Meta एक्सेस टोकन"),
+    ("App secret", "ऐप की गुप्त कुंजी"),
+    ("ID", "ID"),
+    ("an earlier mission", "पिछला मिशन"),
+    ("Where", "कहाँ"),
+    ("(opens Meta in a new tab)", "(Meta को नए टैब में खोलता है)"),
+    ("What to copy", "क्या कॉपी करें"),
+    ("This screen looks different?", "यह स्क्रीन अलग दिख रही है?"),
+    ("What it is", "यह क्या है"),
+    ("What it looks like", "यह कैसा दिखता है"),
+    ("Meta's page", "Meta का पेज"),
+    ("Read it at Meta", "Meta पर पढ़ें"),
+    (
+        "Meta moves its screens from time to time. The value is the same wherever it is: paste it and Check tells you if it is right.",
+        "Meta समय-समय पर अपनी स्क्रीन बदलता रहता है। मान हर जगह एक ही है: उसे पेस्ट करें और जाँचें बता देगा कि वह सही है या नहीं।",
+    ),
+    ("Screens checked on", "स्क्रीन जाँची गईं"),
+    ("Meta's page for this step", "इस चरण के लिए Meta का पेज"),
+    ("on Meta:", "Meta पर:"),
+    (
+        "{label} set {set} · Meta accepted it {ok}",
+        "{label} सेट किया गया {set} · Meta ने स्वीकार किया {ok}",
+    ),
+    ("{label} set {set}", "{label} सेट किया गया {set}"),
+    ("Replace", "बदलें"),
+    (
+        "Arauto never shows it again, not even to you.",
+        "Arauto इसे दोबारा कभी नहीं दिखाता, आपको भी नहीं।",
+    ),
+    ("Save and check", "सेव करें और जाँचें"),
+    ("Paste it only here.", "इसे सिर्फ़ यहीं पेस्ट करें।"),
+    (
+        "Do not send it in a chat or e-mail. Arauto keeps it sealed and never shows it again.",
+        "इसे चैट या ईमेल में न भेजें। Arauto इसे सील करके रखता है और दोबारा कभी नहीं दिखाता।",
+    ),
+    (
+        "Saved. Checked after mission 4, with the key.",
+        "सेव हो गया। मिशन 4 के बाद कुंजी के साथ जाँचा गया।",
+    ),
+    ("Paste them in Arauto", "इन्हें Arauto में पेस्ट करें"),
+    ("Paste it in Arauto", "इसे Arauto में पेस्ट करें"),
+    ("Check with Meta", "Meta से जाँचें"),
+    (
+        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto आपको 18 छोटे मिशनों में Meta के ज़रिए ले जाता है। हर मिशन Meta की सटीक स्क्रीन खोलता है, बताता है कि क्या कॉपी करना है और कहाँ पेस्ट करना है, और तुरंत जाँच लेता है।",
+    ),
+    ("You need", "आपको चाहिए"),
+    (
+        "Admin access to your company's business portfolio on Meta (Facebook).",
+        "Meta (Facebook) पर आपकी कंपनी के बिज़नेस पोर्टफ़ोलियो की एडमिन पहुँच।",
+    ),
+    (
+        "A computer: Meta's screens are easier there.",
+        "एक कंप्यूटर: Meta की स्क्रीन उस पर आसान होती हैं।",
+    ),
+    (
+        "Your own phone, for the test message (mission 8).",
+        "आपका अपना फ़ोन, टेस्ट संदेश के लिए (मिशन 8)।",
+    ),
+    (
+        "Only for the last stage: the phone of the number you will move.",
+        "सिर्फ़ आख़िरी चरण के लिए: उस नंबर का फ़ोन जिसे आप बदलने वाले हैं।",
+    ),
+    (
+        "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
+        "आप किसी भी मिशन पर रुक सकते हैं। Arauto आपका किया हुआ रखता है, और आप या कोई दूसरा एडमिन पहले अधूरे मिशन से आगे बढ़ सकता है।",
+    ),
+    ("Only digits, about 15 of them.", "सिर्फ़ अंक, लगभग 15।"),
+    ("Open Business info", "कंपनी की जानकारी खोलें"),
+    (
+        "Sign in with the account that is admin of the company.",
+        "उस अकाउंट से साइन इन करें जो कंपनी का एडमिन है।",
+    ),
+    (
+        "In the menu on the left: {a} → {b}.",
+        "बाईं ओर के मेनू में: {a} → {b}।",
+    ),
+    ("Meta|Settings", "Settings"),
+    ("Meta|Business info", "Business info"),
+    ("Field on Meta", "Meta पर फ़ील्ड"),
+    ("Meta|Business portfolio ID", "Business portfolio ID"),
+    ("Where on the screen", "स्क्रीन पर कहाँ है"),
+    (
+        "Under the company name, at the top of the page.",
+        "कंपनी के नाम के नीचे, पेज के ऊपर।",
+    ),
+    ("Looks like", "यह कैसा दिखता है"),
+    (
+        "The number Meta gives your company's account. Your app and your WhatsApp numbers belong to it.",
+        "वह नंबर जो Meta आपकी कंपनी के अकाउंट को देता है। आपका ऐप और आपके WhatsApp नंबर उसी के हैं।",
+    ),
+    (
+        "Digits only. Shown with the words “Business portfolio ID”.",
+        "सिर्फ़ अंक। \"Business portfolio ID\" शब्दों के साथ दिखता है।",
+    ),
+    (
+        "Create a new app even if your company already has one. An app sends its WhatsApp events to one address only: pointing an app of another system at Arauto would cut that system off.",
+        "नया ऐप बनाएँ, चाहे आपकी कंपनी के पास पहले से एक हो। एक ऐप अपनी WhatsApp इवेंट सिर्फ़ एक पते पर भेजता है: किसी दूसरे सिस्टम के ऐप को Arauto की ओर मोड़ने से वह सिस्टम कट जाएगा।",
+    ),
+    ("Open Create app", "ऐप बनाएँ खोलें"),
+    (
+        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
+        "{a}: एक नाम (जैसे \"Arauto\") और अपना ईमेल लिखें। {b}।",
+    ),
+    ("Meta|App details", "App details"),
+    ("Meta|Next", "Next"),
+    ("{a}: choose {b}. {c}.", "{a}: {b} चुनें। {c}।"),
+    ("Meta|Use cases", "Use cases"),
+    (
+        "Meta|Connect with customers through WhatsApp",
+        "Connect with customers through WhatsApp",
+    ),
+    (
+        "{a}: choose your company's portfolio (the one of mission 1). {b}.",
+        "{a}: अपनी कंपनी का पोर्टफ़ोलियो चुनें (मिशन 1 वाला)। {b}।",
+    ),
+    ("Meta|Business", "Business"),
+    (
+        "{a}: Meta lists business verification and App Review. You do not need to send App Review to use your own number. {b}.",
+        "{a}: Meta कंपनी का सत्यापन और App Review की सूची दिखाता है। अपना नंबर इस्तेमाल करने के लिए आपको App Review भेजने की ज़रूरत नहीं। {b}।",
+    ),
+    ("Meta|Requirements", "Requirements"),
+    ("{a} → {b}.", "{a} → {b}।"),
+    ("Meta|Overview", "Overview"),
+    ("Meta|Create app", "Create app"),
+    ("Meta|App ID", "App ID"),
+    (
+        "{a} → {b}, first field at the top.",
+        "{a} → {b}, ऊपर का पहला फ़ील्ड।",
+    ),
+    ("Meta|App settings", "App settings"),
+    ("Meta|Basic", "Basic"),
+    (
+        "The number of the app you just created. Arauto talks to Meta in the name of this app.",
+        "आपके अभी बनाए ऐप का नंबर। Arauto इसी ऐप के नाम पर Meta से बात करता है।",
+    ),
+    (
+        "Digits only. Also on the app's card in My Apps, as “App ID”.",
+        "सिर्फ़ अंक। My Apps में ऐप के कार्ड पर भी \"App ID\" के रूप में दिखता है।",
+    ),
+    ("Open the app's API Setup", "ऐप का API Setup खोलें"),
+    ("In the app: {a} → {b} → {c}.", "ऐप में: {a} → {b} → {c}।"),
+    ("Meta|Customize", "Customize"),
+    ("Meta|API Setup", "API Setup"),
+    (
+        "If Meta asks for an account, choose your company's account in {a}.",
+        "अगर Meta अकाउंट माँगे, तो {a} में अपनी कंपनी का अकाउंट चुनें।",
+    ),
+    ("Meta|Messaging account", "Messaging account"),
+    (
+        "Leave the {a} for now: that key lasts one day. The right key comes in mission 4.",
+        "{a} को अभी छोड़ दें: वह कुंजी एक दिन चलती है। सही कुंजी मिशन 4 में आती है।",
+    ),
+    ("Meta|Generate access token", "Generate access token"),
+    ("1st value on Meta", "Meta पर पहला मान"),
+    ("Meta|Messaging account ID", "Messaging account ID"),
+    (
+        "(formerly WhatsApp Business Account ID)",
+        "(पहले WhatsApp Business अकाउंट ID)",
+    ),
+    ("2nd value on Meta", "Meta पर दूसरा मान"),
+    (
+        "{a}, under the test number in {b}",
+        "{a}, {b} में टेस्ट नंबर के नीचे",
+    ),
+    ("Meta|Phone number ID", "Phone number ID"),
+    ("Meta|From", "From"),
+    (
+        "Both are only digits. They are different numbers: do not swap them.",
+        "दोनों में सिर्फ़ अंक हैं। ये अलग-अलग नंबर हैं: इन्हें आपस में न बदलें।",
+    ),
+    ("Messaging account ID", "मैसेजिंग अकाउंट ID"),
+    ("Test number's phone number ID", "टेस्ट नंबर की फ़ोन नंबर ID"),
+    (
+        "The account that holds your WhatsApp numbers, and the test number Meta gives every new app for free.",
+        "वह अकाउंट जिसमें आपके WhatsApp नंबर रहते हैं, और वह टेस्ट नंबर जो Meta हर नए ऐप को मुफ़्त देता है।",
+    ),
+    (
+        "Two different numbers, digits only, both on the API Setup page.",
+        "दो अलग-अलग नंबर, सिर्फ़ अंक, दोनों API Setup पेज पर।",
+    ),
+    ("Open System users", "सिस्टम यूज़र खोलें"),
+    (
+        "{a} → {b} → {c}: name it {name}, role {d}.",
+        "{a} → {b} → {c}: उसका नाम {name} रखें, भूमिका {d}।",
+    ),
+    ("Meta|System users", "System users"),
+    ("Meta|Add", "Add"),
+    ("Meta|Employee", "Employee"),
+    (
+        "Select it → {a}: the app of mission 2 with {b}; then both accounts, each with {c}: the one under {d} and the one under {e}.",
+        "उसे चुनें → {a}: मिशन 2 का ऐप {b} के साथ; फिर दोनों अकाउंट, हर एक {c} के साथ: एक {d} में और एक {e} में।",
+    ),
+    ("Meta|Assign assets", "Assign assets"),
+    ("Meta|Manage app", "Manage app"),
+    ("Meta|Full control", "Full control"),
+    ("Meta group|WhatsApp accounts", "WhatsApp accounts"),
+    ("Meta group|Messaging accounts", "Messaging accounts"),
+    (
+        "{a}: choose the app; expiry Never; tick {send} and {manage}. {a}.",
+        "{a}: ऐप चुनें; समाप्ति Never; {send} और {manage} पर निशान लगाएँ। {a}।",
+    ),
+    ("Meta|Generate token", "Generate token"),
+    ("Value on Meta", "Meta पर मान"),
+    (
+        "The key Meta shows once, in the window, right after Generate token.",
+        "वह कुंजी जो Meta Generate token के तुरंत बाद विंडो में सिर्फ़ एक बार दिखाता है।",
+    ),
+    (
+        "A long text of letters and digits, hundreds of characters.",
+        "अक्षरों और अंकों का लंबा टेक्स्ट, सैकड़ों वर्ण।",
+    ),
+    ("the key from Generate token", "Generate token से मिली कुंजी"),
+    ("Mission {n}:", "मिशन {n}:"),
+    ("Check again", "दोबारा जाँचें"),
+    (
+        "A permanent key of a “system user”: a user of your company that is a program, not a person.",
+        "\"सिस्टम यूज़र\" की स्थायी कुंजी: आपकी कंपनी का एक यूज़र जो इंसान नहीं, एक प्रोग्राम है।",
+    ),
+    (
+        "A long text. The key of the API Setup page is a different, temporary one.",
+        "एक लंबा टेक्स्ट। API Setup पेज की कुंजी अलग और अस्थायी होती है।",
+    ),
+    ("Open the app's Basic settings", "ऐप की बेसिक सेटिंग खोलें"),
+    (
+        "{a} → {b}. Meta asks for your Facebook password.",
+        "{a} → {b}। Meta आपका Facebook पासवर्ड माँगता है।",
+    ),
+    ("Meta|App secret", "App secret"),
+    ("Meta|Show", "Show"),
+    (
+        "Beside App ID, at the top of Basic.",
+        "App ID के बगल में, Basic के ऊपर।",
+    ),
+    (
+        "32 letters and digits (0–9, a–f).",
+        "32 अक्षर और अंक (0–9, a–f)।",
+    ),
+    (
+        "Meta signs every message it sends Arauto with this secret. Arauto refuses anything not signed with it.",
+        "Meta Arauto को भेजे हर संदेश पर इस गुप्त कुंजी से हस्ताक्षर करता है। Arauto उन सबको ठुकरा देता है जिन पर यह हस्ताक्षर नहीं होता।",
+    ),
+    (
+        "32 characters, hidden until you click Show.",
+        "32 वर्ण, Show दबाने तक छिपे रहते हैं।",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
+        "यह कुंजी Arauto के लिए नहीं है। Arauto सिर्फ़ टेम्पलेट भेजता है; उन्हें आपका कोई दूसरा सिस्टम बनाता है, और उसे अपनी कुंजी चाहिए। Arauto में उसके लिए कोई फ़ील्ड नहीं है।",
+    ),
+    (
+        "{a} → {b}: another system user, with another name.",
+        "{a} → {b}: दूसरा सिस्टम यूज़र, दूसरे नाम के साथ।",
+    ),
+    (
+        "{a}: the same accounts, with {b}.",
+        "{a}: वही अकाउंट, {b} के साथ।",
+    ),
+    (
+        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
+        "{a}: सिर्फ़ {manage}। {send} को बंद रखें: वह सिस्टम टेम्पलेट बनाता है, भेजता नहीं।",
+    ),
+    (
+        "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
+        "वह कुंजी उस सिस्टम की टीम को उसी तरीके से दें जैसा वे कहें। उसे कभी Arauto में पेस्ट न करें।",
+    ),
+    ("When it is done", "पूरा होने पर"),
+    (
+        "I made it and gave it to the team of the templates system",
+        "मैंने इसे बनाया और टेम्पलेट सिस्टम की टीम को दे दिया",
+    ),
+    (
+        "Arauto cannot see this key: your tick is what it keeps.",
+        "Arauto यह कुंजी नहीं देख सकता: वह सिर्फ़ आपका निशान रखता है।",
+    ),
+    (
+        "Two keys, two systems: if one leaks, the other still holds.",
+        "दो कुंजियाँ, दो सिस्टम: एक लीक हो जाए तो दूसरी सुरक्षित रहती है।",
+    ),
+    (
+        "The same kind of long key as in mission 4.",
+        "मिशन 4 जैसी ही लंबी कुंजी।",
+    ),
+    ("Copy", "कॉपी करें"),
+    ("Open the app's Configuration", "ऐप का Configuration खोलें"),
+    ("{a} → {b} → {c}.", "{a} → {b} → {c}।"),
+    ("Meta|Configuration", "Configuration"),
+    (
+        "Paste the two values below in {a} and {b}, then {c}.",
+        "नीचे के दोनों मान {a} और {b} में पेस्ट करें, फिर {c}।",
+    ),
+    ("Meta|Callback URL", "Callback URL"),
+    ("Meta|Verify token", "Verify token"),
+    ("Meta|Verify and save", "Verify and save"),
+    (
+        "In the list that appears, subscribe {field}, then click {a} on its line.",
+        "दिखने वाली सूची में {field} को सब्सक्राइब करें, फिर उसकी पंक्ति में {a} दबाएँ।",
+    ),
+    ("Meta|Test", "Test"),
+    ("Copy into Meta", "Meta में कॉपी करें"),
+    (
+        "The hub has no address for Meta yet. Who installed Arauto sets ARAUTO_LISTEN_WEBHOOK and ARAUTO_WEBHOOK_URL on the hub's server.",
+        "हब के पास अभी Meta के लिए कोई पता नहीं है। जिसने Arauto इंस्टॉल किया है, वह हब के सर्वर पर ARAUTO_LISTEN_WEBHOOK और ARAUTO_WEBHOOK_URL सेट करे।",
+    ),
+    (
+        "The verify value works for {left} more, once.",
+        "सत्यापन मान {left} और चलेगा, सिर्फ़ एक बार।",
+    ),
+    (
+        "A verify value was made and is shown only once. If you did not paste it in Meta, make another.",
+        "एक सत्यापन मान बना है और सिर्फ़ एक बार दिखता है। अगर आपने उसे Meta में पेस्ट नहीं किया, तो दूसरा बनाएँ।",
+    ),
+    ("Make a verify value", "सत्यापन मान बनाएँ"),
+    (
+        "Waiting for Meta to check the address…",
+        "Meta के पता जाँचने की प्रतीक्षा…",
+    ),
+    (
+        "The app does not receive the account's events yet.",
+        "ऐप को अभी अकाउंट की इवेंट नहीं मिल रही हैं।",
+    ),
+    (
+        "Waiting for Meta's test event (step 3 above).",
+        "Meta के टेस्ट इवेंट की प्रतीक्षा (ऊपर चरण 3)।",
+    ),
+    ("Subscribe the app", "ऐप को सब्सक्राइब करें"),
+    (
+        "The webhook is the address where Meta delivers the messages people send to your number, and the delivery news of what Arauto sends.",
+        "वेबहुक वह पता है जहाँ Meta लोगों के आपके नंबर पर भेजे संदेश और Arauto के भेजे संदेशों की डिलीवरी की खबरें पहुँचाता है।",
+    ),
+    (
+        "An https address of your hub, and the field messages.",
+        "आपके हब का https पता, और messages फ़ील्ड।",
+    ),
+    (
+        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
+        "टेस्ट संदेश Arauto के अगले संस्करण में, भेजने के साथ आएगा। अगले मिशन जारी रखें: किसी को भी इसकी ज़रूरत नहीं।",
+    ),
+    (
+        "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
+        "Meta बातचीत शुरू करने वाले संदेशों के पैसे लेता है। भुगतान के तरीके के बिना Meta उन्हें ठुकरा देता है।",
+    ),
+    (
+        "Open the accounts in Business settings",
+        "बिज़नेस सेटिंग में अकाउंट खोलें",
+    ),
+    (
+        "{a} → {b} → the account of mission 3.",
+        "{a} → {b} → मिशन 3 का अकाउंट।",
+    ),
+    ("Meta|Messaging accounts", "Messaging accounts"),
+    (
+        "In the panel on the right: {a} → {b}.",
+        "दाईं ओर के पैनल में: {a} → {b}।",
+    ),
+    ("Meta|Payment method", "Payment method"),
+    ("Meta|Payment settings", "Payment settings"),
+    ("I added a payment method", "मैंने भुगतान का तरीका जोड़ दिया"),
+    (
+        "Arauto cannot read it from Meta: your tick is what it keeps.",
+        "Arauto इसे Meta से नहीं पढ़ सकता: वह सिर्फ़ आपका निशान रखता है।",
+    ),
+    (
+        "The payment method belongs to the Messaging account, not to your ads.",
+        "भुगतान का तरीका मैसेजिंग अकाउंट का होता है, आपके विज्ञापनों का नहीं।",
+    ),
+    (
+        "A card or another method, in the account's panel.",
+        "कार्ड या कोई और तरीका, अकाउंट के पैनल में।",
+    ),
+    (
+        "While the app is in development, Meta's test works but some real messages do not reach Arauto. Publishing your own app needs no review by Meta.",
+        "जब तक ऐप डेवलपमेंट में है, Meta का टेस्ट काम करता है, लेकिन कुछ असली संदेश Arauto तक नहीं पहुँचते। अपना ऐप पब्लिश करने के लिए Meta की समीक्षा नहीं चाहिए।",
+    ),
+    (
+        "{a} → {b}: fill {c} (your company's privacy page) and {d}. {e}.",
+        "{a} → {b}: {c} (आपकी कंपनी का प्राइवेसी पेज) और {d} भरें। {e}।",
+    ),
+    ("Meta|Privacy Policy URL", "Privacy Policy URL"),
+    ("Meta|Category", "Category"),
+    ("Meta|Save changes", "Save changes"),
+    ("Meta|Publish", "Publish"),
+    (
+        "Done when {a} shows the app with {b}.",
+        "पूरा तब होता है जब {a} ऐप को {b} के साथ दिखाए।",
+    ),
+    ("Meta|My Apps", "My Apps"),
+    ("Meta|Mode: Live", "Mode: Live"),
+    (
+        "The app is published (Mode: Live)",
+        "ऐप पब्लिश हो गया है (Mode: Live)",
+    ),
+    (
+        "Arauto cannot read this from Meta. The first real message, in the last mission, proves it.",
+        "Arauto इसे Meta से नहीं पढ़ सकता। आख़िरी मिशन में पहला असली संदेश इसे साबित करता है।",
+    ),
+    (
+        "In development, an app is only for its makers; published, it serves real people.",
+        "डेवलपमेंट में ऐप सिर्फ़ उसे बनाने वालों के लिए होता है; पब्लिश होने पर वह असली लोगों को सेवा देता है।",
+    ),
+    (
+        "On the app's card in My Apps: “Mode: Live”.",
+        "My Apps में ऐप के कार्ड पर: \"Mode: Live\"।",
+    ),
+    (
+        "You type the display name when you add the campaign number (mission 16). Choose it now, following Meta's rules, so Meta accepts it.",
+        "कैंपेन का नंबर जोड़ते समय (मिशन 16) आप डिस्प्ले नाम लिखते हैं। उसे अभी चुनें, Meta के नियमों के अनुसार, ताकि Meta उसे स्वीकार करे।",
+    ),
+    ("Open Meta's name rules", "Meta के नाम के नियम खोलें"),
+    (
+        "The name must be your company's, or clearly tied to it.",
+        "नाम आपकी कंपनी का होना चाहिए, या साफ़ तौर पर उससे जुड़ा हो।",
+    ),
+    (
+        "Later, to change it: {a} → {b} → the number → {c} → {d} → {e}.",
+        "बाद में बदलने के लिए: {a} → {b} → नंबर → {c} → {d} → {e}।",
+    ),
+    ("Meta|WhatsApp Manager", "WhatsApp Manager"),
+    ("Meta|Phone numbers", "Phone numbers"),
+    ("Meta|Profile", "Profile"),
+    ("Meta|Display name", "Display name"),
+    ("Meta|Edit", "Edit"),
+    ("I chose the name", "मैंने नाम चुन लिया"),
+    (
+        "Arauto reads the name and Meta's review from Meta after mission 16.",
+        "Arauto मिशन 16 के बाद Meta से नाम और समीक्षा पढ़ता है।",
+    ),
+    (
+        "The name at the top of the chat on people's phones.",
+        "लोगों के फ़ोन पर चैट के ऊपर दिखने वाला नाम।",
+    ),
+    ("Your company's name.", "आपकी कंपनी का नाम।"),
+    ("What Meta says", "Meta क्या कहता है"),
+    (
+        "Not verified, you can go on: until it is verified, Meta lets you write to 250 people a day.",
+        "सत्यापित न होने पर भी आप आगे बढ़ सकते हैं: सत्यापित होने तक Meta आपको रोज़ 250 लोगों को लिखने देता है।",
+    ),
+    (
+        "Open Authorizations and verifications",
+        "Authorizations and verifications खोलें",
+    ),
+    (
+        "Meta|Authorizations and verifications",
+        "Authorizations and verifications",
+    ),
+    (
+        "Follow Meta's steps. Meta reviews it; Arauto reads the result.",
+        "Meta के चरणों का पालन करें। Meta समीक्षा करता है; Arauto नतीजा पढ़ता है।",
+    ),
+    ("I sent it for verification", "मैंने इसे सत्यापन के लिए भेज दिया"),
+    (
+        "Arauto reads Meta's answer when you check again.",
+        "जब आप दोबारा जाँचते हैं, Arauto Meta का जवाब पढ़ता है।",
+    ),
+    (
+        "Meta's check that your company exists. It raises how many people you can write to per day.",
+        "Meta की जाँच कि आपकी कंपनी मौजूद है। इससे बढ़ता है कि आप रोज़ कितने लोगों को लिख सकते हैं।",
+    ),
+    (
+        "A status: verified, in review or not verified.",
+        "एक स्थिति: सत्यापित, समीक्षा में, या सत्यापित नहीं।",
+    ),
+    ("Stages", "चरण"),
+    ("Missions", "मिशन"),
+    (
+        "Mission {n}: {goal} · {state}",
+        "मिशन {n}: {goal} · {state}",
+    ),
+    ("done", "हो गया"),
+    ("current", "मौजूदा"),
+    ("left", "बाकी"),
+    (
+        "{n} missions in {stages} stages",
+        "{stages} चरणों में {n} मिशन",
+    ),
+    ("Mission {n} of {all}", "{all} में से मिशन {n}"),
+    ("{done} done · {left} left", "{done} हो गए · {left} बाकी"),
+    ("Stop here", "यहीं रुकें"),
+    ("Start", "शुरू करें"),
+    (
+        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
+        "मिशन 13 से 18 Arauto के अगले संस्करण के साथ आएँगे। आपका किया हुआ सुरक्षित रहता है।",
+    ),
+    ("See the list", "सूची देखें"),
+    ("Next mission", "अगला मिशन"),
+    (
+        "The next mission opens when this one is done.",
+        "यह मिशन पूरा होने पर अगला मिशन खुलेगा।",
+    ),
+    (
+        "Connect WhatsApp (official · Meta)",
+        "WhatsApp कनेक्ट करें (आधिकारिक · Meta)",
+    ),
+    (
+        "Close: your progress is kept",
+        "बंद करें: आपकी प्रगति सुरक्षित रहती है",
+    ),
+    ("Mission {n}", "मिशन {n}"),
+    ("setting up", "सेटअप हो रहा है"),
+    ("not set", "सेट नहीं"),
+    ("Meta test number", "Meta का टेस्ट नंबर"),
+    ("official · Meta", "आधिकारिक · Meta"),
+    ("Setting up", "सेटअप हो रहा है"),
+    ("Continue setup", "सेटअप जारी रखें"),
+    // official.rs (R8)
+    (
+        "Meta did not say when this access token expires: create a permanent token (mission 4).",
+        "Meta ने नहीं बताया कि यह एक्सेस टोकन कब समाप्त होगा: एक स्थायी टोकन बनाएँ (मिशन 4)।",
+    ),
+    (
+        "The app receives the events of this Messaging account. Another app receives them too: check that Arauto's app is its own, made in mission 2.",
+        "ऐप को इस मैसेजिंग अकाउंट की इवेंट मिलती हैं। कोई दूसरा ऐप भी उन्हें पाता है: जाँचें कि Arauto का ऐप सिर्फ़ उसी का है और मिशन 2 में बना है।",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet, and another app does. Check that Arauto's app is its own, made in mission 2, then press Subscribe the app.",
+        "ऐप को अभी इस मैसेजिंग अकाउंट की इवेंट नहीं मिल रही हैं, जबकि कोई दूसरा ऐप पा रहा है। जाँचें कि Arauto का ऐप सिर्फ़ उसी का है और मिशन 2 में बना है, फिर \"ऐप को सब्सक्राइब करें\" दबाएँ।",
+    ),
+    (
+        "Subscribe the app to the Messaging account?",
+        "ऐप को मैसेजिंग अकाउंट पर सब्सक्राइब करें?",
+    ),
+    (
+        "Arauto asks Meta to send the events of this Messaging account to the app of mission 2. This changes a setting at Meta; other apps are not touched.",
+        "Arauto Meta से कहता है कि इस मैसेजिंग अकाउंट की इवेंट मिशन 2 के ऐप को भेजे। इससे Meta में एक सेटिंग बदलती है; दूसरे ऐप को छुआ नहीं जाता।",
+    ),
+    (
+        "Another app already receives the events of this Messaging account. If it is another system's, leave it: it keeps them. Arauto must use its own app, never that one.",
+        "कोई दूसरा ऐप पहले से इस मैसेजिंग अकाउंट की इवेंट पा रहा है। अगर वह किसी दूसरे सिस्टम का है, तो उसे रहने दें: वह उन्हें पाता रहेगा। Arauto को अपना ही ऐप इस्तेमाल करना चाहिए, वह वाला कभी नहीं।",
+    ),
+    (
+        "I confirm: subscribe the app of mission 2 to this Messaging account",
+        "मैं पुष्टि करता/करती हूँ: मिशन 2 के ऐप को इस मैसेजिंग अकाउंट पर सब्सक्राइब करें",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed at Meta.",
+        "पुष्टि के लिए बॉक्स पर निशान लगाएँ। Meta में कुछ नहीं बदला।",
+    ),
+    (
+        "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
+        "सिर्फ़ वही ऐप इस्तेमाल करें जो मिशन 2 में Arauto के लिए बनाया गया था। एक ऐप अपनी WhatsApp इवेंट सिर्फ़ एक पते पर भेजता है: किसी दूसरे सिस्टम के ऐप को Arauto की ओर मोड़ने से वह सिस्टम कट जाएगा।",
+    ),
 ];

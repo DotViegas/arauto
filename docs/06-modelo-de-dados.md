@@ -14,6 +14,7 @@ organizacao
  │      └── acesso ── acesso_conversa
  ├── motor ── numero ── conversa
  │               └── mensagem ── midia        (message archive)
+ │      └── engine_meta ── meta_setup_step, meta_event, meta_event_key   (official engine, proposal)
  ├── aviso                                    (outbox)
  ├── evento_motor                             (inbox)
  ├── ligacao, fio ── recado                   (conversation between Hermes)
@@ -131,6 +132,14 @@ may appear with more than one), `nome_exibido` (untrusted text), `ultima_mensage
 
 **Hidden identifier linked to a telephone chat** (24/11/2026, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md), section 10, open choice C13, proposal): the hub keeps one chat for a person whose telephone chat it has. When the engine answers that a hidden identifier (`@lid`) belongs to a telephone the hub has a chat for, the hidden identifier is recorded as one more engine identifier of that chat (one more row of `chat_engine_id`), instead of a second chat. The same is done after a sending to a telephone, when the engine offers the hidden identifier of that telephone (WAHA `GET /api/{session}/lids/pn/{phone}`; a 404 or any refusal means "not offered" and changes nothing). A pairing is recorded only from an answer of the engine, never from the text of a message. Chats already kept apart are not merged. Not guaranteed: the hub trusts the engine's table, and a wrong pairing would put two people in one chat.
 
+**The official engine** (28/11/2026, [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal; migration 0027; fact, code of 28/11/2026, covered by tests, not tried on a real Meta account). The table `engine` accepts a second kind, `meta_cloud` (`CHECK kind IN ('waha', 'meta_cloud')`), and its rule of one engine per organization becomes one per organization **and kind** (`UNIQUE (organization_id, kind)`). The columns of WAHA (`address`, `events_url`, `events_secret_enc`) are required only for WAHA and are empty for the official kind, whose secrets live in `engine_meta`; every query of WAHA names `kind = 'waha'`. Nothing in `number` changes in this part: no number uses the official engine yet.
+
+**engine_meta** (one row per official engine): the ids Meta gives, which are not secrets (`business_id`, `app_id`, `messaging_account_id`, `phone_number_id`, digits only), the Graph version of the build (`api_version`), the two long-lived secrets born at Meta sealed with the master key (`access_key_enc`, `app_secret_enc`, each with the time it was set and the time Meta last accepted it), the webhook handle sealed (`webhook_handle_enc`, so the guide can show the address again) and as a SHA-256 (`webhook_handle_digest`, how a call finds its engine), the verify value only as a SHA-256 with its deadline (`verify_digest`, `verify_until`), and the times Meta verified the address and a signed event last arrived. A changed id, key or secret clears the proofs that depended on the old value.
+
+**meta_setup_step** (the progress of the guided setup, [07](07-telas.md) T10 and [10](10-maquinas-de-estado.md) section 8): one row per step ever checked or ticked: `engine_id`, `step` (a closed list of 14: portfolio, app, app_secret, access_key, account, phone_number, template_key, webhook, app_subscribed, signed_event, payment, display_name, app_live, business_verification), `state` (pending, observed_ok, observed_failed, ticked), `result_key` (the name of a fixed sentence of the program, never a text of Meta), `checked_at`, and who ticked it and when. No secret, verify value, PIN or code is ever written to it.
+
+**meta_event** and **meta_event_key**: a call to Meta's webhook whose signature checked is stored as it came, sealed with the key of the organization (`body_enc`, `event_at`, `received_at`, `processed_at`, always empty in this part: nothing reads it yet) and kept 14 days from `received_at`, handled or not; its keyed digest (`key_digest`, of a message or of a status of a message) is kept 8 days from `seen_at`, longer than Meta retries, so a retry is one event. Both have purge rows in `retention` (14 and 8 days). The part that reads these events must replace the purge rule with process-before-purge.
+
 Hermes never states the name of the engine session. It states the alias of the number, and the hub
 resolves the engine session from the accesses of the Hermes of that device.
 
@@ -187,6 +196,8 @@ refusals of invites that nobody issued have no organization.
 
 The audit **never** contains message content, invite, credential, QR, pairing code or
 key.
+
+The official engine adds seven actions (28/11/2026, [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built): `meta.access_key_changed`, `meta.app_secret_changed`, `meta.webhook_verified` and `meta.app_subscribed` are security events; `meta.verify_value_issued`, `meta.setup_checked` and `meta.setup_ticked` are ordinary ones. A change of an id is recorded with the names of the fields only. None carries a key, a secret, a verify value, the webhook handle or a text of Meta; a check records the step and the fixed result.
 
 **chamada_ferramenta**: metadata of each call, with short retention. `aparelho_id`, `numero_id`,
 `ferramenta`, `resultado` (ok, denied, error), `duracao_ms`, `quando`.

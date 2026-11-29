@@ -22,6 +22,7 @@
 //! | [`first_access`] | The block with the start code that the hub writes in its own log until the first passkey is registered. |
 //! | [`logging`] | How the lines of the log are written: colors only on a terminal. |
 //! | [`panel`] | The panel of the admin, on a port of its own and off by default: the entry by a code of one use, the session, and the pages that show what the admin command shows. |
+//! | [`meta`] | The official WhatsApp engine, Meta's Cloud API: its guided setup, the live checks, the client of the Graph API and the listener of Meta's webhook, on a fourth port, off by default. |
 //!
 //! Time is always an `i64` of milliseconds given by the caller, who reads it from an
 //! [`arauto_protocol::clock::Clock`]. No SQL here reads the clock of the database.
@@ -44,6 +45,7 @@ pub mod join_page;
 pub mod logging;
 pub mod mark;
 pub mod media;
+pub mod meta;
 pub mod panel;
 mod peer;
 pub mod repo;

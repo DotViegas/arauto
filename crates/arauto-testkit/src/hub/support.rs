@@ -13,7 +13,7 @@ use arauto_hub::admin::{self, InitOutcome};
 use arauto_hub::channel::{self, ChannelSettings, Downloads, Hub, Options, Purposes, Running};
 use arauto_hub::config::{
     ClientIpSource, DatabaseUrl, PanelConfig, PasswordRotation, PublicUrl, ServeConfig,
-    StorageConfig,
+    StorageConfig, WebhookConfig,
 };
 use arauto_hub::db::{PoolOptions, ResolvedOrg};
 use arauto_protocol::clock::SystemClock;
@@ -91,8 +91,11 @@ pub const PANEL_HOST: &str = "localhost:8445";
 /// The origin of the panel of a test hub.
 pub const PANEL_ORIGIN: &str = "http://localhost:8445";
 
+/// The address Meta's webhook calls a test hub at. Nothing calls it from outside.
+pub const WEBHOOK_URL: &str = "https://meta-webhook.example.com";
+
 /// The configuration of a hub of `installation`, on free ports of this machine: the two
-/// every hub has, and the one of the panel.
+/// every hub has, the one of the panel and the one of Meta's webhook.
 #[must_use]
 pub fn config(installation: &Installation, client_ip: ClientIpSource) -> ServeConfig {
     let local: SocketAddr = "127.0.0.1:0".parse().unwrap();
@@ -112,6 +115,10 @@ pub fn config(installation: &Installation, client_ip: ClientIpSource) -> ServeCo
             url: PublicUrl::parse(PANEL_ORIGIN).unwrap(),
         }),
         installation_engine: None,
+        webhook: Some(WebhookConfig {
+            listen: local,
+            url: PublicUrl::parse(WEBHOOK_URL).unwrap(),
+        }),
     }
 }
 

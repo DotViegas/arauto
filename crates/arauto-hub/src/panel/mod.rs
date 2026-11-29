@@ -19,6 +19,7 @@
 //! | `POST /alerts/dismiss` | marks an alert of the band as seen, as `admin alerts --ack` does ([`actions`]) |
 //! | `/hermes/actions`, `/whatsapps/actions` | the window of every action of one line of a list ([`actions`]) |
 //! | `/hermes/whatsapp`, `/whatsapps/orders` | who gives a Hermes orders on WhatsApp ([`orders`]) |
+//! | `/whatsapps/official...` | the guided setup of the official engine, Meta's Cloud API ([`official`]) |
 //!
 //! What holds for every request:
 //!
@@ -49,6 +50,7 @@ mod html;
 mod http;
 pub mod installation;
 mod numbers;
+mod official;
 pub mod orders;
 pub mod org;
 mod pairing;
@@ -478,6 +480,9 @@ pub(crate) async fn route(
         }
         (_, "/hermes/whatsapp" | "/whatsapps/orders") => {
             orders::answer(&hub, panel, &parts, body).await
+        }
+        (_, path) if path == "/whatsapps/official" || path.starts_with("/whatsapps/official/") => {
+            official::answer(&hub, panel, &parts, body).await
         }
         (_, path) if path.starts_with("/whatsapps/") => {
             numbers::answer(&hub, panel, &parts, body).await

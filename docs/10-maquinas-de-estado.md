@@ -13,6 +13,7 @@ NUMBER      unpaired -> pairing -> connected <-> reconnecting
             detours: disconnected, number swapped, failed, removed
 NOTICE      pending -> sent -> confirmed
             exits: expired, discarded
+SETUP STEP  pending -> observed_ok | observed_failed | ticked      (official engine)
 ```
 
 Every deadline uses only the clock of the hub.
@@ -218,3 +219,21 @@ The limits of the channel, per phase and per origin, are in [14-protocolo-do-can
 section 4. The note ceilings, in [13-conversa-entre-hermes.md](13-conversa-entre-hermes.md), section 6. The
 retention periods, in [15-mvp.md](15-mvp.md), section 2. To be defined: the default retention period of
 the message archive.
+
+## 8. Step of the guided setup (official engine)
+
+**Proposal, built on 28/11/2026, covered by tests against a fake Meta, not tried on a real Meta account** ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), [07](07-telas.md) T10). One row per step that was ever checked or ticked, in the table `meta_setup_step` ([06](06-modelo-de-dados.md), section 4). The 14 steps are: portfolio, app, app secret, access key, account, phone number, template key, webhook, app subscribed, signed event, payment, display name, app live, business verification.
+
+| From | To | Who triggers it |
+|---|---|---|
+| (no row) | **pending** | The first check or tick of the step, when the check could not be made (a value of an earlier step is missing, or Meta did not answer). |
+| pending, observed failed, ticked | **observed ok** | A check of the admin saw the step done. A check replaces a tick: what the hub saw wins. |
+| pending, observed ok, ticked | **observed failed** | A check saw it not done, or wrong (for example, a key Meta revoked turns an observed step back). |
+| (no row), pending | **ticked** | The admin says it is done. Only for a step the hub cannot observe (the separate key for templates, the payment method, the app in Live mode), and for a step Meta may not show to the hub (the business portfolio, the display name, the business verification), only while the hub saw nothing of it. |
+| observed ok | **no row** | The value the step depended on changed: a new ID deletes the steps observed with the old one, and a new key or app secret clears the proofs it gave. |
+
+- A step counts as done when it is observed ok or ticked. The guide opens at the first step in its fixed order that is not done, and a later check can turn an observed step back to failed.
+- Only a check the admin asks for, a tick or a changed value changes a step: opening the guide, or reloading it, never asks Meta (a read changes nothing).
+- Each row keeps the step, the state, the name of a fixed sentence of the program (never a text of Meta), the time of the check, and who ticked it and when. No key, secret, verify value, PIN or code.
+- The verify value has its own small life, not a step: **made** (the hub draws it, shows it once, keeps only a digest, valid 15 minutes) -> **spent** (the first correct verify call from Meta) or **expired** (15 minutes; it is replaced by making another). Outside its time every verify call gets the same empty answer and changes nothing.
+- The states of an official **number** (unpaired, connected, restricted, failed, number swapped, removed) are a proposal of [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md) for the sending engine and are not built: no number uses the official engine yet.

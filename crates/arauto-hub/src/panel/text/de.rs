@@ -1750,4 +1750,901 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "Abgelaufen"),
     ("Left", "Ausgetreten"),
     ("Restart pending", "Neustart ausstehend"),
+    // official.rs
+    ("stage|Start", "Start"),
+    ("stage|Meta", "Meta"),
+    ("stage|Keys", "Schlüssel"),
+    ("stage|Connect", "Verbinden"),
+    ("stage|Test", "Test"),
+    ("stage|Ready", "Bereit"),
+    ("stage|Move", "Umzug"),
+    ("Before you start", "Bevor Sie anfangen"),
+    (
+        "Find your company's business portfolio",
+        "Das Unternehmensportfolio der Firma finden",
+    ),
+    (
+        "Create a new app, only for Arauto",
+        "Eine neue App anlegen, nur für Arauto",
+    ),
+    (
+        "Find the WhatsApp account and the test number Meta made",
+        "Das WhatsApp-Konto und die von Meta erstellte Testnummer finden",
+    ),
+    (
+        "Create the key Arauto uses to send messages",
+        "Den Schlüssel erstellen, mit dem Arauto Nachrichten sendet",
+    ),
+    (
+        "Copy the app secret, so Arauto knows the messages come from Meta",
+        "Das App-Geheimnis kopieren, damit Arauto weiß, dass die Nachrichten von Meta kommen",
+    ),
+    (
+        "Make a separate key for the system that creates your templates",
+        "Einen eigenen Schlüssel für das System anlegen, das Ihre Vorlagen erstellt",
+    ),
+    (
+        "Connect Meta to Arauto, so messages arrive",
+        "Meta mit Arauto verbinden, damit Nachrichten ankommen",
+    ),
+    (
+        "Send a test message and answer it",
+        "Eine Testnachricht senden und beantworten",
+    ),
+    (
+        "Add a payment method to the account",
+        "Dem Konto eine Zahlungsmethode hinzufügen",
+    ),
+    (
+        "Publish the app, so real messages arrive",
+        "Die App veröffentlichen, damit echte Nachrichten ankommen",
+    ),
+    (
+        "Choose the name people will see",
+        "Den Namen wählen, den die Leute sehen",
+    ),
+    (
+        "Check that your company is verified by Meta",
+        "Prüfen, dass Ihre Firma von Meta verifiziert ist",
+    ),
+    (
+        "Have the campaign template approved",
+        "Die Kampagnenvorlage genehmigen lassen",
+    ),
+    (
+        "Check that everything is ready, and confirm the move",
+        "Prüfen, dass alles bereit ist, und den Umzug bestätigen",
+    ),
+    (
+        "Delete the WhatsApp account on the phone",
+        "Das WhatsApp-Konto auf dem Handy löschen",
+    ),
+    ("Add the number in Meta", "Die Nummer in Meta hinzufügen"),
+    (
+        "Register the number for Arauto",
+        "Die Nummer für Arauto registrieren",
+    ),
+    (
+        "A real message both ways",
+        "Eine echte Nachricht in beide Richtungen",
+    ),
+    (
+        "Something failed in the hub. See the hub's log, then try again.",
+        "Im Hub ist etwas fehlgeschlagen. Sehen Sie ins Protokoll des Hubs und versuchen Sie es erneut.",
+    ),
+    (
+        "Tick the box first. Nothing was saved.",
+        "Setzen Sie zuerst das Häkchen. Es wurde nichts gespeichert.",
+    ),
+    (
+        "Arauto already checked this with Meta: a tick does not stand in for its check.",
+        "Arauto hat das schon bei Meta geprüft: Ein Häkchen ersetzt die Prüfung nicht.",
+    ),
+    (
+        "You said this is done. Arauto cannot check it.",
+        "Sie haben gesagt, dass das erledigt ist. Arauto kann es nicht prüfen.",
+    ),
+    (
+        "The Messaging account belongs to this business portfolio.",
+        "Das Nachrichtenkonto gehört zu diesem Unternehmensportfolio.",
+    ),
+    (
+        "This Messaging account belongs to another business portfolio: check mission 1 or 3.",
+        "Dieses Nachrichtenkonto gehört zu einem anderen Unternehmensportfolio: Prüfen Sie Mission 1 oder 3.",
+    ),
+    ("Found: the app {name}.", "Gefunden: die App {name}."),
+    (
+        "Meta accepted the app secret.",
+        "Meta hat das App-Geheimnis akzeptiert.",
+    ),
+    (
+        "Meta accepted the key: it does not expire and has the two permissions Arauto needs.",
+        "Meta hat den Schlüssel akzeptiert: Er läuft nicht ab und hat die beiden Berechtigungen, die Arauto braucht.",
+    ),
+    (
+        "Meta accepted the key. It also has the permission business_management, which Arauto does not need: you may make it again without it.",
+        "Meta hat den Schlüssel akzeptiert. Er hat auch die Berechtigung business_management, die Arauto nicht braucht: Sie können ihn ohne sie neu erstellen.",
+    ),
+    (
+        "Found: the Messaging account {name}.",
+        "Gefunden: das Nachrichtenkonto {name}.",
+    ),
+    (
+        "Found: the number ending in {digits}, named {name}.",
+        "Gefunden: die Nummer, die auf {digits} endet, mit dem Namen {name}.",
+    ),
+    (
+        "Meta verified Arauto's address.",
+        "Meta hat die Adresse von Arauto bestätigt.",
+    ),
+    (
+        "The app receives the events of this Messaging account.",
+        "Die App erhält die Ereignisse dieses Nachrichtenkontos.",
+    ),
+    (
+        "Arauto received a signed event from Meta: the app secret and the address work.",
+        "Arauto hat ein signiertes Ereignis von Meta erhalten: Das App-Geheimnis und die Adresse funktionieren.",
+    ),
+    (
+        "The display name is set ({status}).",
+        "Der Anzeigename ist festgelegt ({status}).",
+    ),
+    (
+        "The display name is set and Meta has not approved it yet ({status}). It can go on: Meta reviews it later.",
+        "Der Anzeigename ist festgelegt und Meta hat ihn noch nicht genehmigt ({status}). Sie können weitermachen: Meta prüft ihn später.",
+    ),
+    ("The business is verified.", "Die Firma ist verifiziert."),
+    (
+        "Paste the {field} first.",
+        "Fügen Sie zuerst das Feld {field} ein.",
+    ),
+    (
+        "Checked after the step \"{step}\".",
+        "Geprüft nach dem Schritt „{step}“.",
+    ),
+    (
+        "Meta does not show this to Arauto. Tick it when it is done.",
+        "Meta zeigt das Arauto nicht. Setzen Sie das Häkchen, wenn es erledigt ist.",
+    ),
+    (
+        "Arauto has not received a signed event yet. In Meta's webhook settings, press Test beside the field messages.",
+        "Arauto hat noch kein signiertes Ereignis erhalten. Klicken Sie in den Webhook-Einstellungen von Meta neben dem Feld messages auf Testen.",
+    ),
+    (
+        "An ID has only digits. Copy it again from Meta's screen.",
+        "Eine ID besteht nur aus Ziffern. Kopieren Sie sie noch einmal vom Bildschirm von Meta.",
+    ),
+    (
+        "This looks like a key, not an ID. Clear it and paste it only in the field {field}.",
+        "Das sieht nach einem Schlüssel aus, nicht nach einer ID. Löschen Sie es und fügen Sie es nur in das Feld {field} ein.",
+    ),
+    (
+        "This looks like an ID, not a key. Paste it in the field {field}.",
+        "Das sieht nach einer ID aus, nicht nach einem Schlüssel. Fügen Sie es in das Feld {field} ein.",
+    ),
+    (
+        "This does not look like Meta's access key. Copy the whole key again.",
+        "Das sieht nicht nach dem Zugriffsschlüssel von Meta aus. Kopieren Sie den ganzen Schlüssel noch einmal.",
+    ),
+    (
+        "This does not look like an app secret. Copy it again from the app's basic settings.",
+        "Das sieht nicht nach einem App-Geheimnis aus. Kopieren Sie es noch einmal aus den Grundeinstellungen der App.",
+    ),
+    (
+        "The same ID is in two fields. Each field takes its own ID: check the {field}.",
+        "Dieselbe ID steht in zwei Feldern. Jedes Feld nimmt seine eigene: Prüfen Sie das Feld {field}.",
+    ),
+    (
+        "Meta refused the app ID and the app secret together. Copy the app secret again from the app's basic settings, and check the App ID.",
+        "Meta hat die App-ID und das App-Geheimnis zusammen abgelehnt. Kopieren Sie das App-Geheimnis noch einmal aus den Grundeinstellungen der App und prüfen Sie die App-ID.",
+    ),
+    (
+        "Meta refused the key: it was revoked, has expired or was not copied whole. Make a new key for the system user and paste it again.",
+        "Meta hat den Schlüssel abgelehnt: Er wurde widerrufen, ist abgelaufen oder wurde nicht ganz kopiert. Erstellen Sie einen neuen Schlüssel für den Systemnutzer und fügen Sie ihn erneut ein.",
+    ),
+    (
+        "This is a temporary key: it stops working soon. Make the key of the system user with the expiration set to never.",
+        "Das ist ein temporärer Schlüssel: Er funktioniert bald nicht mehr. Erstellen Sie den Schlüssel des Systemnutzers mit dem Ablauf auf Nie.",
+    ),
+    (
+        "This key is not of a system user. Make the key in the screen of the system user.",
+        "Dieser Schlüssel gehört keinem Systemnutzer. Erstellen Sie den Schlüssel im Bildschirm des Systemnutzers.",
+    ),
+    (
+        "This key was made for another app. Make it again and choose the app of the App ID.",
+        "Dieser Schlüssel wurde für eine andere App erstellt. Erstellen Sie ihn neu und wählen Sie die App der App-ID.",
+    ),
+    (
+        "This key cannot send messages. Tick the permission whatsapp_business_messaging and make the key again.",
+        "Dieser Schlüssel kann keine Nachrichten senden. Setzen Sie die Berechtigung whatsapp_business_messaging und erstellen Sie den Schlüssel neu.",
+    ),
+    (
+        "This key cannot read the account. Tick the permission whatsapp_business_management and make the key again.",
+        "Dieser Schlüssel kann das Konto nicht lesen. Setzen Sie die Berechtigung whatsapp_business_management und erstellen Sie den Schlüssel neu.",
+    ),
+    (
+        "Meta says the key lacks a permission for this. Check that the system user has the app and both accounts, then make the key again.",
+        "Meta sagt, dem Schlüssel fehlt dafür eine Berechtigung. Prüfen Sie, ob der Systemnutzer die App und beide Konten hat, und erstellen Sie den Schlüssel neu.",
+    ),
+    (
+        "Meta does not know this ID, or the key cannot see it: check that you copied the {field}.",
+        "Meta kennt diese ID nicht, oder der Schlüssel kann sie nicht sehen: Prüfen Sie, ob Sie das Feld {field} kopiert haben.",
+    ),
+    (
+        "The system user has no access to the WhatsApp account: in Business settings, give it both the WhatsApp account and the Messaging account, then check again.",
+        "Der Systemnutzer hat keinen Zugriff auf das WhatsApp-Konto: Geben Sie ihm in den Unternehmenseinstellungen das WhatsApp-Konto und das Nachrichtenkonto und prüfen Sie erneut.",
+    ),
+    (
+        "This phone number ID is not in this Messaging account. Copy the Phone number ID from the same API Setup screen.",
+        "Diese Telefonnummern-ID gehört nicht zu diesem Nachrichtenkonto. Kopieren Sie die ID der Telefonnummer vom selben Bildschirm API Setup.",
+    ),
+    (
+        "Meta has not verified Arauto's address yet. Check the address, make a new verify value (it lasts {minutes} minutes), paste it, and press Verify and save in Meta.",
+        "Meta hat die Adresse von Arauto noch nicht bestätigt. Prüfen Sie die Adresse, erstellen Sie einen neuen Bestätigungswert (gilt {minutes} Minuten), fügen Sie ihn ein und klicken Sie in Meta auf Verify and save.",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet. Press Subscribe the app.",
+        "Die App erhält die Ereignisse dieses Nachrichtenkontos noch nicht. Klicken Sie auf App abonnieren.",
+    ),
+    (
+        "Meta declined the display name. Choose another name in WhatsApp Manager.",
+        "Meta hat den Anzeigenamen abgelehnt. Wählen Sie im WhatsApp Manager einen anderen Namen.",
+    ),
+    (
+        "The business is not verified yet ({status}).",
+        "Die Firma ist noch nicht verifiziert ({status}).",
+    ),
+    (
+        "Meta is blocking this for now, for a policy reason. See the alerts of the account in Meta's Business settings.",
+        "Meta blockiert das vorerst aus einem Richtliniengrund. Sehen Sie sich die Warnungen des Kontos in den Unternehmenseinstellungen von Meta an.",
+    ),
+    (
+        "Meta asked Arauto to wait. Try again in a few minutes.",
+        "Meta hat Arauto gebeten zu warten. Versuchen Sie es in ein paar Minuten erneut.",
+    ),
+    (
+        "Meta had a problem answering. Try again in a few minutes.",
+        "Meta hatte ein Problem bei der Antwort. Versuchen Sie es in ein paar Minuten erneut.",
+    ),
+    (
+        "Meta refused it (code {code}).",
+        "Meta hat es abgelehnt (Code {code}).",
+    ),
+    (
+        "Arauto could not reach Meta. Check the internet connection of the server and try again.",
+        "Arauto konnte Meta nicht erreichen. Prüfen Sie die Internetverbindung des Servers und versuchen Sie es erneut.",
+    ),
+    ("Meta found the app.", "Meta hat die App gefunden."),
+    (
+        "Meta found the Messaging account.",
+        "Meta hat das Nachrichtenkonto gefunden.",
+    ),
+    (
+        "Meta found the phone number in the Messaging account.",
+        "Meta hat die Telefonnummer im Nachrichtenkonto gefunden.",
+    ),
+    (
+        "The display name is set.",
+        "Der Anzeigename ist festgelegt.",
+    ),
+    (
+        "The display name is set and Meta has not approved it yet. It can go on: Meta reviews it later.",
+        "Der Anzeigename ist festgelegt und Meta hat ihn noch nicht genehmigt. Sie können weitermachen: Meta prüft ihn später.",
+    ),
+    (
+        "The business is not verified yet.",
+        "Die Firma ist noch nicht verifiziert.",
+    ),
+    (
+        "Meta refused it. Check again in a moment.",
+        "Meta hat es abgelehnt. Prüfen Sie gleich noch einmal.",
+    ),
+    (
+        "Checked after an earlier mission.",
+        "Geprüft nach einer früheren Mission.",
+    ),
+    ("Business portfolio ID", "ID des Unternehmensportfolios"),
+    ("App ID", "App-ID"),
+    (
+        "Messaging account ID (formerly WhatsApp Business Account ID)",
+        "ID des Nachrichtenkontos (früher ID des WhatsApp-Business-Kontos)",
+    ),
+    ("Phone number ID", "ID der Telefonnummer"),
+    ("The business portfolio", "Das Unternehmensportfolio"),
+    ("The app", "Die App"),
+    ("The app secret", "Das App-Geheimnis"),
+    (
+        "The access key of Arauto",
+        "Der Zugriffsschlüssel von Arauto",
+    ),
+    ("The Messaging account", "Das Nachrichtenkonto"),
+    ("The phone number", "Die Telefonnummer"),
+    (
+        "The separate key for templates",
+        "Der eigene Schlüssel für die Vorlagen",
+    ),
+    ("The webhook address", "Die Webhook-Adresse"),
+    (
+        "The app receives the account's events",
+        "Die App erhält die Ereignisse des Kontos",
+    ),
+    ("A signed test event", "Ein signiertes Testereignis"),
+    ("A payment method", "Eine Zahlungsmethode"),
+    ("The display name", "Der Anzeigename"),
+    ("The app in Live mode", "Die App im Live-Modus"),
+    ("The business verification", "Die Verifizierung der Firma"),
+    ("Meta access token", "Zugriffstoken von Meta"),
+    ("App secret", "App-Geheimnis"),
+    ("ID", "ID"),
+    ("an earlier mission", "eine frühere Mission"),
+    ("Where", "Wo"),
+    (
+        "(opens Meta in a new tab)",
+        "(öffnet Meta in einem neuen Tab)",
+    ),
+    ("What to copy", "Was zu kopieren ist"),
+    (
+        "This screen looks different?",
+        "Sieht dieser Bildschirm anders aus?",
+    ),
+    ("What it is", "Was es ist"),
+    ("What it looks like", "Wie es aussieht"),
+    ("Meta's page", "Seite von Meta"),
+    ("Read it at Meta", "Bei Meta lesen"),
+    (
+        "Meta moves its screens from time to time. The value is the same wherever it is: paste it and Check tells you if it is right.",
+        "Meta ändert seine Bildschirme von Zeit zu Zeit. Der Wert ist überall derselbe: Fügen Sie ihn ein, und Prüfen sagt Ihnen, ob er stimmt.",
+    ),
+    ("Screens checked on", "Bildschirme geprüft am"),
+    (
+        "Meta's page for this step",
+        "Seite von Meta für diesen Schritt",
+    ),
+    ("on Meta:", "bei Meta:"),
+    (
+        "{label} set {set} · Meta accepted it {ok}",
+        "{label} festgelegt am {set} · von Meta akzeptiert am {ok}",
+    ),
+    ("{label} set {set}", "{label} festgelegt am {set}"),
+    ("Replace", "Ersetzen"),
+    (
+        "Arauto never shows it again, not even to you.",
+        "Arauto zeigt ihn nie wieder an, auch Ihnen nicht.",
+    ),
+    ("Save and check", "Speichern und prüfen"),
+    ("Paste it only here.", "Fügen Sie ihn nur hier ein."),
+    (
+        "Do not send it in a chat or e-mail. Arauto keeps it sealed and never shows it again.",
+        "Senden Sie ihn nicht per Chat oder E-Mail. Arauto bewahrt ihn versiegelt auf und zeigt ihn nie wieder an.",
+    ),
+    (
+        "Saved. Checked after mission 4, with the key.",
+        "Gespeichert. Geprüft nach Mission 4, mit dem Schlüssel.",
+    ),
+    ("Paste them in Arauto", "Fügen Sie sie in Arauto ein"),
+    ("Paste it in Arauto", "Fügen Sie ihn in Arauto ein"),
+    ("Check with Meta", "Mit Meta prüfen"),
+    (
+        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto führt Sie in 18 kurzen Missionen durch Meta. Jede öffnet den genauen Bildschirm von Meta, sagt Ihnen, was Sie kopieren und wo Sie es einfügen sollen, und prüft es sofort.",
+    ),
+    ("You need", "Sie brauchen"),
+    (
+        "Admin access to your company's business portfolio on Meta (Facebook).",
+        "Administratorzugriff auf das Unternehmensportfolio Ihrer Firma bei Meta (Facebook).",
+    ),
+    (
+        "A computer: Meta's screens are easier there.",
+        "Einen Computer: Die Bildschirme von Meta sind dort einfacher.",
+    ),
+    (
+        "Your own phone, for the test message (mission 8).",
+        "Ihr eigenes Handy, für die Testnachricht (Mission 8).",
+    ),
+    (
+        "Only for the last stage: the phone of the number you will move.",
+        "Nur für die letzte Etappe: das Handy der Nummer, die Sie umziehen wollen.",
+    ),
+    (
+        "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
+        "Sie können bei jeder Mission aufhören. Arauto behält, was Sie getan haben, und Sie oder ein anderer Admin machen bei der ersten nicht erledigten Mission weiter.",
+    ),
+    ("Only digits, about 15 of them.", "Nur Ziffern, etwa 15."),
+    ("Open Business info", "Unternehmensinfos öffnen"),
+    (
+        "Sign in with the account that is admin of the company.",
+        "Melden Sie sich mit dem Konto an, das Admin der Firma ist.",
+    ),
+    (
+        "In the menu on the left: {a} → {b}.",
+        "Im Menü links: {a} → {b}.",
+    ),
+    ("Meta|Settings", "Settings"),
+    ("Meta|Business info", "Business info"),
+    ("Field on Meta", "Feld bei Meta"),
+    ("Meta|Business portfolio ID", "Business portfolio ID"),
+    ("Where on the screen", "Wo es auf dem Bildschirm steht"),
+    (
+        "Under the company name, at the top of the page.",
+        "Unter dem Namen der Firma, oben auf der Seite.",
+    ),
+    ("Looks like", "Wie es aussieht"),
+    (
+        "The number Meta gives your company's account. Your app and your WhatsApp numbers belong to it.",
+        "Die Nummer, die Meta dem Konto Ihrer Firma gibt. Ihre App und Ihre WhatsApp-Nummern gehören dazu.",
+    ),
+    (
+        "Digits only. Shown with the words “Business portfolio ID”.",
+        "Nur Ziffern. Angezeigt mit den Worten „Business portfolio ID“.",
+    ),
+    (
+        "Create a new app even if your company already has one. An app sends its WhatsApp events to one address only: pointing an app of another system at Arauto would cut that system off.",
+        "Legen Sie eine neue App an, auch wenn Ihre Firma schon eine hat. Eine App sendet ihre WhatsApp-Ereignisse nur an eine Adresse: Würden Sie die App eines anderen Systems auf Arauto richten, wäre dieses System abgeschnitten.",
+    ),
+    ("Open Create app", "App erstellen öffnen"),
+    (
+        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
+        "{a}: Geben Sie einen Namen (zum Beispiel „Arauto“) und Ihre E-Mail-Adresse ein. {b}.",
+    ),
+    ("Meta|App details", "App details"),
+    ("Meta|Next", "Next"),
+    ("{a}: choose {b}. {c}.", "{a}: Wählen Sie {b}. {c}."),
+    ("Meta|Use cases", "Use cases"),
+    (
+        "Meta|Connect with customers through WhatsApp",
+        "Connect with customers through WhatsApp",
+    ),
+    (
+        "{a}: choose your company's portfolio (the one of mission 1). {b}.",
+        "{a}: Wählen Sie das Portfolio Ihrer Firma (das aus Mission 1). {b}.",
+    ),
+    ("Meta|Business", "Business"),
+    (
+        "{a}: Meta lists business verification and App Review. You do not need to send App Review to use your own number. {b}.",
+        "{a}: Meta listet die Firmenverifizierung und App Review auf. Sie müssen App Review nicht einreichen, um Ihre eigene Nummer zu nutzen. {b}.",
+    ),
+    ("Meta|Requirements", "Requirements"),
+    ("{a} → {b}.", "{a} → {b}."),
+    ("Meta|Overview", "Overview"),
+    ("Meta|Create app", "Create app"),
+    ("Meta|App ID", "App ID"),
+    (
+        "{a} → {b}, first field at the top.",
+        "{a} → {b}, erstes Feld oben.",
+    ),
+    ("Meta|App settings", "App settings"),
+    ("Meta|Basic", "Basic"),
+    (
+        "The number of the app you just created. Arauto talks to Meta in the name of this app.",
+        "Die Nummer der App, die Sie gerade angelegt haben. Arauto spricht im Namen dieser App mit Meta.",
+    ),
+    (
+        "Digits only. Also on the app's card in My Apps, as “App ID”.",
+        "Nur Ziffern. Steht auch auf der Karte der App in My Apps, als „App ID“.",
+    ),
+    ("Open the app's API Setup", "API Setup der App öffnen"),
+    (
+        "In the app: {a} → {b} → {c}.",
+        "In der App: {a} → {b} → {c}.",
+    ),
+    ("Meta|Customize", "Customize"),
+    ("Meta|API Setup", "API Setup"),
+    (
+        "If Meta asks for an account, choose your company's account in {a}.",
+        "Wenn Meta nach einem Konto fragt, wählen Sie das Konto Ihrer Firma in {a}.",
+    ),
+    ("Meta|Messaging account", "Messaging account"),
+    (
+        "Leave the {a} for now: that key lasts one day. The right key comes in mission 4.",
+        "Lassen Sie {a} vorerst weg: Dieser Schlüssel gilt einen Tag. Der richtige Schlüssel kommt in Mission 4.",
+    ),
+    ("Meta|Generate access token", "Generate access token"),
+    ("1st value on Meta", "1. Wert bei Meta"),
+    ("Meta|Messaging account ID", "Messaging account ID"),
+    (
+        "(formerly WhatsApp Business Account ID)",
+        "(früher ID des WhatsApp-Business-Kontos)",
+    ),
+    ("2nd value on Meta", "2. Wert bei Meta"),
+    (
+        "{a}, under the test number in {b}",
+        "{a}, unter der Testnummer in {b}",
+    ),
+    ("Meta|Phone number ID", "Phone number ID"),
+    ("Meta|From", "From"),
+    (
+        "Both are only digits. They are different numbers: do not swap them.",
+        "Beide bestehen nur aus Ziffern. Es sind verschiedene Nummern: Vertauschen Sie sie nicht.",
+    ),
+    ("Messaging account ID", "ID des Nachrichtenkontos"),
+    (
+        "Test number's phone number ID",
+        "ID der Telefonnummer der Testnummer",
+    ),
+    (
+        "The account that holds your WhatsApp numbers, and the test number Meta gives every new app for free.",
+        "Das Konto, das Ihre WhatsApp-Nummern enthält, und die Testnummer, die Meta jeder neuen App kostenlos gibt.",
+    ),
+    (
+        "Two different numbers, digits only, both on the API Setup page.",
+        "Zwei verschiedene Nummern, nur Ziffern, beide auf der Seite API Setup.",
+    ),
+    ("Open System users", "Systemnutzer öffnen"),
+    (
+        "{a} → {b} → {c}: name it {name}, role {d}.",
+        "{a} → {b} → {c}: Geben Sie ihm den Namen {name}, Rolle {d}.",
+    ),
+    ("Meta|System users", "System users"),
+    ("Meta|Add", "Add"),
+    ("Meta|Employee", "Employee"),
+    (
+        "Select it → {a}: the app of mission 2 with {b}; then both accounts, each with {c}: the one under {d} and the one under {e}.",
+        "Wählen Sie ihn aus → {a}: die App aus Mission 2 mit {b}; dann beide Konten, jedes mit {c}: das unter {d} und das unter {e}.",
+    ),
+    ("Meta|Assign assets", "Assign assets"),
+    ("Meta|Manage app", "Manage app"),
+    ("Meta|Full control", "Full control"),
+    ("Meta group|WhatsApp accounts", "WhatsApp accounts"),
+    ("Meta group|Messaging accounts", "Messaging accounts"),
+    (
+        "{a}: choose the app; expiry Never; tick {send} and {manage}. {a}.",
+        "{a}: Wählen Sie die App; Ablauf Never; setzen Sie {send} und {manage}. {a}.",
+    ),
+    ("Meta|Generate token", "Generate token"),
+    ("Value on Meta", "Wert bei Meta"),
+    (
+        "The key Meta shows once, in the window, right after Generate token.",
+        "Der Schlüssel, den Meta nur einmal im Fenster zeigt, direkt nach Generate token.",
+    ),
+    (
+        "A long text of letters and digits, hundreds of characters.",
+        "Ein langer Text aus Buchstaben und Ziffern, Hunderte Zeichen.",
+    ),
+    (
+        "the key from Generate token",
+        "der Schlüssel aus Generate token",
+    ),
+    ("Mission {n}:", "Mission {n}:"),
+    ("Check again", "Erneut prüfen"),
+    (
+        "A permanent key of a “system user”: a user of your company that is a program, not a person.",
+        "Ein dauerhafter Schlüssel eines „Systemnutzers“: ein Nutzer Ihrer Firma, der ein Programm ist, keine Person.",
+    ),
+    (
+        "A long text. The key of the API Setup page is a different, temporary one.",
+        "Ein langer Text. Der Schlüssel der Seite API Setup ist ein anderer, temporärer.",
+    ),
+    (
+        "Open the app's Basic settings",
+        "Die Grundeinstellungen der App öffnen",
+    ),
+    (
+        "{a} → {b}. Meta asks for your Facebook password.",
+        "{a} → {b}. Meta fragt nach Ihrem Facebook-Passwort.",
+    ),
+    ("Meta|App secret", "App secret"),
+    ("Meta|Show", "Show"),
+    (
+        "Beside App ID, at the top of Basic.",
+        "Neben App ID, oben in Basic.",
+    ),
+    (
+        "32 letters and digits (0–9, a–f).",
+        "32 Buchstaben und Ziffern (0–9, a–f).",
+    ),
+    (
+        "Meta signs every message it sends Arauto with this secret. Arauto refuses anything not signed with it.",
+        "Meta signiert jede Nachricht, die es an Arauto sendet, mit diesem Geheimnis. Arauto lehnt alles ab, was nicht damit signiert ist.",
+    ),
+    (
+        "32 characters, hidden until you click Show.",
+        "32 Zeichen, verborgen, bis Sie auf Anzeigen klicken.",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
+        "Dieser Schlüssel ist nicht für Arauto. Arauto sendet die Vorlagen nur; ein anderes System von Ihnen erstellt sie und braucht einen eigenen Schlüssel. Arauto hat kein Feld dafür.",
+    ),
+    (
+        "{a} → {b}: another system user, with another name.",
+        "{a} → {b}: ein anderer Systemnutzer, mit einem anderen Namen.",
+    ),
+    (
+        "{a}: the same accounts, with {b}.",
+        "{a}: dieselben Konten, mit {b}.",
+    ),
+    (
+        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
+        "{a}: nur {manage}. Lassen Sie {send} aus: Dieses System erstellt Vorlagen, es sendet nicht.",
+    ),
+    (
+        "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
+        "Geben Sie diesen Schlüssel dem Team dieses Systems, so wie es ihn verlangt. Fügen Sie ihn nie in Arauto ein.",
+    ),
+    ("When it is done", "Wenn es erledigt ist"),
+    (
+        "I made it and gave it to the team of the templates system",
+        "Ich habe ihn erstellt und dem Team des Vorlagensystems übergeben",
+    ),
+    (
+        "Arauto cannot see this key: your tick is what it keeps.",
+        "Arauto kann diesen Schlüssel nicht sehen: Es behält nur Ihr Häkchen.",
+    ),
+    (
+        "Two keys, two systems: if one leaks, the other still holds.",
+        "Zwei Schlüssel, zwei Systeme: Wenn einer durchsickert, bleibt der andere sicher.",
+    ),
+    (
+        "The same kind of long key as in mission 4.",
+        "Dieselbe Art langer Schlüssel wie in Mission 4.",
+    ),
+    ("Copy", "Kopieren"),
+    (
+        "Open the app's Configuration",
+        "Die Konfiguration der App öffnen",
+    ),
+    ("{a} → {b} → {c}.", "{a} → {b} → {c}."),
+    ("Meta|Configuration", "Configuration"),
+    (
+        "Paste the two values below in {a} and {b}, then {c}.",
+        "Fügen Sie die beiden Werte unten in {a} und {b} ein, dann {c}.",
+    ),
+    ("Meta|Callback URL", "Callback URL"),
+    ("Meta|Verify token", "Verify token"),
+    ("Meta|Verify and save", "Verify and save"),
+    (
+        "In the list that appears, subscribe {field}, then click {a} on its line.",
+        "Abonnieren Sie in der Liste, die erscheint, {field} und klicken Sie dann in seiner Zeile auf {a}.",
+    ),
+    ("Meta|Test", "Test"),
+    ("Copy into Meta", "In Meta kopieren"),
+    (
+        "The hub has no address for Meta yet. Who installed Arauto sets ARAUTO_LISTEN_WEBHOOK and ARAUTO_WEBHOOK_URL on the hub's server.",
+        "Der Hub hat noch keine Adresse für Meta. Wer Arauto installiert hat, setzt ARAUTO_LISTEN_WEBHOOK und ARAUTO_WEBHOOK_URL auf dem Server des Hubs.",
+    ),
+    (
+        "The verify value works for {left} more, once.",
+        "Der Bestätigungswert gilt noch {left}, einmal.",
+    ),
+    (
+        "A verify value was made and is shown only once. If you did not paste it in Meta, make another.",
+        "Ein Bestätigungswert wurde erstellt und wird nur einmal angezeigt. Wenn Sie ihn nicht in Meta eingefügt haben, erstellen Sie einen neuen.",
+    ),
+    ("Make a verify value", "Bestätigungswert erstellen"),
+    (
+        "Waiting for Meta to check the address…",
+        "Es wird gewartet, bis Meta die Adresse prüft…",
+    ),
+    (
+        "The app does not receive the account's events yet.",
+        "Die App erhält die Ereignisse des Kontos noch nicht.",
+    ),
+    (
+        "Waiting for Meta's test event (step 3 above).",
+        "Es wird auf das Testereignis von Meta gewartet (Schritt 3 oben).",
+    ),
+    ("Subscribe the app", "App abonnieren"),
+    (
+        "The webhook is the address where Meta delivers the messages people send to your number, and the delivery news of what Arauto sends.",
+        "Der Webhook ist die Adresse, an die Meta die Nachrichten zustellt, die Leute an Ihre Nummer senden, sowie die Zustellmeldungen zu dem, was Arauto sendet.",
+    ),
+    (
+        "An https address of your hub, and the field messages.",
+        "Eine https-Adresse Ihres Hubs und das Feld messages.",
+    ),
+    (
+        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
+        "Die Testnachricht kommt mit der nächsten Version von Arauto, zusammen mit dem Senden. Machen Sie mit den nächsten Missionen weiter: Keine braucht sie.",
+    ),
+    (
+        "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
+        "Meta berechnet Nachrichten, die eine Unterhaltung beginnen. Ohne Zahlungsmethode lehnt Meta sie ab.",
+    ),
+    (
+        "Open the accounts in Business settings",
+        "Die Konten in den Unternehmenseinstellungen öffnen",
+    ),
+    (
+        "{a} → {b} → the account of mission 3.",
+        "{a} → {b} → das Konto aus Mission 3.",
+    ),
+    ("Meta|Messaging accounts", "Messaging accounts"),
+    (
+        "In the panel on the right: {a} → {b}.",
+        "Im Bereich rechts: {a} → {b}.",
+    ),
+    ("Meta|Payment method", "Payment method"),
+    ("Meta|Payment settings", "Payment settings"),
+    (
+        "I added a payment method",
+        "Ich habe eine Zahlungsmethode hinzugefügt",
+    ),
+    (
+        "Arauto cannot read it from Meta: your tick is what it keeps.",
+        "Arauto kann das nicht bei Meta lesen: Es behält Ihr Häkchen.",
+    ),
+    (
+        "The payment method belongs to the Messaging account, not to your ads.",
+        "Die Zahlungsmethode gehört zum Nachrichtenkonto, nicht zu Ihren Anzeigen.",
+    ),
+    (
+        "A card or another method, in the account's panel.",
+        "Eine Karte oder eine andere Methode, im Bereich des Kontos.",
+    ),
+    (
+        "While the app is in development, Meta's test works but some real messages do not reach Arauto. Publishing your own app needs no review by Meta.",
+        "Solange die App in Entwicklung ist, funktioniert der Test von Meta, aber manche echten Nachrichten erreichen Arauto nicht. Das Veröffentlichen Ihrer eigenen App braucht keine Prüfung durch Meta.",
+    ),
+    (
+        "{a} → {b}: fill {c} (your company's privacy page) and {d}. {e}.",
+        "{a} → {b}: Füllen Sie {c} (die Datenschutzseite Ihrer Firma) und {d} aus. {e}.",
+    ),
+    ("Meta|Privacy Policy URL", "Privacy Policy URL"),
+    ("Meta|Category", "Category"),
+    ("Meta|Save changes", "Save changes"),
+    ("Meta|Publish", "Publish"),
+    (
+        "Done when {a} shows the app with {b}.",
+        "Fertig, wenn {a} die App mit {b} zeigt.",
+    ),
+    ("Meta|My Apps", "My Apps"),
+    ("Meta|Mode: Live", "Mode: Live"),
+    (
+        "The app is published (Mode: Live)",
+        "Die App ist veröffentlicht (Mode: Live)",
+    ),
+    (
+        "Arauto cannot read this from Meta. The first real message, in the last mission, proves it.",
+        "Arauto kann das nicht bei Meta lesen. Die erste echte Nachricht, in der letzten Mission, beweist es.",
+    ),
+    (
+        "In development, an app is only for its makers; published, it serves real people.",
+        "In Entwicklung ist eine App nur für ihre Ersteller; veröffentlicht bedient sie echte Menschen.",
+    ),
+    (
+        "On the app's card in My Apps: “Mode: Live”.",
+        "Auf der Karte der App in My Apps: „Mode: Live“.",
+    ),
+    (
+        "You type the display name when you add the campaign number (mission 16). Choose it now, following Meta's rules, so Meta accepts it.",
+        "Sie geben den Anzeigenamen ein, wenn Sie die Nummer der Kampagne hinzufügen (Mission 16). Wählen Sie ihn jetzt, nach den Regeln von Meta, damit Meta ihn akzeptiert.",
+    ),
+    ("Open Meta's name rules", "Die Namensregeln von Meta öffnen"),
+    (
+        "The name must be your company's, or clearly tied to it.",
+        "Der Name muss der Ihrer Firma sein oder klar damit verbunden.",
+    ),
+    (
+        "Later, to change it: {a} → {b} → the number → {c} → {d} → {e}.",
+        "Später, um ihn zu ändern: {a} → {b} → die Nummer → {c} → {d} → {e}.",
+    ),
+    ("Meta|WhatsApp Manager", "WhatsApp Manager"),
+    ("Meta|Phone numbers", "Phone numbers"),
+    ("Meta|Profile", "Profile"),
+    ("Meta|Display name", "Display name"),
+    ("Meta|Edit", "Edit"),
+    ("I chose the name", "Ich habe den Namen gewählt"),
+    (
+        "Arauto reads the name and Meta's review from Meta after mission 16.",
+        "Arauto liest den Namen und die Prüfung von Meta nach Mission 16.",
+    ),
+    (
+        "The name at the top of the chat on people's phones.",
+        "Der Name oben im Chat auf dem Handy der Leute.",
+    ),
+    ("Your company's name.", "Der Name Ihrer Firma."),
+    ("What Meta says", "Was Meta sagt"),
+    (
+        "Not verified, you can go on: until it is verified, Meta lets you write to 250 people a day.",
+        "Nicht verifiziert, Sie können weitermachen: Bis zur Verifizierung lässt Meta Sie an 250 Personen pro Tag schreiben.",
+    ),
+    (
+        "Open Authorizations and verifications",
+        "Authorizations and verifications öffnen",
+    ),
+    (
+        "Meta|Authorizations and verifications",
+        "Authorizations and verifications",
+    ),
+    (
+        "Follow Meta's steps. Meta reviews it; Arauto reads the result.",
+        "Folgen Sie den Schritten von Meta. Meta prüft es; Arauto liest das Ergebnis.",
+    ),
+    (
+        "I sent it for verification",
+        "Ich habe es zur Verifizierung gesendet",
+    ),
+    (
+        "Arauto reads Meta's answer when you check again.",
+        "Arauto liest die Antwort von Meta, wenn Sie erneut prüfen.",
+    ),
+    (
+        "Meta's check that your company exists. It raises how many people you can write to per day.",
+        "Die Prüfung von Meta, dass Ihre Firma existiert. Sie erhöht, an wie viele Personen Sie pro Tag schreiben können.",
+    ),
+    (
+        "A status: verified, in review or not verified.",
+        "Ein Status: verifiziert, in Prüfung oder nicht verifiziert.",
+    ),
+    ("Stages", "Etappen"),
+    ("Missions", "Missionen"),
+    (
+        "Mission {n}: {goal} · {state}",
+        "Mission {n}: {goal} · {state}",
+    ),
+    ("done", "erledigt"),
+    ("current", "aktuell"),
+    ("left", "offen"),
+    (
+        "{n} missions in {stages} stages",
+        "{n} Missionen in {stages} Etappen",
+    ),
+    ("Mission {n} of {all}", "Mission {n} von {all}"),
+    (
+        "{done} done · {left} left",
+        "{done} erledigt · {left} offen",
+    ),
+    ("Stop here", "Hier anhalten"),
+    ("Start", "Starten"),
+    (
+        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
+        "Die Missionen 13 bis 18 kommen mit der nächsten Version von Arauto. Was Sie getan haben, bleibt erhalten.",
+    ),
+    ("See the list", "Liste ansehen"),
+    ("Next mission", "Nächste Mission"),
+    (
+        "The next mission opens when this one is done.",
+        "Die nächste Mission öffnet sich, wenn diese erledigt ist.",
+    ),
+    (
+        "Connect WhatsApp (official · Meta)",
+        "WhatsApp verbinden (offiziell · Meta)",
+    ),
+    (
+        "Close: your progress is kept",
+        "Schließen: Ihr Fortschritt bleibt erhalten",
+    ),
+    ("Mission {n}", "Mission {n}"),
+    ("setting up", "in Einrichtung"),
+    ("not set", "nicht festgelegt"),
+    ("Meta test number", "Testnummer von Meta"),
+    ("official · Meta", "offiziell · Meta"),
+    ("Setting up", "In Einrichtung"),
+    ("Continue setup", "Einrichtung fortsetzen"),
+    // official.rs (R8)
+    (
+        "Meta did not say when this access token expires: create a permanent token (mission 4).",
+        "Meta hat nicht gesagt, wann dieses Zugriffstoken abläuft: Erstellen Sie ein dauerhaftes Token (Mission 4).",
+    ),
+    (
+        "The app receives the events of this Messaging account. Another app receives them too: check that Arauto's app is its own, made in mission 2.",
+        "Die App erhält die Ereignisse dieses Nachrichtenkontos. Eine andere App erhält sie ebenfalls: Prüfen Sie, ob die App von Arauto nur ihm gehört und in Mission 2 erstellt wurde.",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet, and another app does. Check that Arauto's app is its own, made in mission 2, then press Subscribe the app.",
+        "Die App erhält die Ereignisse dieses Nachrichtenkontos noch nicht, eine andere App aber schon. Prüfen Sie, ob die App von Arauto nur ihm gehört und in Mission 2 erstellt wurde, und klicken Sie dann auf App abonnieren.",
+    ),
+    (
+        "Subscribe the app to the Messaging account?",
+        "App für das Nachrichtenkonto abonnieren?",
+    ),
+    (
+        "Arauto asks Meta to send the events of this Messaging account to the app of mission 2. This changes a setting at Meta; other apps are not touched.",
+        "Arauto bittet Meta, die Ereignisse dieses Nachrichtenkontos an die App aus Mission 2 zu senden. Das ändert eine Einstellung bei Meta; andere Apps bleiben unberührt.",
+    ),
+    (
+        "Another app already receives the events of this Messaging account. If it is another system's, leave it: it keeps them. Arauto must use its own app, never that one.",
+        "Eine andere App erhält die Ereignisse dieses Nachrichtenkontos bereits. Gehört sie einem anderen System, lassen Sie sie unverändert: Sie erhält sie weiter. Arauto muss seine eigene App verwenden, nie diese.",
+    ),
+    (
+        "I confirm: subscribe the app of mission 2 to this Messaging account",
+        "Ich bestätige: die App aus Mission 2 für dieses Nachrichtenkonto abonnieren",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed at Meta.",
+        "Setzen Sie zur Bestätigung das Häkchen. Bei Meta wurde nichts geändert.",
+    ),
+    (
+        "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
+        "Verwenden Sie nur die in Mission 2 für Arauto erstellte App. Eine App sendet ihre WhatsApp-Ereignisse nur an eine Adresse: Würden Sie die App eines anderen Systems auf Arauto richten, wäre dieses System abgeschnitten.",
+    ),
 ];

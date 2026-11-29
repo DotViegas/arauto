@@ -11,6 +11,7 @@ mod admin;
 mod approval;
 mod closing;
 mod database;
+mod engine_kinds;
 mod enrollment;
 mod follow;
 mod hermes;

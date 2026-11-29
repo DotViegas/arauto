@@ -295,4 +295,40 @@
     var command = document.getElementById('guide-command-block');
     if (command) copyable(command, document.getElementById('guide-command'));
   });
+
+  // The guide of the official engine: the focus goes to the title of its window, and Esc
+  // closes it the way its close link does (the progress is kept on the hub).
+  ready(function () {
+    var guide = document.getElementById('guide');
+    if (!guide || !guide.classList.contains('wide')) return;
+    var title = document.getElementById('guide-title');
+    if (title) title.focus();
+    var close = guide.querySelector('a.close');
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && close) close.click();
+    });
+  });
+
+  // A Copy button beside a value of the guide of the official engine: it copies the text of
+  // the element it names; a browser that cannot copy leaves the text selected, to copy by hand.
+  ready(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-copy]'), function (button) {
+      var text = document.getElementById(button.getAttribute('data-copy'));
+      if (!text) return;
+      function select() {
+        var range = document.createRange();
+        range.selectNodeContents(text);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      button.addEventListener('click', function () {
+        var write = navigator.clipboard && navigator.clipboard.writeText;
+        if (!write) { select(); return; }
+        navigator.clipboard.writeText(text.textContent).then(function () {
+          button.classList.add('copied');
+        }, select);
+      });
+    });
+  });
 })();

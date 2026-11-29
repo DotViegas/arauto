@@ -26,13 +26,14 @@ is not otherwise verified.
  (beside each               (TLS)   │
   Hermes)                           │ :8444 (internal, never published)
                                     │ :8445 (panel, off by default)
+                                    │ :8446 (Meta's webhook, off by default)
                                     ◄──── events ───── WHATSAPP ENGINE
                                     ────► calls ──────► (of whoever installs)
 ```
 
 | Part | Whose it is | What it needs |
 |---|---|---|
-| **Hub** | The project's: the image. | Two ports: that of the connectors (published behind the proxy) and the internal one (health and events of the engine). And a third, that of the panel, only when you turn it on. |
+| **Hub** | The project's: the image. | Two ports: that of the connectors (published behind the proxy) and the internal one (health and events of the engine). And a third, that of the panel, only when you turn it on, and a fourth, that of Meta's webhook, only for the official WhatsApp engine. |
 | **PostgreSQL 16** | It comes in the composition. | Forced write to disk turned on (`fsync`). The hub refuses to start without it. |
 | **Proxy** | Of whoever installs. | Terminate the TLS, pass on the switch to websocket, idle timeout above 90 seconds. |
 | **WhatsApp engine** | Of whoever installs. The project does not embed it. | To be on a network that reaches the internal port of the hub, and never have a public port. |
@@ -45,7 +46,8 @@ is not otherwise verified.
 2. **Only the port of the connectors is published**, and behind a proxy with TLS. The internal port
    and the engine never have a public port. The port of the panel comes off; turned on, it stays
    only on the server itself, reached by tunnel, and only goes outside by your choice, with TLS and
-   on an address that is not that of the connectors.
+   on an address that is not that of the connectors. The port of Meta's webhook comes off too;
+   for the official engine it is published behind the proxy with TLS, on a name of its own.
 3. **The address of each connector.** Behind a proxy, the hub reads the address from the header
    `X-Forwarded-For`, and only believes it when the connection comes from a proxy of the list
    `ARAUTO_TRUSTED_PROXIES`. A wrong list lets anyone forge their own address.
@@ -74,6 +76,8 @@ is not otherwise verified.
 | `ARAUTO_CLIENT_IP_SOURCE` | Where the address of a connector comes from: `socket` or `forwarded`. |
 | `ARAUTO_TRUSTED_PROXIES` | With `forwarded`: the proxies the hub believes. |
 | `ARAUTO_DOWNLOAD_DIR` | The folder with the connectors served at `/v1/download/`. The image already brings it. |
+| `ARAUTO_LISTEN_WEBHOOK` | Optional, for the official WhatsApp engine (Meta's Cloud API, decision 0057, proposal): the address of the port Meta's webhook calls. |
+| `ARAUTO_WEBHOOK_URL` | The address Meta calls: `https://` and only the name, a name of its own, never the one of the connectors or of the panel. The port of the webhook opens only with both set. |
 
 ## The commands, in any installation
 

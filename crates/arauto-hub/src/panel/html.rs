@@ -36,6 +36,16 @@ pub enum Arg<'a> {
     Time(i64),
     /// A relative text, escaped, and the absolute time after it, in parentheses.
     AgoTime(&'a str, i64),
+    /// A label of Meta's screens, a sentence of the screens written `context|label`
+    /// ([`Html::meta_label`]).
+    Meta(&'static str),
+}
+
+/// The text of a sentence of the screens written `context|text`: what is after the bar. A key
+/// that has no bar is the text.
+#[must_use]
+pub fn uncontext(key: &str) -> &str {
+    key.split_once('|').map_or(key, |(_, text)| text)
 }
 
 /// A page, or a piece of one, being written.
@@ -99,6 +109,9 @@ impl Html {
                             self.time(at);
                             self.out.push(')');
                         }
+                        Arg::Meta(label) => {
+                            self.meta_label(label);
+                        }
                     }
                 }
             }
@@ -143,6 +156,36 @@ impl Html {
         self.out.push_str(&format!(
             "<b data-seconds=\"{seconds}\">{minutes:02}:{rest:02}</b>"
         ));
+    }
+
+    /// A sentence of the screens written `context|text` (two sentences with the same English
+    /// text and different translations): its translation, or the text after the bar.
+    pub fn tc(&mut self, key: &'static str) -> &mut Self {
+        let found = tr(self.lang, key);
+        escape_into(
+            &mut self.out,
+            if found == key { uncontext(key) } else { found },
+        );
+        self
+    }
+
+    /// A label of Meta's screens, `Meta|Label`, in bold: as Meta shows it in the language of
+    /// the page and, when that differs from Meta's English label, the English one after it in
+    /// brackets, so it is found on a Meta screen in either language.
+    pub fn meta_label(&mut self, key: &'static str) -> &mut Self {
+        let english = uncontext(key);
+        let found = tr(self.lang, key);
+        self.out.push_str("<b class=\"ml\">");
+        if found == key || found == english {
+            escape_into(&mut self.out, english);
+            self.out.push_str("</b>");
+        } else {
+            escape_into(&mut self.out, found);
+            self.out.push_str("</b> <span class=\"ml-en\">[");
+            escape_into(&mut self.out, english);
+            self.out.push_str("]</span>");
+        }
+        self
     }
 
     /// Markup written in the program.

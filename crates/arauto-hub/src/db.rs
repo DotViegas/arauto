@@ -703,16 +703,106 @@ pub async fn organization_of_engine_events<'e>(
     executor: impl PgExecutor<'e>,
     engine: Uuid,
 ) -> Result<Option<EngineEventsGate>, DbError> {
-    let row: Option<(Uuid, Vec<u8>)> =
-        sqlx::query_as("SELECT organization_id, events_secret_enc FROM engine WHERE id = $1")
-            .bind(engine)
-            .fetch_optional(executor)
-            .await?;
+    // Only an engine of WAHA signs the events of the internal port; the official engine has no
+    // secret here and is never reached by this address.
+    let row: Option<(Uuid, Vec<u8>)> = sqlx::query_as(
+        "SELECT organization_id, events_secret_enc FROM engine \
+         WHERE id = $1 AND kind = 'waha' AND events_secret_enc IS NOT NULL",
+    )
+    .bind(engine)
+    .fetch_optional(executor)
+    .await?;
     Ok(row.map(|(organization, secret_enc)| EngineEventsGate {
         organization,
         engine,
         secret_enc,
     }))
+}
+
+/// A call of Meta's webhook that is not yet proven (decision 0057): the organization comes out
+/// of it only when the signature of the body checks with the app secret of that engine
+/// ([`MetaWebhookGate::verify_signature`]), or when a verification brings the verify value drawn
+/// last, within its time ([`MetaWebhookGate::verify_value`]).
+pub struct MetaWebhookGate {
+    organization: Uuid,
+    engine: Uuid,
+    app_secret_enc: Option<Vec<u8>>,
+    verify_digest: Option<Vec<u8>>,
+    verify_until: Option<i64>,
+}
+
+impl std::fmt::Debug for MetaWebhookGate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("MetaWebhookGate([redacted])")
+    }
+}
+
+impl MetaWebhookGate {
+    /// The organization and the engine, when `signature` is the HMAC-SHA-256 of the raw `body`
+    /// with the app secret of the engine, compared in constant time. `None` for anything else:
+    /// no secret set, a secret that does not open, another signature.
+    #[must_use]
+    pub fn verify_signature(
+        &self,
+        vault: &crate::vault::Vault,
+        body: &[u8],
+        signature: &[u8; 32],
+    ) -> Option<(ResolvedOrg, Uuid)> {
+        let block = self.app_secret_enc.as_ref()?;
+        let secret = crate::repo::meta::open_app_secret(vault, self.engine, block).ok()?;
+        crate::meta::webhook::signature_matches(&secret, body, signature).then_some((
+            ResolvedOrg {
+                id: self.organization,
+            },
+            self.engine,
+        ))
+    }
+
+    /// The organization and the engine, when `digest` is the one of the verify value drawn last
+    /// and `now` is within its time, compared in constant time.
+    #[must_use]
+    pub fn verify_value(
+        &self,
+        digest: &crate::meta::ids::MetaDigest,
+        now: i64,
+    ) -> Option<(ResolvedOrg, Uuid)> {
+        let stored = crate::meta::ids::MetaDigest::from_stored(self.verify_digest.as_deref()?)?;
+        let in_time = self.verify_until.is_some_and(|until| now < until);
+        (in_time && stored == *digest).then_some((
+            ResolvedOrg {
+                id: self.organization,
+            },
+            self.engine,
+        ))
+    }
+}
+
+/// The official engine whose webhook handle has `digest`, with what proves a call of it.
+/// Nothing of the organization is usable before one of the checks of [`MetaWebhookGate`].
+///
+/// # Errors
+/// [`DbError::Query`] when the database does not answer.
+pub async fn organization_of_meta_webhook<'e>(
+    executor: impl PgExecutor<'e>,
+    digest: &crate::meta::ids::MetaDigest,
+) -> Result<Option<MetaWebhookGate>, DbError> {
+    type Row = (Uuid, Uuid, Option<Vec<u8>>, Option<Vec<u8>>, Option<i64>);
+    let row: Option<Row> = sqlx::query_as(
+        "SELECT organization_id, engine_id, app_secret_enc, verify_digest, verify_until \
+         FROM engine_meta WHERE webhook_handle_digest = $1",
+    )
+    .bind(digest.as_bytes().as_slice())
+    .fetch_optional(executor)
+    .await?;
+    Ok(row.map(
+        |(organization, engine, app_secret_enc, verify_digest, verify_until)| MetaWebhookGate {
+            organization,
+            engine,
+            app_secret_enc,
+            verify_digest,
+            verify_until,
+        },
+    ))
 }
 
 /// The work of the hub itself that goes through every organization. Each one is named, so a
@@ -757,7 +847,8 @@ pub async fn organizations_for_system_task<'e>(
     let query = match task {
         SystemTask::Engine => {
             "SELECT o.id FROM organization o \
-             WHERE EXISTS (SELECT 1 FROM engine e WHERE e.organization_id = o.id) \
+             WHERE EXISTS (SELECT 1 FROM engine e \
+                           WHERE e.organization_id = o.id AND e.kind = 'waha') \
              ORDER BY o.created_at, o.id"
         }
         _ => "SELECT id FROM organization ORDER BY created_at, id",

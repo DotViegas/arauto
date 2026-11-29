@@ -4224,3 +4224,46 @@ mod wrapper_behaviour {
         assert!(!outcome.stderr.contains("waiting"));
     }
 }
+
+/// The port of Meta's webhook, for the official WhatsApp engine (decision 0057, proposal), in the
+/// recipe for Easypanel: named and fixed, like the port of the panel, apart from the other ports,
+/// and with its address left to the admin, so the port stays closed until the admin gives a domain
+/// of its own (the hub opens it only with both). Neither the defaults nor the recipe set the
+/// address.
+#[test]
+fn the_recipe_for_easypanel_names_the_port_of_meta_s_webhook_and_leaves_its_address_to_the_admin() {
+    let compose = parse(&EASYPANEL_OWN_ENGINE.replace("\r\n", "\n")).unwrap();
+    let hub = service(&compose, "hub").unwrap();
+    let environment = environment(hub).unwrap();
+    let port = environment
+        .get("ARAUTO_LISTEN_WEBHOOK")
+        .and_then(Value::text)
+        .unwrap_or_else(|| panic!("{EASYPANEL_OWN_ENGINE_PATH}: no ARAUTO_LISTEN_WEBHOOK text"));
+    assert_eq!(port, "0.0.0.0:8446", "{EASYPANEL_OWN_ENGINE_PATH}");
+    for other in [
+        "ARAUTO_LISTEN",
+        "ARAUTO_LISTEN_INTERNAL",
+        "ARAUTO_LISTEN_PANEL",
+    ] {
+        assert_ne!(
+            environment.get(other).and_then(Value::text),
+            Some(port),
+            "{EASYPANEL_OWN_ENGINE_PATH}: the webhook shares the port of {other}"
+        );
+    }
+    assert!(
+        !environment.contains_key("ARAUTO_WEBHOOK_URL"),
+        "{EASYPANEL_OWN_ENGINE_PATH}: the address Meta calls is the admin's to set"
+    );
+    assert!(
+        !EASYPANEL_DEFAULTS
+            .lines()
+            .any(|line| line.trim_start().starts_with("ARAUTO_WEBHOOK_URL")),
+        "{EASYPANEL_DEFAULTS_PATH}: the address Meta calls is the admin's to set"
+    );
+    // The image publishes no port of its own for it: the proxy reaches it by the domain.
+    assert!(
+        !dockerfile_text().contains("8446"),
+        "{DOCKERFILE_PATH}: the port of the webhook is the recipe's"
+    );
+}

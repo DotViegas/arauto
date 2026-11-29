@@ -43,6 +43,7 @@ use crate::vault::{MASTER_KEY_FILE, Vault, VaultError};
 
 pub mod access;
 pub mod link;
+pub mod meta;
 pub mod orders;
 pub mod org;
 pub mod panel;
@@ -260,6 +261,31 @@ pub enum AdminError {
     /// after it failed (the text says which).
     #[error(transparent)]
     DatabasePassword(db::RotationError),
+
+    /// A pasted text is not a value of its field: the sentence of the guide. Nothing was kept.
+    #[error("{0}")]
+    MetaPaste(String),
+
+    /// The official engine was not set up yet.
+    #[error(
+        "there is no official WhatsApp engine yet: start with `arauto-hub admin whatsapp official \
+         set --app-id ...`"
+    )]
+    NoOfficialEngine,
+
+    /// A step of the guided setup that only a tick does.
+    #[error(
+        "Arauto cannot check this step: tick it with `arauto-hub admin whatsapp official tick` \
+         when it is done"
+    )]
+    StepTickedOnly,
+
+    /// A tick of a step the hub checks.
+    #[error(
+        "Arauto checks this step itself: run `arauto-hub admin whatsapp official check` instead \
+         of ticking it"
+    )]
+    StepObserved,
 }
 
 impl From<RepoError> for AdminError {

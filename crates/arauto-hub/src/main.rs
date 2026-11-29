@@ -8,13 +8,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
+use arauto_hub::admin::meta::PastedIds;
 use arauto_hub::admin::orders::OrdersEdit;
-use arauto_hub::admin::render::{self, Report, access, link, orders, org, whatsapp};
+use arauto_hub::admin::render::{self, Report, access, link, meta, orders, org, whatsapp};
 use arauto_hub::admin::whatsapp::{PairMethod, Removal};
 use arauto_hub::admin::{self, Session};
 use arauto_hub::channel::{self, ChannelSettings};
 use arauto_hub::check;
-use arauto_hub::config::{ProcessEnv, PublicUrl, ServeConfig, StorageConfig};
+use arauto_hub::config::{ProcessEnv, PublicUrl, ServeConfig, StorageConfig, WebhookConfig};
 use arauto_hub::core::access::{Grant, Scope, Verbs};
 use arauto_hub::core::model::DeviceState;
 use arauto_hub::db::{self, PoolOptions};
@@ -22,6 +23,8 @@ use arauto_hub::download;
 use arauto_hub::engine::EngineSettings;
 use arauto_hub::first_access;
 use arauto_hub::mark::Mark;
+use arauto_hub::meta::graph::HttpsGraph;
+use arauto_hub::meta::setup::Step;
 use arauto_hub::repo::alert::AlertFilter;
 use arauto_hub::repo::approval::{ApproveOutcome, Recognition, Recognized};
 use arauto_hub::vault::Vault;
@@ -175,6 +178,67 @@ enum InstalledCommand {
     /// Checks the installation, like the window of the panel does: the addresses, the password
     /// of the database, the connector, the data folder and the engine. It changes nothing.
     Check,
+    /// WhatsApp through Meta's official Cloud API.
+    Whatsapp {
+        #[command(subcommand)]
+        command: WhatsappCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum WhatsappCommand {
+    /// The official engine (Meta's Cloud API): its guided setup, step by step.
+    Official {
+        #[command(subcommand)]
+        command: OfficialCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum OfficialCommand {
+    /// The missions of the guided setup, with their state and the next one. It only reads.
+    Guide,
+    /// Saves the ids copied from Meta's screens. Each one is optional; one not given stays.
+    Set {
+        /// The Business portfolio ID, from Business settings.
+        #[arg(long = "portfolio-id")]
+        portfolio_id: Option<String>,
+        /// The App ID, from the app's dashboard.
+        #[arg(long = "app-id")]
+        app_id: Option<String>,
+        /// The Messaging account ID (formerly WhatsApp Business Account ID), from API Setup.
+        #[arg(long = "messaging-account-id")]
+        messaging_account_id: Option<String>,
+        /// The Phone number ID, from API Setup.
+        #[arg(long = "phone-number-id")]
+        phone_number_id: Option<String>,
+    },
+    /// Sets the access key of Arauto (the key of the system user), read from the terminal
+    /// without echo, never an argument. It is never shown again.
+    SetKey,
+    /// Sets the app secret, read from the terminal without echo, never an argument. It is
+    /// never shown again.
+    SetAppSecret,
+    /// Checks with Meta what is saved: every step, or one. It asks Meta and records what it
+    /// found.
+    Check {
+        /// Only this step, by its word (portfolio, app, app_secret, access_key, account,
+        /// phone_number, webhook, app_subscribed, signed_event, display_name,
+        /// business_verification).
+        step: Option<String>,
+    },
+    /// Shows the address to paste into Meta's webhook settings and draws a new verify value,
+    /// shown once and accepted for 15 minutes.
+    Webhook,
+    /// Subscribes the app to the Messaging account, so its events reach the app. It writes to
+    /// Meta.
+    SubscribeApp,
+    /// Says a step Arauto cannot check is done (template_key, payment, app_live, and portfolio,
+    /// display_name or business_verification when Meta does not show them).
+    Tick {
+        /// The step, by its word.
+        step: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -588,6 +652,17 @@ async fn serve() -> anyhow::Result<Report> {
         None => tracing::info!(
             "the hub has no panel: ARAUTO_LISTEN_PANEL and ARAUTO_PANEL_URL are not set"
         ),
+    }
+    match running.webhook_addr() {
+        Some(webhook) => tracing::info!(%webhook, "the port of Meta's webhook is listening"),
+        None if config.webhook.is_none()
+            && std::env::var_os(arauto_hub::config::names::LISTEN_WEBHOOK).is_some() =>
+        {
+            tracing::info!(
+                "the port of Meta's webhook is off until ARAUTO_WEBHOOK_URL is set: the address Meta calls"
+            );
+        }
+        None => {}
     }
     // The block with the start code, and the task that repeats it while the code is unspent.
     // The first thing a hub with no panel says is that, in the same place.
@@ -1062,7 +1137,105 @@ async fn run_installed(
                 done: true,
             }
         }
+        InstalledCommand::Whatsapp {
+            command: WhatsappCommand::Official { command },
+        } => run_official(session, storage, command, now).await?,
     })
+}
+
+/// A step of the guided setup named on the command line.
+fn step_word(word: &str) -> anyhow::Result<Step> {
+    Step::parse(word.trim()).ok_or_else(|| {
+        let words: Vec<&str> = Step::ALL.iter().map(|step| step.as_str()).collect();
+        anyhow::anyhow!("not a step: the steps are {}", words.join(", "))
+    })
+}
+
+/// `admin whatsapp official ...`.
+async fn run_official(
+    session: &Session,
+    storage: &StorageConfig,
+    command: OfficialCommand,
+    now: i64,
+) -> anyhow::Result<Report> {
+    let vault = vault(storage).await?;
+    let webhook_url = WebhookConfig::read_url(&ProcessEnv)?;
+    let graph = HttpsGraph::meta();
+    Ok(match command {
+        OfficialCommand::Guide => {
+            meta::guide(&session.meta_guide(&vault, webhook_url.as_ref()).await?)
+        }
+        OfficialCommand::Set {
+            portfolio_id,
+            app_id,
+            messaging_account_id,
+            phone_number_id,
+        } => {
+            let pasted = PastedIds {
+                portfolio: portfolio_id.as_deref(),
+                app: app_id.as_deref(),
+                account: messaging_account_id.as_deref(),
+                phone_number: phone_number_id.as_deref(),
+            };
+            meta::ids_set(&session.meta_set_ids(&vault, &pasted, now).await?)
+        }
+        OfficialCommand::SetKey => {
+            let typed = read_secret("Paste the access key of the system user and press Enter: ")?;
+            session.meta_set_key(&vault, &typed, now).await?;
+            meta::secret_set("The access key")
+        }
+        OfficialCommand::SetAppSecret => {
+            let typed = read_secret("Paste the app secret and press Enter: ")?;
+            session.meta_set_app_secret(&vault, &typed, now).await?;
+            meta::secret_set("The app secret")
+        }
+        OfficialCommand::Check { step } => {
+            let step = step.as_deref().map(step_word).transpose()?;
+            meta::findings(&session.meta_check(&vault, &graph, step, now).await?)
+        }
+        OfficialCommand::Webhook => {
+            let (issued, address) = session
+                .meta_verify_value(&vault, webhook_url.as_ref(), now)
+                .await?;
+            meta::verify_value(&issued, address.as_deref())
+        }
+        OfficialCommand::SubscribeApp => {
+            meta::findings(&[session.meta_subscribe_app(&vault, &graph, now).await?])
+        }
+        OfficialCommand::Tick { step } => {
+            let step = step_word(&step)?;
+            session.meta_tick(step, now).await?;
+            meta::ticked(step)
+        }
+    })
+}
+
+/// Reads a secret from the terminal: one line, never an argument, so that it stays out of the
+/// history of the shell. On a terminal of Unix the echo is turned off while it is typed, with the
+/// system's `stty`, and turned on again whatever happens.
+fn read_secret(prompt: &str) -> anyhow::Result<zeroize::Zeroizing<String>> {
+    use std::io::IsTerminal;
+    let mut out = std::io::stdout().lock();
+    write!(out, "{prompt}")?;
+    out.flush()?;
+    let hide = cfg!(unix) && std::io::stdin().is_terminal();
+    let echo = |on: bool| {
+        if hide {
+            let _ = std::process::Command::new("stty")
+                .arg(if on { "echo" } else { "-echo" })
+                .stdin(std::process::Stdio::inherit())
+                .status();
+        }
+    };
+    echo(false);
+    let mut line = zeroize::Zeroizing::new(String::new());
+    let read = std::io::stdin().lock().read_line(&mut line);
+    echo(true);
+    if hide {
+        writeln!(out)?;
+    }
+    read.context("could not read the secret")?;
+    Ok(line)
 }
 
 /// `admin approve`: shows the request, asks what is missing and approves.

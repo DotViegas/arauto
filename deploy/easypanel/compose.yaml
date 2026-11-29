@@ -31,6 +31,9 @@ services:
       # its data folder. Leave the line below as it is.
       ARAUTO_DATABASE_URL: postgres://arauto:arauto-first-start@postgres:5432/arauto
       ARAUTO_LISTEN_PANEL: 0.0.0.0:8445
+      # The port Meta's webhook calls, for the official WhatsApp engine. It stays closed until
+      # ARAUTO_WEBHOOK_URL is set in Environment, with a domain of its own pointed to hub:8446.
+      ARAUTO_LISTEN_WEBHOOK: 0.0.0.0:8446
       # Behind the proxy of Easypanel the address of each connector comes in a header.
       ARAUTO_CLIENT_IP_SOURCE: forwarded
     volumes:

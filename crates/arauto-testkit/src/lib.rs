@@ -14,6 +14,7 @@
 //! | [`hermes`] | A fake Hermes: the program that records the registration of the connector, and the client of MCP that starts copies of the connector with a filtered environment, talks to them, kills and closes them. |
 //! | [`passkey`] | A passkey authenticator in software: what a browser and a device answer in the two ceremonies of the panel, with knobs for the answers the hub must refuse. |
 //! | [`engine`] | A fake WhatsApp engine in the format of the WAHA: sessions, pairing, chats, sending, signed events, and failures on command. |
+//! | [`meta`] | A fake Meta: the answers of the Graph API the guided setup of the official engine reads, refusals with planted texts, and the signature of a webhook event. |
 #![forbid(unsafe_code)]
 
 pub mod connector;
@@ -24,6 +25,7 @@ pub mod hostile;
 pub mod http;
 pub mod hub;
 pub mod load;
+pub mod meta;
 pub mod passkey;
 
 use std::time::Duration;

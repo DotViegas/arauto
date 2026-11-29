@@ -144,7 +144,7 @@ pub async fn get(pool: &PgPool, organization: ResolvedOrg) -> Result<Option<Engi
     Ok(sqlx::query_as(
         "SELECT id, origin, key_refused_since, address, events_url, api_key_enc, events_secret_enc, config_version, \
                 version_seen, version_tested, last_ok_at, created_at, changed_at \
-         FROM engine WHERE organization_id = $1",
+         FROM engine WHERE organization_id = $1 AND kind = 'waha'",
     )
     .bind(organization.id())
     .fetch_optional(pool)
@@ -160,12 +160,12 @@ pub async fn current_version(
     pool: &PgPool,
     organization: ResolvedOrg,
 ) -> Result<Option<(Uuid, i64)>, RepoError> {
-    Ok(
-        sqlx::query_as("SELECT id, config_version FROM engine WHERE organization_id = $1")
-            .bind(organization.id())
-            .fetch_optional(pool)
-            .await?,
+    Ok(sqlx::query_as(
+        "SELECT id, config_version FROM engine WHERE organization_id = $1 AND kind = 'waha'",
     )
+    .bind(organization.id())
+    .fetch_optional(pool)
+    .await?)
 }
 
 /// What [`set_address`] did.
@@ -201,7 +201,7 @@ pub async fn set_address(
     let mut write = audit::begin_security(pool, mark).await?;
     let current: Option<(Uuid, String, String, String)> = sqlx::query_as(
         "SELECT id, address, events_url, origin FROM engine \
-         WHERE organization_id = $1 FOR UPDATE",
+         WHERE organization_id = $1 AND kind = 'waha' FOR UPDATE",
     )
     .bind(organization.id())
     .fetch_optional(write.connection())
@@ -319,11 +319,12 @@ pub async fn set_key(
     now: i64,
 ) -> Result<SetKeyOutcome, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
-    let found: Option<(Uuid, String)> =
-        sqlx::query_as("SELECT id, origin FROM engine WHERE organization_id = $1 FOR UPDATE")
-            .bind(organization.id())
-            .fetch_optional(write.connection())
-            .await?;
+    let found: Option<(Uuid, String)> = sqlx::query_as(
+        "SELECT id, origin FROM engine WHERE organization_id = $1 AND kind = 'waha' FOR UPDATE",
+    )
+    .bind(organization.id())
+    .fetch_optional(write.connection())
+    .await?;
     let Some((id, origin)) = found else {
         write.rollback().await?;
         return Ok(SetKeyOutcome::NoEngine);
@@ -377,11 +378,12 @@ pub async fn new_events_secret(
     now: i64,
 ) -> Result<bool, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
-    let id: Option<Uuid> =
-        sqlx::query_scalar("SELECT id FROM engine WHERE organization_id = $1 FOR UPDATE")
-            .bind(organization.id())
-            .fetch_optional(write.connection())
-            .await?;
+    let id: Option<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM engine WHERE organization_id = $1 AND kind = 'waha' FOR UPDATE",
+    )
+    .bind(organization.id())
+    .fetch_optional(write.connection())
+    .await?;
     let Some(id) = id else {
         write.rollback().await?;
         return Ok(false);

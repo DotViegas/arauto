@@ -95,6 +95,15 @@ pub enum EngineSecretKind {
     ApiKey,
     /// The secret that signs the events of the engine.
     EventsSecret,
+    /// The access key Meta gives the hub (the official engine, decision 0057): what the hub
+    /// sends in each call to Meta's Graph API.
+    MetaAccessKey,
+    /// The app secret of the Meta app: what signs every call of Meta's webhook, and what the
+    /// hub proves the app with.
+    MetaAppSecret,
+    /// The random handle in the address of Meta's webhook, kept so the guide can show the
+    /// address again.
+    MetaWebhookHandle,
 }
 
 impl EngineSecretKind {
@@ -102,6 +111,9 @@ impl EngineSecretKind {
         match self {
             EngineSecretKind::ApiKey => 1,
             EngineSecretKind::EventsSecret => 2,
+            EngineSecretKind::MetaAccessKey => 3,
+            EngineSecretKind::MetaAppSecret => 4,
+            EngineSecretKind::MetaWebhookHandle => 5,
         }
     }
 }
@@ -134,6 +146,11 @@ pub enum WhatsappField {
     /// `media_link.message_enc`: the identifier in the engine of the message whose file a
     /// short-lived address serves (decision 0055).
     MediaLinkMessage,
+    /// `meta_event.body_enc`: a call of Meta's webhook whose signature checked, as it came.
+    MetaEventBody,
+    /// `meta_event_key.key_digest`: what makes an event of Meta one (a message, or the status
+    /// of a message). Kept only as a digest.
+    MetaEventKey,
 }
 
 impl WhatsappField {
@@ -148,6 +165,8 @@ impl WhatsappField {
             WhatsappField::HermesWhatsappPhone => 7,
             WhatsappField::SentMessageId => 8,
             WhatsappField::MediaLinkMessage => 9,
+            WhatsappField::MetaEventBody => 10,
+            WhatsappField::MetaEventKey => 11,
         }
     }
 }

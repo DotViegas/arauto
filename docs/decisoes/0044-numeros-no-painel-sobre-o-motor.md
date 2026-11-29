@@ -72,3 +72,7 @@ A built-in engine. It would need the maintainer to reopen 0003 and 0014, and the
 - **A websocket or server-sent events.** 0040 forbids a permanent connection.
 - **Storing the QR** (in the database or in a cookie). It is a short-lived secret and is kept in memory only.
 - **Asking for a recent sign-in before a destructive action.** It sends the admin through the sign-in and loses the window, and it is a policy nobody chose.
+
+## Note of 28/11/2026
+
+The sentence "The engine key is a long-lived secret and is never typed on a screen" stays true for the WAHA key. The access key and the app secret of an official WhatsApp engine are the stated exception: they are born at a third-party platform, so the admin pastes each one once into a write-only field of the panel (or into the command of the server), and from then on they follow the rule. The wording is in [04](../04-seguranca-conexao.md) (sections 4, 5 and 6) and in principle 2 of `CLAUDE.md`. This decision is not otherwise changed.

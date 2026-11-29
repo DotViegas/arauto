@@ -851,6 +851,7 @@ pub(super) async fn numbers(
         rows,
         engine,
         said: None,
+        official: super::official::line_of(hub, organization).await?,
     })
 }
 

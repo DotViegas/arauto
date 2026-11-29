@@ -16,6 +16,8 @@
 //! | `ARAUTO_ENGINE_EVENTS_URL` | With the engine of the installation: where that engine reaches the internal port. |
 //! | `ARAUTO_ENGINE_DIGEST_DIR` | With the engine of the installation: the folder where the hub writes the digest of the engine key. Never the data folder. |
 //! | `ARAUTO_DATABASE_PASSWORD` | Optional: `rotate-at-first-access` makes the hub replace the password of its database role with one it draws, right after the first passkey of the panel. Never set, never by itself. |
+//! | `ARAUTO_LISTEN_WEBHOOK` | Optional: the address of the port Meta's webhook calls (the official engine). |
+//! | `ARAUTO_WEBHOOK_URL` | Optional: the address Meta calls, from outside, on a domain of its own: `https://` and only the name. The port of the webhook opens only with both set. |
 //!
 //! Each command asks only for what it uses: [`StorageConfig`] for the commands that open the
 //! database and the data folder, [`PublicUrl`] for the command that shows the block, and
@@ -60,6 +62,10 @@ pub mod names {
     pub const ENGINE_EVENTS_URL: &str = "ARAUTO_ENGINE_EVENTS_URL";
     /// The folder where the hub writes the digest of the key of that engine.
     pub const ENGINE_DIGEST_DIR: &str = "ARAUTO_ENGINE_DIGEST_DIR";
+    /// The address of the port Meta's webhook calls. Optional: without it there is none.
+    pub const LISTEN_WEBHOOK: &str = "ARAUTO_LISTEN_WEBHOOK";
+    /// The address Meta calls, from outside: what the guided setup shows to paste into Meta.
+    pub const WEBHOOK_URL: &str = "ARAUTO_WEBHOOK_URL";
 }
 
 /// The longest folder of the digest of the engine key accepted, in bytes.
@@ -383,6 +389,47 @@ pub struct ServeConfig {
     /// The engine that the installation brings (a third service of the composition). `None`,
     /// the default: every engine is the admin's, set in the panel.
     pub installation_engine: Option<InstallationEngineConfig>,
+    /// The port Meta's webhook calls (the official engine). `None`, the default: the hub
+    /// listens on no port for it.
+    pub webhook: Option<WebhookConfig>,
+}
+
+/// Where the port of Meta's webhook listens and at which address Meta reaches it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebhookConfig {
+    /// The address of the port: never the one of another port.
+    pub listen: SocketAddr,
+    /// The address Meta calls, `https://` and only the name: the guided setup shows it with the
+    /// path of the engine to paste into Meta.
+    pub url: PublicUrl,
+}
+
+impl WebhookConfig {
+    /// Reads `ARAUTO_WEBHOOK_URL` alone: what the admin command needs to show the address.
+    /// `Ok(None)` when it is not set.
+    ///
+    /// # Errors
+    /// [`ConfigError`] when it is set and is not such an address.
+    pub fn read_url(env: &impl Lookup) -> Result<Option<PublicUrl>, ConfigError> {
+        let Some(text) = value(env, names::WEBHOOK_URL) else {
+            return Ok(None);
+        };
+        webhook_url(&text).map(Some).map_err(|what| ConfigError {
+            problems: vec![Problem {
+                variable: names::WEBHOOK_URL,
+                what,
+            }],
+        })
+    }
+}
+
+/// The address Meta calls: `https://` only (Meta calls no other), with no path.
+fn webhook_url(text: &str) -> Result<PublicUrl, String> {
+    match PublicUrl::parse(text) {
+        Ok(url) if url.is_secure() => Ok(url),
+        Ok(_) => Err("is not usable: Meta calls only an https:// address".to_owned()),
+        Err(rule) => Err(format!("is not usable: {rule}")),
+    }
 }
 
 /// The engine that the installation brings: all three variables are set, by whoever controls
@@ -448,6 +495,18 @@ impl ServeConfig {
             storage.as_ref().map(|storage| storage.data_dir.as_path()),
             &mut problems,
         );
+        let panel_listen = panel
+            .as_ref()
+            .and_then(|panel| panel.as_ref().map(|p| p.listen));
+        let webhook = read_webhook(
+            env,
+            [
+                (listen, names::LISTEN),
+                (listen_internal, names::LISTEN_INTERNAL),
+                (panel_listen, names::LISTEN_PANEL),
+            ],
+            &mut problems,
+        );
         let config = match (
             storage,
             listen,
@@ -456,6 +515,7 @@ impl ServeConfig {
             client_ip,
             panel,
             installation_engine,
+            webhook,
         ) {
             (
                 Some(storage),
@@ -465,6 +525,7 @@ impl ServeConfig {
                 Some(client_ip),
                 Some(panel),
                 Some(installation_engine),
+                Some(webhook),
             ) => Some(Self {
                 storage,
                 listen,
@@ -473,6 +534,7 @@ impl ServeConfig {
                 client_ip,
                 panel,
                 installation_engine,
+                webhook,
             }),
             _ => None,
         };
@@ -786,6 +848,73 @@ fn read_panel(
         }
     };
     Some(Some(PanelConfig {
+        listen: address?,
+        url: url?,
+    }))
+}
+
+/// The port of Meta's webhook: on when both of its variables are set and right
+/// (`Some(Some(..))`), and a problem when one is wrong or the address Meta calls has no port
+/// (`None`). It is **off** (`Some(None)`) when the address Meta calls is not set, even with the
+/// port named: a recipe names the port, as it does for the panel, and the port opens only once
+/// the admin gives the address of its domain. Its address is none of the other ports': Meta's
+/// calls never reach the connectors, the engine or the panel.
+fn read_webhook(
+    env: &impl Lookup,
+    others: [(Option<SocketAddr>, &'static str); 3],
+    problems: &mut Vec<Problem>,
+) -> Option<Option<WebhookConfig>> {
+    let address = value(env, names::LISTEN_WEBHOOK);
+    let url = value(env, names::WEBHOOK_URL);
+    let (address, url) = match (address, url) {
+        (_, None) => return Some(None),
+        (None, Some(_)) => {
+            problems.push(Problem {
+                variable: names::LISTEN_WEBHOOK,
+                what: format!(
+                    "is not set, and {} is; it is the address the port of Meta's webhook \
+                     listens on, like 0.0.0.0:8446",
+                    names::WEBHOOK_URL
+                ),
+            });
+            return None;
+        }
+        (Some(address), Some(url)) => (address, url),
+    };
+    let address = match address.parse::<SocketAddr>() {
+        Ok(address) if address.port() != 0 => Some(address),
+        _ => {
+            problems.push(Problem {
+                variable: names::LISTEN_WEBHOOK,
+                what: "is not an address with a port, like 0.0.0.0:8446 or [::]:8446".to_owned(),
+            });
+            None
+        }
+    };
+    if let Some(address) = address {
+        for (other, name) in others {
+            if other == Some(address) {
+                problems.push(Problem {
+                    variable: names::LISTEN_WEBHOOK,
+                    what: format!(
+                        "is the same address as {name}; Meta's webhook has a port of its own"
+                    ),
+                });
+                return None;
+            }
+        }
+    }
+    let url = match webhook_url(&url) {
+        Ok(url) => Some(url),
+        Err(what) => {
+            problems.push(Problem {
+                variable: names::WEBHOOK_URL,
+                what,
+            });
+            None
+        }
+    };
+    Some(Some(WebhookConfig {
         listen: address?,
         url: url?,
     }))
@@ -1601,5 +1730,55 @@ mod tests {
             ProcessEnv.get("ARAUTO_TEST_VARIABLE_THAT_IS_NEVER_SET"),
             None
         );
+    }
+    #[test]
+    fn the_port_of_meta_s_webhook_opens_only_with_its_address() {
+        let config = ServeConfig::read(&env(&FULL)).unwrap();
+        assert_eq!(config.webhook, None);
+        // The port named by a recipe, and no address yet: off, and the hub starts.
+        let config = ServeConfig::read(&env(&with(names::LISTEN_WEBHOOK, "0.0.0.0:8446"))).unwrap();
+        assert_eq!(config.webhook, None);
+        let mut both = with(names::LISTEN_WEBHOOK, "0.0.0.0:8446");
+        both.push((names::WEBHOOK_URL, "https://meta-webhook.example.com"));
+        let webhook = ServeConfig::read(&env(&both)).unwrap().webhook.unwrap();
+        assert_eq!(webhook.listen, "0.0.0.0:8446".parse().unwrap());
+        assert_eq!(webhook.url.origin(), "https://meta-webhook.example.com");
+        // The address without the port says which is missing.
+        let error = ServeConfig::read(&env(&with(
+            names::WEBHOOK_URL,
+            "https://meta-webhook.example.com",
+        )))
+        .unwrap_err();
+        assert_eq!(variables(&error), [names::LISTEN_WEBHOOK]);
+        // Meta calls only https://, with no path.
+        for bad in [
+            "http://localhost:8446",
+            "https://meta.example.com/x",
+            "meta.example.com",
+        ] {
+            let mut pairs = with(names::LISTEN_WEBHOOK, "0.0.0.0:8446");
+            pairs.push((names::WEBHOOK_URL, bad));
+            let error = ServeConfig::read(&env(&pairs)).unwrap_err();
+            assert_eq!(variables(&error), [names::WEBHOOK_URL], "{bad}");
+        }
+        // Never the address of another port.
+        for taken in ["0.0.0.0:8443", "127.0.0.1:9000"] {
+            let mut pairs = with(names::LISTEN_WEBHOOK, taken);
+            pairs.push((names::WEBHOOK_URL, "https://meta-webhook.example.com"));
+            let error = ServeConfig::read(&env(&pairs)).unwrap_err();
+            assert_eq!(variables(&error), [names::LISTEN_WEBHOOK], "{taken}");
+        }
+        // The admin command reads the address alone.
+        let read =
+            |value: &'static str| WebhookConfig::read_url(&env(&[(names::WEBHOOK_URL, value)]));
+        assert_eq!(
+            read("https://meta-webhook.example.com")
+                .unwrap()
+                .unwrap()
+                .origin(),
+            "https://meta-webhook.example.com"
+        );
+        assert!(read("http://meta-webhook.example.com").is_err());
+        assert_eq!(WebhookConfig::read_url(&env(&[])).unwrap(), None);
     }
 }

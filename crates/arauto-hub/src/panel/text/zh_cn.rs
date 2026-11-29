@@ -1624,4 +1624,835 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "已过期"),
     ("Left", "已退出"),
     ("Restart pending", "等待重启"),
+    // official.rs
+    ("stage|Start", "开始"),
+    ("stage|Meta", "Meta"),
+    ("stage|Keys", "密钥"),
+    ("stage|Connect", "连接"),
+    ("stage|Test", "测试"),
+    ("stage|Ready", "就绪"),
+    ("stage|Move", "迁移"),
+    ("Before you start", "开始之前"),
+    (
+        "Find your company's business portfolio",
+        "找到公司的商务资产组合",
+    ),
+    (
+        "Create a new app, only for Arauto",
+        "创建一个新应用，仅供 Arauto 使用",
+    ),
+    (
+        "Find the WhatsApp account and the test number Meta made",
+        "找到 WhatsApp 账户和 Meta 创建的测试号码",
+    ),
+    (
+        "Create the key Arauto uses to send messages",
+        "创建 Arauto 用来发送消息的密钥",
+    ),
+    (
+        "Copy the app secret, so Arauto knows the messages come from Meta",
+        "复制应用密钥，让 Arauto 确认消息来自 Meta",
+    ),
+    (
+        "Make a separate key for the system that creates your templates",
+        "为创建模板的系统另外创建一个密钥",
+    ),
+    (
+        "Connect Meta to Arauto, so messages arrive",
+        "把 Meta 连接到 Arauto，让消息能够送达",
+    ),
+    (
+        "Send a test message and answer it",
+        "发送一条测试消息并回复",
+    ),
+    ("Add a payment method to the account", "为账户添加付款方式"),
+    (
+        "Publish the app, so real messages arrive",
+        "发布应用，让真实消息能够送达",
+    ),
+    ("Choose the name people will see", "选择人们将看到的名称"),
+    (
+        "Check that your company is verified by Meta",
+        "确认您的公司已通过 Meta 验证",
+    ),
+    ("Have the campaign template approved", "让活动模板获得批准"),
+    (
+        "Check that everything is ready, and confirm the move",
+        "确认一切就绪，并确认迁移",
+    ),
+    (
+        "Delete the WhatsApp account on the phone",
+        "在手机上删除 WhatsApp 账户",
+    ),
+    ("Add the number in Meta", "在 Meta 中添加号码"),
+    ("Register the number for Arauto", "为 Arauto 注册号码"),
+    ("A real message both ways", "双向各一条真实消息"),
+    (
+        "Something failed in the hub. See the hub's log, then try again.",
+        "Hub 中出现了问题。请查看 Hub 的日志，然后重试。",
+    ),
+    (
+        "Tick the box first. Nothing was saved.",
+        "请先勾选复选框。未保存任何内容。",
+    ),
+    (
+        "Arauto already checked this with Meta: a tick does not stand in for its check.",
+        "Arauto 已经向 Meta 确认过这一项：勾选不能代替它的检查。",
+    ),
+    (
+        "You said this is done. Arauto cannot check it.",
+        "您说这一步已完成。Arauto 无法检查。",
+    ),
+    (
+        "The Messaging account belongs to this business portfolio.",
+        "该消息账户属于此商务资产组合。",
+    ),
+    (
+        "This Messaging account belongs to another business portfolio: check mission 1 or 3.",
+        "该消息账户属于另一个商务资产组合：请检查任务 1 或任务 3。",
+    ),
+    ("Found: the app {name}.", "已找到：应用 {name}。"),
+    ("Meta accepted the app secret.", "Meta 已接受应用密钥。"),
+    (
+        "Meta accepted the key: it does not expire and has the two permissions Arauto needs.",
+        "Meta 已接受该密钥：它不会过期，并具有 Arauto 所需的两项权限。",
+    ),
+    (
+        "Meta accepted the key. It also has the permission business_management, which Arauto does not need: you may make it again without it.",
+        "Meta 已接受该密钥。它还具有 Arauto 不需要的权限 business_management：您可以重新创建一个不含该权限的密钥。",
+    ),
+    (
+        "Found: the Messaging account {name}.",
+        "已找到：消息账户 {name}。",
+    ),
+    (
+        "Found: the number ending in {digits}, named {name}.",
+        "已找到：以 {digits} 结尾的号码，名称为 {name}。",
+    ),
+    (
+        "Meta verified Arauto's address.",
+        "Meta 已验证 Arauto 的地址。",
+    ),
+    (
+        "The app receives the events of this Messaging account.",
+        "应用会接收此消息账户的事件。",
+    ),
+    (
+        "Arauto received a signed event from Meta: the app secret and the address work.",
+        "Arauto 收到了来自 Meta 的已签名事件：应用密钥和地址都正常。",
+    ),
+    (
+        "The display name is set ({status}).",
+        "显示名称已设置（{status}）。",
+    ),
+    (
+        "The display name is set and Meta has not approved it yet ({status}). It can go on: Meta reviews it later.",
+        "显示名称已设置，Meta 尚未批准（{status}）。可以继续：Meta 稍后会审核。",
+    ),
+    ("The business is verified.", "公司已通过验证。"),
+    ("Paste the {field} first.", "请先粘贴{field}。"),
+    (
+        "Checked after the step \"{step}\".",
+        "已在“{step}”步骤之后检查。",
+    ),
+    (
+        "Meta does not show this to Arauto. Tick it when it is done.",
+        "Meta 不会向 Arauto 显示这一项。完成后请勾选。",
+    ),
+    (
+        "Arauto has not received a signed event yet. In Meta's webhook settings, press Test beside the field messages.",
+        "Arauto 尚未收到已签名事件。请在 Meta 的 Webhook 设置中，点击 messages 字段旁边的测试。",
+    ),
+    (
+        "An ID has only digits. Copy it again from Meta's screen.",
+        "ID 只包含数字。请从 Meta 的界面重新复制。",
+    ),
+    (
+        "This looks like a key, not an ID. Clear it and paste it only in the field {field}.",
+        "这看起来像密钥，不像 ID。请清空，并只粘贴到“{field}”字段中。",
+    ),
+    (
+        "This looks like an ID, not a key. Paste it in the field {field}.",
+        "这看起来像 ID，不像密钥。请粘贴到“{field}”字段中。",
+    ),
+    (
+        "This does not look like Meta's access key. Copy the whole key again.",
+        "这看起来不像 Meta 的访问密钥。请重新复制完整的密钥。",
+    ),
+    (
+        "This does not look like an app secret. Copy it again from the app's basic settings.",
+        "这看起来不像应用密钥。请从应用的基本设置中重新复制。",
+    ),
+    (
+        "The same ID is in two fields. Each field takes its own ID: check the {field}.",
+        "同一个 ID 出现在两个字段中。每个字段需要各自的 ID：请检查“{field}”字段。",
+    ),
+    (
+        "Meta refused the app ID and the app secret together. Copy the app secret again from the app's basic settings, and check the App ID.",
+        "Meta 拒绝了应用 ID 与应用密钥的组合。请从应用的基本设置中重新复制应用密钥，并检查应用 ID。",
+    ),
+    (
+        "Meta refused the key: it was revoked, has expired or was not copied whole. Make a new key for the system user and paste it again.",
+        "Meta 拒绝了该密钥：它已被撤销、已过期或没有完整复制。请为系统用户创建新密钥并重新粘贴。",
+    ),
+    (
+        "This is a temporary key: it stops working soon. Make the key of the system user with the expiration set to never.",
+        "这是临时密钥：它很快就会失效。请创建系统用户的密钥，并将过期时间设为 Never。",
+    ),
+    (
+        "This key is not of a system user. Make the key in the screen of the system user.",
+        "该密钥不属于系统用户。请在系统用户的界面中创建密钥。",
+    ),
+    (
+        "This key was made for another app. Make it again and choose the app of the App ID.",
+        "该密钥是为另一个应用创建的。请重新创建，并选择对应应用 ID 的应用。",
+    ),
+    (
+        "This key cannot send messages. Tick the permission whatsapp_business_messaging and make the key again.",
+        "该密钥无法发送消息。请勾选权限 whatsapp_business_messaging，并重新创建密钥。",
+    ),
+    (
+        "This key cannot read the account. Tick the permission whatsapp_business_management and make the key again.",
+        "该密钥无法读取账户。请勾选权限 whatsapp_business_management，并重新创建密钥。",
+    ),
+    (
+        "Meta says the key lacks a permission for this. Check that the system user has the app and both accounts, then make the key again.",
+        "Meta 提示该密钥缺少执行此操作所需的权限。请确认系统用户拥有该应用和两个账户，然后重新创建密钥。",
+    ),
+    (
+        "Meta does not know this ID, or the key cannot see it: check that you copied the {field}.",
+        "Meta 不认识此 ID，或者该密钥看不到它：请确认您复制的是“{field}”字段。",
+    ),
+    (
+        "The system user has no access to the WhatsApp account: in Business settings, give it both the WhatsApp account and the Messaging account, then check again.",
+        "系统用户无权访问该 WhatsApp 账户：请在商务设置中，为其分配 WhatsApp 账户和消息账户，然后重新检查。",
+    ),
+    (
+        "This phone number ID is not in this Messaging account. Copy the Phone number ID from the same API Setup screen.",
+        "此电话号码 ID 不在该消息账户中。请从同一个 API Setup 界面复制电话号码 ID。",
+    ),
+    (
+        "Meta has not verified Arauto's address yet. Check the address, make a new verify value (it lasts {minutes} minutes), paste it, and press Verify and save in Meta.",
+        "Meta 尚未验证 Arauto 的地址。请检查地址，生成新的验证值（有效期 {minutes} 分钟），粘贴后在 Meta 中点击 Verify and save。",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet. Press Subscribe the app.",
+        "应用尚未接收此消息账户的事件。请点击“订阅应用”。",
+    ),
+    (
+        "Meta declined the display name. Choose another name in WhatsApp Manager.",
+        "Meta 拒绝了该显示名称。请在 WhatsApp Manager 中选择另一个名称。",
+    ),
+    (
+        "The business is not verified yet ({status}).",
+        "公司尚未通过验证（{status}）。",
+    ),
+    (
+        "Meta is blocking this for now, for a policy reason. See the alerts of the account in Meta's Business settings.",
+        "Meta 因政策原因暂时阻止了此操作。请在 Meta 的商务设置中查看账户的提醒。",
+    ),
+    (
+        "Meta asked Arauto to wait. Try again in a few minutes.",
+        "Meta 要求 Arauto 等待。请几分钟后重试。",
+    ),
+    (
+        "Meta had a problem answering. Try again in a few minutes.",
+        "Meta 响应时出现问题。请几分钟后重试。",
+    ),
+    (
+        "Meta refused it (code {code}).",
+        "Meta 拒绝了该请求（代码 {code}）。",
+    ),
+    (
+        "Arauto could not reach Meta. Check the internet connection of the server and try again.",
+        "Arauto 无法连接到 Meta。请检查服务器的网络连接并重试。",
+    ),
+    ("Meta found the app.", "Meta 找到了该应用。"),
+    (
+        "Meta found the Messaging account.",
+        "Meta 找到了该消息账户。",
+    ),
+    (
+        "Meta found the phone number in the Messaging account.",
+        "Meta 在该消息账户中找到了该电话号码。",
+    ),
+    ("The display name is set.", "显示名称已设置。"),
+    (
+        "The display name is set and Meta has not approved it yet. It can go on: Meta reviews it later.",
+        "显示名称已设置，Meta 尚未批准。可以继续：Meta 稍后会审核。",
+    ),
+    ("The business is not verified yet.", "公司尚未通过验证。"),
+    (
+        "Meta refused it. Check again in a moment.",
+        "Meta 拒绝了该请求。请稍后再检查。",
+    ),
+    (
+        "Checked after an earlier mission.",
+        "已在之前的任务之后检查。",
+    ),
+    ("Business portfolio ID", "商务资产组合 ID"),
+    ("App ID", "应用 ID"),
+    (
+        "Messaging account ID (formerly WhatsApp Business Account ID)",
+        "消息账户 ID（原 WhatsApp Business 账户 ID）",
+    ),
+    ("Phone number ID", "电话号码 ID"),
+    ("The business portfolio", "商务资产组合"),
+    ("The app", "应用"),
+    ("The app secret", "应用密钥"),
+    ("The access key of Arauto", "Arauto 的访问密钥"),
+    ("The Messaging account", "消息账户"),
+    ("The phone number", "电话号码"),
+    ("The separate key for templates", "模板专用的另一个密钥"),
+    ("The webhook address", "Webhook 地址"),
+    (
+        "The app receives the account's events",
+        "应用会接收账户的事件",
+    ),
+    ("A signed test event", "一个已签名的测试事件"),
+    ("A payment method", "付款方式"),
+    ("The display name", "显示名称"),
+    ("The app in Live mode", "处于 Live 模式的应用"),
+    ("The business verification", "公司验证"),
+    ("Meta access token", "Meta 访问令牌"),
+    ("App secret", "应用密钥"),
+    ("ID", "ID"),
+    ("an earlier mission", "之前的任务"),
+    ("Where", "位置"),
+    ("(opens Meta in a new tab)", "（在新标签页中打开 Meta）"),
+    ("What to copy", "要复制的内容"),
+    ("This screen looks different?", "这个界面不一样？"),
+    ("What it is", "这是什么"),
+    ("What it looks like", "长什么样"),
+    ("Meta's page", "Meta 页面"),
+    ("Read it at Meta", "在 Meta 中查看"),
+    (
+        "Meta moves its screens from time to time. The value is the same wherever it is: paste it and Check tells you if it is right.",
+        "Meta 会不时更改界面。无论在哪里，值都是一样的：粘贴后，“检查”会告诉您是否正确。",
+    ),
+    ("Screens checked on", "界面检查日期"),
+    ("Meta's page for this step", "此步骤对应的 Meta 页面"),
+    ("on Meta:", "在 Meta 中："),
+    (
+        "{label} set {set} · Meta accepted it {ok}",
+        "{label} 设置于 {set} · Meta 接受于 {ok}",
+    ),
+    ("{label} set {set}", "{label} 设置于 {set}"),
+    ("Replace", "替换"),
+    (
+        "Arauto never shows it again, not even to you.",
+        "Arauto 不会再次显示它，对您也一样。",
+    ),
+    ("Save and check", "保存并检查"),
+    ("Paste it only here.", "只粘贴在这里。"),
+    (
+        "Do not send it in a chat or e-mail. Arauto keeps it sealed and never shows it again.",
+        "不要通过聊天或电子邮件发送。Arauto 会将其加密封存，且不再显示。",
+    ),
+    (
+        "Saved. Checked after mission 4, with the key.",
+        "已保存。已在任务 4 之后使用该密钥检查。",
+    ),
+    ("Paste them in Arauto", "粘贴到 Arauto"),
+    ("Paste it in Arauto", "粘贴到 Arauto"),
+    ("Check with Meta", "与 Meta 核对"),
+    (
+        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto 通过 18 个简短的任务带您完成 Meta 中的设置。每个任务都会打开 Meta 的确切界面，告诉您要复制什么、粘贴到哪里，并立即检查。",
+    ),
+    ("You need", "您需要"),
+    (
+        "Admin access to your company's business portfolio on Meta (Facebook).",
+        "Meta（Facebook）上贵公司商务资产组合的管理员权限。",
+    ),
+    (
+        "A computer: Meta's screens are easier there.",
+        "一台电脑：Meta 的界面在电脑上更容易操作。",
+    ),
+    (
+        "Your own phone, for the test message (mission 8).",
+        "您自己的手机，用于测试消息（任务 8）。",
+    ),
+    (
+        "Only for the last stage: the phone of the number you will move.",
+        "仅最后一个阶段需要：您要迁移的号码所在的手机。",
+    ),
+    (
+        "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
+        "您可以在任何任务停下。Arauto 会保留您已完成的内容，您或另一位管理员可以从第一个未完成的任务继续。",
+    ),
+    ("Only digits, about 15 of them.", "只有数字，大约 15 位。"),
+    ("Open Business info", "打开 Business info"),
+    (
+        "Sign in with the account that is admin of the company.",
+        "请使用公司管理员的账户登录。",
+    ),
+    (
+        "In the menu on the left: {a} → {b}.",
+        "在左侧菜单中：{a} → {b}。",
+    ),
+    ("Meta|Settings", "Settings"),
+    ("Meta|Business info", "Business info"),
+    ("Field on Meta", "Meta 中的字段"),
+    ("Meta|Business portfolio ID", "Business portfolio ID"),
+    ("Where on the screen", "在界面中的位置"),
+    (
+        "Under the company name, at the top of the page.",
+        "在公司名称下方，页面顶部。",
+    ),
+    ("Looks like", "长什么样"),
+    (
+        "The number Meta gives your company's account. Your app and your WhatsApp numbers belong to it.",
+        "Meta 分配给贵公司账户的编号。您的应用和 WhatsApp 号码都归属于它。",
+    ),
+    (
+        "Digits only. Shown with the words “Business portfolio ID”.",
+        "只有数字。会与文字“Business portfolio ID”一起显示。",
+    ),
+    (
+        "Create a new app even if your company already has one. An app sends its WhatsApp events to one address only: pointing an app of another system at Arauto would cut that system off.",
+        "即使贵公司已经有应用，也请创建一个新应用。一个应用只会把其 WhatsApp 事件发送到一个地址：把其他系统的应用指向 Arauto 会使该系统中断。",
+    ),
+    ("Open Create app", "打开“创建应用”"),
+    (
+        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
+        "{a}：输入名称（例如“Arauto”）和您的电子邮箱。{b}。",
+    ),
+    ("Meta|App details", "App details"),
+    ("Meta|Next", "Next"),
+    ("{a}: choose {b}. {c}.", "{a}：选择 {b}。{c}。"),
+    ("Meta|Use cases", "Use cases"),
+    (
+        "Meta|Connect with customers through WhatsApp",
+        "Connect with customers through WhatsApp",
+    ),
+    (
+        "{a}: choose your company's portfolio (the one of mission 1). {b}.",
+        "{a}：选择贵公司的资产组合（任务 1 中的那个）。{b}。",
+    ),
+    ("Meta|Business", "Business"),
+    (
+        "{a}: Meta lists business verification and App Review. You do not need to send App Review to use your own number. {b}.",
+        "{a}：Meta 会列出公司验证和 App Review。使用您自己的号码无需提交 App Review。{b}。",
+    ),
+    ("Meta|Requirements", "Requirements"),
+    ("{a} → {b}.", "{a} → {b}。"),
+    ("Meta|Overview", "Overview"),
+    ("Meta|Create app", "Create app"),
+    ("Meta|App ID", "App ID"),
+    (
+        "{a} → {b}, first field at the top.",
+        "{a} → {b}，顶部的第一个字段。",
+    ),
+    ("Meta|App settings", "App settings"),
+    ("Meta|Basic", "Basic"),
+    (
+        "The number of the app you just created. Arauto talks to Meta in the name of this app.",
+        "您刚创建的应用的编号。Arauto 以该应用的名义与 Meta 通信。",
+    ),
+    (
+        "Digits only. Also on the app's card in My Apps, as “App ID”.",
+        "只有数字。也显示在 My Apps 中该应用的卡片上，名为“App ID”。",
+    ),
+    ("Open the app's API Setup", "打开应用的 API Setup"),
+    (
+        "In the app: {a} → {b} → {c}.",
+        "在应用中：{a} → {b} → {c}。",
+    ),
+    ("Meta|Customize", "Customize"),
+    ("Meta|API Setup", "API Setup"),
+    (
+        "If Meta asks for an account, choose your company's account in {a}.",
+        "如果 Meta 要求选择账户，请在 {a} 中选择贵公司的账户。",
+    ),
+    ("Meta|Messaging account", "Messaging account"),
+    (
+        "Leave the {a} for now: that key lasts one day. The right key comes in mission 4.",
+        "暂时不要使用 {a}：该密钥只有一天有效期。正确的密钥会在任务 4 中创建。",
+    ),
+    ("Meta|Generate access token", "Generate access token"),
+    ("1st value on Meta", "Meta 上的第 1 个值"),
+    ("Meta|Messaging account ID", "Messaging account ID"),
+    (
+        "(formerly WhatsApp Business Account ID)",
+        "（原 WhatsApp Business 账户 ID）",
+    ),
+    ("2nd value on Meta", "Meta 上的第 2 个值"),
+    (
+        "{a}, under the test number in {b}",
+        "{a}，位于 {b} 中测试号码的下方",
+    ),
+    ("Meta|Phone number ID", "Phone number ID"),
+    ("Meta|From", "From"),
+    (
+        "Both are only digits. They are different numbers: do not swap them.",
+        "两者都只有数字。它们是不同的编号：请不要弄混。",
+    ),
+    ("Messaging account ID", "消息账户 ID"),
+    ("Test number's phone number ID", "测试号码的电话号码 ID"),
+    (
+        "The account that holds your WhatsApp numbers, and the test number Meta gives every new app for free.",
+        "存放您 WhatsApp 号码的账户，以及 Meta 免费提供给每个新应用的测试号码。",
+    ),
+    (
+        "Two different numbers, digits only, both on the API Setup page.",
+        "两个不同的编号，只有数字，都在 API Setup 页面上。",
+    ),
+    ("Open System users", "打开“系统用户”"),
+    (
+        "{a} → {b} → {c}: name it {name}, role {d}.",
+        "{a} → {b} → {c}：命名为 {name}，角色为 {d}。",
+    ),
+    ("Meta|System users", "System users"),
+    ("Meta|Add", "Add"),
+    ("Meta|Employee", "Employee"),
+    (
+        "Select it → {a}: the app of mission 2 with {b}; then both accounts, each with {c}: the one under {d} and the one under {e}.",
+        "选中它 → {a}：任务 2 的应用，权限为 {b}；然后是两个账户，每个都带 {c}：{d} 下的一个和 {e} 下的一个。",
+    ),
+    ("Meta|Assign assets", "Assign assets"),
+    ("Meta|Manage app", "Manage app"),
+    ("Meta|Full control", "Full control"),
+    ("Meta group|WhatsApp accounts", "WhatsApp accounts"),
+    ("Meta group|Messaging accounts", "Messaging accounts"),
+    (
+        "{a}: choose the app; expiry Never; tick {send} and {manage}. {a}.",
+        "{a}：选择应用；过期时间 Never；勾选 {send} 和 {manage}。{a}。",
+    ),
+    ("Meta|Generate token", "Generate token"),
+    ("Value on Meta", "Meta 上的值"),
+    (
+        "The key Meta shows once, in the window, right after Generate token.",
+        "Meta 只显示一次的密钥，在点击 Generate token 之后的窗口中。",
+    ),
+    (
+        "A long text of letters and digits, hundreds of characters.",
+        "由字母和数字组成的长文本，几百个字符。",
+    ),
+    ("the key from Generate token", "Generate token 生成的密钥"),
+    ("Mission {n}:", "任务 {n}："),
+    ("Check again", "重新检查"),
+    (
+        "A permanent key of a “system user”: a user of your company that is a program, not a person.",
+        "“系统用户”的永久密钥：贵公司的一个用户，它是程序，不是人。",
+    ),
+    (
+        "A long text. The key of the API Setup page is a different, temporary one.",
+        "一段长文本。API Setup 页面上的密钥是另一个临时密钥。",
+    ),
+    ("Open the app's Basic settings", "打开应用的基本设置"),
+    (
+        "{a} → {b}. Meta asks for your Facebook password.",
+        "{a} → {b}。Meta 会要求输入您的 Facebook 密码。",
+    ),
+    ("Meta|App secret", "App secret"),
+    ("Meta|Show", "Show"),
+    (
+        "Beside App ID, at the top of Basic.",
+        "在 App ID 旁边，位于 Basic 顶部。",
+    ),
+    (
+        "32 letters and digits (0–9, a–f).",
+        "32 个字母和数字（0–9，a–f）。",
+    ),
+    (
+        "Meta signs every message it sends Arauto with this secret. Arauto refuses anything not signed with it.",
+        "Meta 发送给 Arauto 的每条消息都用此密钥签名。Arauto 会拒绝任何没有用它签名的内容。",
+    ),
+    (
+        "32 characters, hidden until you click Show.",
+        "32 个字符，点击“显示”前隐藏。",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
+        "此密钥不是给 Arauto 的。Arauto 只发送模板；创建模板的是您的另一个系统，它需要自己的密钥。Arauto 没有对应的字段。",
+    ),
+    (
+        "{a} → {b}: another system user, with another name.",
+        "{a} → {b}：另一个系统用户，使用另一个名称。",
+    ),
+    (
+        "{a}: the same accounts, with {b}.",
+        "{a}：相同的账户，权限为 {b}。",
+    ),
+    (
+        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
+        "{a}：只选 {manage}。不要勾选 {send}：该系统只创建模板，不发送。",
+    ),
+    (
+        "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
+        "请按该系统团队的要求，把这个密钥交给他们。切勿粘贴到 Arauto 中。",
+    ),
+    ("When it is done", "完成后"),
+    (
+        "I made it and gave it to the team of the templates system",
+        "我已创建并交给了模板系统的团队",
+    ),
+    (
+        "Arauto cannot see this key: your tick is what it keeps.",
+        "Arauto 看不到此密钥：它只保留您的勾选。",
+    ),
+    (
+        "Two keys, two systems: if one leaks, the other still holds.",
+        "两个密钥，两个系统：一个泄露，另一个仍然安全。",
+    ),
+    (
+        "The same kind of long key as in mission 4.",
+        "与任务 4 相同类型的长密钥。",
+    ),
+    ("Copy", "复制"),
+    ("Open the app's Configuration", "打开应用的 Configuration"),
+    ("{a} → {b} → {c}.", "{a} → {b} → {c}。"),
+    ("Meta|Configuration", "Configuration"),
+    (
+        "Paste the two values below in {a} and {b}, then {c}.",
+        "将下面的两个值分别粘贴到 {a} 和 {b}，然后 {c}。",
+    ),
+    ("Meta|Callback URL", "Callback URL"),
+    ("Meta|Verify token", "Verify token"),
+    ("Meta|Verify and save", "Verify and save"),
+    (
+        "In the list that appears, subscribe {field}, then click {a} on its line.",
+        "在出现的列表中，订阅 {field}，然后点击其所在行的 {a}。",
+    ),
+    ("Meta|Test", "Test"),
+    ("Copy into Meta", "复制到 Meta"),
+    (
+        "The hub has no address for Meta yet. Who installed Arauto sets ARAUTO_LISTEN_WEBHOOK and ARAUTO_WEBHOOK_URL on the hub's server.",
+        "Hub 还没有供 Meta 使用的地址。安装 Arauto 的人需要在 Hub 的服务器上设置 ARAUTO_LISTEN_WEBHOOK 和 ARAUTO_WEBHOOK_URL。",
+    ),
+    (
+        "The verify value works for {left} more, once.",
+        "验证值还可使用 {left}，且只能用一次。",
+    ),
+    (
+        "A verify value was made and is shown only once. If you did not paste it in Meta, make another.",
+        "已生成验证值，且只显示一次。如果您没有把它粘贴到 Meta，请再生成一个。",
+    ),
+    ("Make a verify value", "生成验证值"),
+    (
+        "Waiting for Meta to check the address…",
+        "正在等待 Meta 检查该地址…",
+    ),
+    (
+        "The app does not receive the account's events yet.",
+        "应用尚未接收账户的事件。",
+    ),
+    (
+        "Waiting for Meta's test event (step 3 above).",
+        "正在等待 Meta 的测试事件（上面的第 3 步）。",
+    ),
+    ("Subscribe the app", "订阅应用"),
+    (
+        "The webhook is the address where Meta delivers the messages people send to your number, and the delivery news of what Arauto sends.",
+        "Webhook 是 Meta 投递消息的地址，包括人们发给您号码的消息，以及 Arauto 所发消息的送达通知。",
+    ),
+    (
+        "An https address of your hub, and the field messages.",
+        "您的 Hub 的 https 地址，以及 messages 字段。",
+    ),
+    (
+        "The test message comes with the next version of Arauto, with the sending. Go on with the next missions: none of them needs it.",
+        "测试消息将随 Arauto 的下一个版本一起提供，与发送功能同时上线。请继续后面的任务：它们都不需要它。",
+    ),
+    (
+        "Meta charges for messages that start a conversation. Without a payment method, Meta refuses them.",
+        "Meta 会对发起对话的消息收费。没有付款方式，Meta 会拒绝这些消息。",
+    ),
+    (
+        "Open the accounts in Business settings",
+        "在商务设置中打开账户",
+    ),
+    (
+        "{a} → {b} → the account of mission 3.",
+        "{a} → {b} → 任务 3 的账户。",
+    ),
+    ("Meta|Messaging accounts", "Messaging accounts"),
+    (
+        "In the panel on the right: {a} → {b}.",
+        "在右侧面板中：{a} → {b}。",
+    ),
+    ("Meta|Payment method", "Payment method"),
+    ("Meta|Payment settings", "Payment settings"),
+    ("I added a payment method", "我已添加付款方式"),
+    (
+        "Arauto cannot read it from Meta: your tick is what it keeps.",
+        "Arauto 无法从 Meta 读取这一项：它只保留您的勾选。",
+    ),
+    (
+        "The payment method belongs to the Messaging account, not to your ads.",
+        "付款方式属于消息账户，而不是您的广告。",
+    ),
+    (
+        "A card or another method, in the account's panel.",
+        "一张卡或其他方式，在账户的面板中。",
+    ),
+    (
+        "While the app is in development, Meta's test works but some real messages do not reach Arauto. Publishing your own app needs no review by Meta.",
+        "应用处于开发状态时，Meta 的测试可以正常进行，但有些真实消息不会到达 Arauto。发布您自己的应用不需要 Meta 审核。",
+    ),
+    (
+        "{a} → {b}: fill {c} (your company's privacy page) and {d}. {e}.",
+        "{a} → {b}：填写 {c}（贵公司的隐私页面）和 {d}。{e}。",
+    ),
+    ("Meta|Privacy Policy URL", "Privacy Policy URL"),
+    ("Meta|Category", "Category"),
+    ("Meta|Save changes", "Save changes"),
+    ("Meta|Publish", "Publish"),
+    (
+        "Done when {a} shows the app with {b}.",
+        "完成的标志：{a} 中该应用显示 {b}。",
+    ),
+    ("Meta|My Apps", "My Apps"),
+    ("Meta|Mode: Live", "Mode: Live"),
+    (
+        "The app is published (Mode: Live)",
+        "应用已发布（Mode: Live）",
+    ),
+    (
+        "Arauto cannot read this from Meta. The first real message, in the last mission, proves it.",
+        "Arauto 无法从 Meta 读取这一项。最后一个任务中的第一条真实消息会证明这一点。",
+    ),
+    (
+        "In development, an app is only for its makers; published, it serves real people.",
+        "开发状态下，应用只供其创建者使用；发布后，它才为真实用户服务。",
+    ),
+    (
+        "On the app's card in My Apps: “Mode: Live”.",
+        "在 My Apps 中该应用的卡片上：“Mode: Live”。",
+    ),
+    (
+        "You type the display name when you add the campaign number (mission 16). Choose it now, following Meta's rules, so Meta accepts it.",
+        "添加活动号码时（任务 16）需要输入显示名称。请现在按 Meta 的规则选好，这样 Meta 才会接受。",
+    ),
+    ("Open Meta's name rules", "打开 Meta 的名称规则"),
+    (
+        "The name must be your company's, or clearly tied to it.",
+        "名称必须是贵公司的名称，或与之明确相关。",
+    ),
+    (
+        "Later, to change it: {a} → {b} → the number → {c} → {d} → {e}.",
+        "之后若要更改：{a} → {b} → 号码 → {c} → {d} → {e}。",
+    ),
+    ("Meta|WhatsApp Manager", "WhatsApp Manager"),
+    ("Meta|Phone numbers", "Phone numbers"),
+    ("Meta|Profile", "Profile"),
+    ("Meta|Display name", "Display name"),
+    ("Meta|Edit", "Edit"),
+    ("I chose the name", "我已选好名称"),
+    (
+        "Arauto reads the name and Meta's review from Meta after mission 16.",
+        "Arauto 会在任务 16 之后从 Meta 读取名称和审核结果。",
+    ),
+    (
+        "The name at the top of the chat on people's phones.",
+        "显示在人们手机上聊天顶部的名称。",
+    ),
+    ("Your company's name.", "贵公司的名称。"),
+    ("What Meta says", "Meta 的说明"),
+    (
+        "Not verified, you can go on: until it is verified, Meta lets you write to 250 people a day.",
+        "未验证也可以继续：在验证之前，Meta 允许您每天给 250 人发消息。",
+    ),
+    (
+        "Open Authorizations and verifications",
+        "打开 Authorizations and verifications",
+    ),
+    (
+        "Meta|Authorizations and verifications",
+        "Authorizations and verifications",
+    ),
+    (
+        "Follow Meta's steps. Meta reviews it; Arauto reads the result.",
+        "按 Meta 的步骤操作。由 Meta 审核；Arauto 读取结果。",
+    ),
+    ("I sent it for verification", "我已提交验证"),
+    (
+        "Arauto reads Meta's answer when you check again.",
+        "您再次检查时，Arauto 会读取 Meta 的答复。",
+    ),
+    (
+        "Meta's check that your company exists. It raises how many people you can write to per day.",
+        "Meta 对贵公司真实存在的核实。它会提高您每天可以联系的人数。",
+    ),
+    (
+        "A status: verified, in review or not verified.",
+        "一种状态：已验证、审核中或未验证。",
+    ),
+    ("Stages", "阶段"),
+    ("Missions", "任务"),
+    (
+        "Mission {n}: {goal} · {state}",
+        "任务 {n}：{goal} · {state}",
+    ),
+    ("done", "已完成"),
+    ("current", "当前"),
+    ("left", "剩余"),
+    (
+        "{n} missions in {stages} stages",
+        "{stages} 个阶段共 {n} 个任务",
+    ),
+    ("Mission {n} of {all}", "任务 {n}/{all}"),
+    ("{done} done · {left} left", "已完成 {done} · 剩余 {left}"),
+    ("Stop here", "在此停止"),
+    ("Start", "开始"),
+    (
+        "Missions 13 to 18 come with the next version of Arauto. What you did is kept.",
+        "任务 13 到 18 将随 Arauto 的下一个版本提供。您已完成的内容会保留。",
+    ),
+    ("See the list", "查看列表"),
+    ("Next mission", "下一个任务"),
+    (
+        "The next mission opens when this one is done.",
+        "完成此任务后，下一个任务才会打开。",
+    ),
+    (
+        "Connect WhatsApp (official · Meta)",
+        "连接 WhatsApp（官方 · Meta）",
+    ),
+    ("Close: your progress is kept", "关闭：您的进度会保留"),
+    ("Mission {n}", "任务 {n}"),
+    ("setting up", "设置中"),
+    ("not set", "未设置"),
+    ("Meta test number", "Meta 测试号码"),
+    ("official · Meta", "官方 · Meta"),
+    ("Setting up", "设置中"),
+    ("Continue setup", "继续设置"),
+    // official.rs (R8)
+    (
+        "Meta did not say when this access token expires: create a permanent token (mission 4).",
+        "Meta 没有说明此访问令牌何时过期：请创建永久令牌（任务 4）。",
+    ),
+    (
+        "The app receives the events of this Messaging account. Another app receives them too: check that Arauto's app is its own, made in mission 2.",
+        "应用会接收此消息账户的事件。另一个应用也在接收：请确认 Arauto 的应用是它专用的，并且是在任务 2 中创建的。",
+    ),
+    (
+        "The app does not receive the events of this Messaging account yet, and another app does. Check that Arauto's app is its own, made in mission 2, then press Subscribe the app.",
+        "应用尚未接收此消息账户的事件，而另一个应用正在接收。请确认 Arauto 的应用是它专用的，并且是在任务 2 中创建的，然后点击“订阅应用”。",
+    ),
+    (
+        "Subscribe the app to the Messaging account?",
+        "让应用订阅该消息账户？",
+    ),
+    (
+        "Arauto asks Meta to send the events of this Messaging account to the app of mission 2. This changes a setting at Meta; other apps are not touched.",
+        "Arauto 请求 Meta 将此消息账户的事件发送到任务 2 的应用。这会更改 Meta 中的一项设置；其他应用不受影响。",
+    ),
+    (
+        "Another app already receives the events of this Messaging account. If it is another system's, leave it: it keeps them. Arauto must use its own app, never that one.",
+        "另一个应用已在接收此消息账户的事件。如果它属于其他系统，请不要动它：它会继续接收。Arauto 必须使用自己的应用，绝不能使用那个应用。",
+    ),
+    (
+        "I confirm: subscribe the app of mission 2 to this Messaging account",
+        "我确认：让任务 2 的应用订阅此消息账户",
+    ),
+    (
+        "Tick the box to confirm. Nothing was changed at Meta.",
+        "请勾选复选框以确认。Meta 中没有任何更改。",
+    ),
+    (
+        "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
+        "只使用在任务 2 中为 Arauto 创建的应用。一个应用只会把其 WhatsApp 事件发送到一个地址：把其他系统的应用指向 Arauto 会使该系统中断。",
+    ),
 ];

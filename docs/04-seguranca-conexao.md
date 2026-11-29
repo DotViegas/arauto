@@ -23,7 +23,7 @@ SEALED CREDENTIAL  born in the hub       to use the hub it has to be swapped for
 |---|---|
 | What goes through the chat? | Only the invite, which dies on the first use, and the verification code, which is not a secret. |
 | Who creates the secrets? | The identity is born in the connector. The sealed credential is born in the hub's vault. |
-| Does any person see a long-lived secret? | No. None appears on screen, in a log or in a tool response. The one secret the hub writes in its log is the installation code of a hub where no passkey was ever registered: it serves once, the first passkey spends it and each start replaces it. |
+| Does any person see a long-lived secret? | No. None appears on screen, in a log or in a tool response. The one secret the hub writes in its log is the installation code of a hub where no passkey was ever registered: it serves once, the first passkey spends it and each start replaces it. One more case is not born in Arauto: the access key and the app secret that a third-party platform issues for the official WhatsApp engine. The admin pastes each one once, into a write-only field of the panel or into a command of the server that reads it from standard input. From then on it is sealed and never shown again. |
 | What if the credential is copied? | Whoever uses the copy is found out when the real device presents its own again. The limits are in section 6. |
 | What does the design not solve? | A taken-over admin account, a breached hub server and an exposed engine. See section 6 and [05](05-modelo-de-ameacas.md). |
 
@@ -498,6 +498,8 @@ What is not guaranteed is in section 6, item 22, and in [05](05-modelo-de-ameaca
 | Login of the admins | Passkeys, which are public keys. There is no password. |
 | Panel session | Only the digest of the identifier. |
 | Hub key, organization key, engine credential | Encrypted with the master key, which stays outside the database. |
+| Access key and app secret of an official engine | Encrypted with the master key, in the same request that receives them. Never read back to a person: only the engine adapter opens them. The panel shows only "set" or "not set" and when the platform last accepted them. |
+| Webhook verify value | Drawn by the hub when the admin asks for one in the guide's webhook step. Shown once, in that step, for the admin to paste into the platform's webhook screen. Kept only as a digest, valid for 15 minutes and spent by the first correct check. |
 | Message archive | Encrypted with the organization key. |
 | Outside the database | The master key and the audit mark. |
 
@@ -514,7 +516,7 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
 2. Leaked before its use, it gives no access without an authenticated admin typing the attacker's
    code.
 3. The private part of the identity is born in Hermes and is never transmitted or shown.
-4. No long-lived secret goes through the chat, appears on screen or goes into a log. The installation code of a hub where no passkey was ever registered goes into the output of its start until the first passkey: it serves once, and each start replaces it.
+4. No long-lived secret goes through the chat, appears on screen or goes into a log. The installation code of a hub where no passkey was ever registered goes into the output of its start until the first passkey: it serves once, and each start replaces it. The access key and the app secret of an official engine are born at the third-party platform, not in Arauto: the admin types each one once, into a write-only field of the panel (masked, never filled back, sent once and sealed in the same request) or into the command of the server that reads it from standard input, never from an argument. After that they follow the rule: sealed, never shown, logged or audited. The admin can replace them with the same field or command.
 5. Whoever takes a copy of the connector's files outside and uses it is found out when the real
    device presents its credential again. If the real Hermes is on, with the connector in a version
    the hub accepts, and reaches the hub, this happens in seconds; in the worst case, in up to 90
@@ -612,6 +614,7 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     widens what the receiver may do on numbers: its accesses are checked on every call
     ([decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md)).
 22. **A leaked media address gives its file to whoever has it for 10 minutes.** The address is not single-use (a read request does not change state), so it cannot be taken back before its end. A Hermes induced by a text it read can pass it to a tool or a person it should not; it could already send the file through WhatsApp. The checks of the download by address trust the system's resolver and the moment of the check; what a tool of another system does with a file is not seen. Nothing of this was tried on a real Hermes ([decision 0055](decisoes/0055-arquivos-por-endereco-nos-dois-sentidos.md), proposal; changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir como implementar para que tudo funcione."); wording by his assistant, approved by him on 24/11/2026.)
+23. **Replacing the keys of an official engine relies on the panel session.** The write-only fields accept a new access key and a new app secret from an authenticated panel session. The re-confirmation with the passkey for sensitive actions ([decision 0019](decisoes/0019-painel-com-passkey.md)) is not built yet, so whoever takes over an admin's open panel session can replace these keys, draw a new webhook verify value or subscribe the app to the WhatsApp account, until it is. The keys are never read back, so the same takeover does not reveal them. A secret that went through a person's clipboard or browser while being pasted is outside what Arauto can protect.
 
 ## 7. To be proven before implementing
 

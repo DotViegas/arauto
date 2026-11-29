@@ -139,6 +139,30 @@ code that is in the log. Where to run it:
 - or **over SSH on the server**: find the container with `docker ps --filter name=hub` and run
   `docker exec -it <that container> arauto-hub admin panel code`.
 
+## 4. The address of Meta's webhook (official WhatsApp engine, proposal)
+
+Only for the official WhatsApp engine, Meta's Cloud API (decision 0057, a proposal). Without it
+the hub works as before: the port stays closed.
+
+Meta calls the hub at an address of its own, on a third name: never the connectors' name and never
+the panel's. `compose.yaml` already names the port, `8446`; it opens only when its address is set.
+
+1. In **Environment**, add the address, with `https://` and only the name:
+
+   ```
+   ARAUTO_WEBHOOK_URL=https://arauto-meta.example.org
+   ```
+
+2. In **Domains**, point that name to the service `hub`, port **`8446`**, with the protocol of the
+   destination left as **HTTP**, like the other two.
+3. **Deploy.** The log of `hub` says "the port of Meta's webhook is listening". Without the address
+   it says the port is off until `ARAUTO_WEBHOOK_URL` is set.
+
+That port answers only `GET` and `POST /v1/meta/{handle}`: every other address gets an empty 404.
+The guided setup of the panel (or `arauto-hub admin whatsapp official webhook`) shows the whole
+address to paste into Meta. Not checked on Easypanel yet: the third domain and its port were
+written from the steps of the other two.
+
 ## Installing again from zero
 
 Destroying the service on its screen does **not** remove its two volumes, the one of the data

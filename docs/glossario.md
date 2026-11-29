@@ -162,6 +162,15 @@ The word "session" always comes with its owner:
 | **Source service** | The private program the project was born from. It linked Hermes agents to WhatsApp by manual configuration. |
 | **WAHA** | The third-party program used today as the engine. It is an unofficial WhatsApp client. |
 | **Built-in engine** | An engine inside Arauto. **Not decided.** The panel only has a button that says so ([decision 0044](decisoes/0044-numeros-no-painel-sobre-o-motor.md)). |
+| **Official engine** | The second kind of engine: Meta's WhatsApp Cloud API, a service run by Meta, not a program beside the hub. Proposal ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md)); the guided setup and the webhook are built (28/11/2026, not tried on a real Meta account), the sending is not. In the code its kind is `meta_cloud`. |
+| **Business portfolio** | Meta's name for the company's account at Meta, which owns the apps and the WhatsApp accounts. The panel asks for its ID only as a cross-check. |
+| **Messaging account** | Meta's name, since its account-model change, for what was the WhatsApp Business Account: it holds templates, billing and the webhook subscription. Its ID is the old WhatsApp Business Account ID. |
+| **Meta access key** | The permanent key of a system user of the company at Meta, which the hub uses to read (and later to send through) the Cloud API. A long-lived secret born at Meta: the admin pastes it once into a write-only field or the command, the hub seals it at once and never shows it again. Meta's own label for it is "access token", written as Meta shows it. It is not a sealed credential. |
+| **App secret** | The secret of the Meta app. Meta signs every webhook call with it, and the hub uses it to ask Meta whether the access key is valid. Same handling as the Meta access key. |
+| **Webhook address** | The address of the hub that Meta calls: `https://<domain of the webhook>/v1/meta/<handle>`. The handle is random and is not a secret: it only lets the hub find its engine. |
+| **Verify value** | The short-lived secret the admin pastes into Meta's webhook screen so that Meta can check the address. Drawn by the hub, shown once, valid 15 minutes, spent by the first correct check and kept only as a digest. |
+| **Guided setup** | The window of the panel, and its command twin, that takes the admin through Meta's screens one mission at a time and checks each pasted value with Meta. |
+| **Mission** | One step of the guided setup: a goal, the Meta screen, what to copy, where to paste it and a check. The panel numbers them 0 to 18: mission 0 is "Before you start", and missions 1 to 18 fall in six stages, A to F. |
 | **Noise** | A well-known family of handshakes for encrypted channels. |
 
 ## Words we do not use

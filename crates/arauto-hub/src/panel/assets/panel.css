@@ -640,3 +640,81 @@ a.value:hover { color: var(--purple-text); }
   .cell-label { display: inline; color: var(--text); }
   .list td.act { grid-column: 2; grid-row: 1; width: auto; padding-top: 0; }
 }
+
+/* The guided setup of the official engine: the stages on top, one short bar per mission, and
+   every mission in the same parts, in the same order. */
+.modal.wide { width: min(760px, calc(100% - 32px)); }
+.guide .modal-body { gap: 20px; }
+.path.stages li { min-width: 0; }
+.path.stages .lbl { max-width: 100%; padding: 0 2px; overflow-wrap: anywhere; }
+.path.stages li.current .lbl { overflow-wrap: normal; white-space: nowrap; }
+.path.stages svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.pips { display: flex; align-items: center; gap: 3px; list-style: none; margin: 0; padding: 0 24px; }
+.pips li { flex: 1 1 0; display: flex; }
+.pips li.first { margin-left: 10px; } .pips li.first:first-child { margin-left: 0; }
+.pips a, .pips span { flex: 1; display: block; height: 4px; border-radius: 2px; background: var(--rule); }
+.pips .done a { background: var(--purple-text); }
+.pips .current span { height: 8px; border-radius: 4px; background: var(--purple); }
+.pips-caption { padding: 8px 24px 4px; font-size: var(--t-label); color: var(--text); }
+.pips-caption b { color: var(--strong); }
+.m-eyebrow { font-size: var(--t-label); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
+.m-goal { margin-top: -12px; }
+.m-sec { display: grid; gap: 10px; }
+.m-sec h4 { margin: 0; font-size: var(--t-label); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
+.m-sec + .m-sec { padding-top: 16px; border-top: 1px solid var(--rule); }
+.m-sec .m-sec { padding-top: 0; border-top: 0; }
+.m-open { justify-self: start; gap: 8px; max-width: 100%; white-space: normal; text-align: left; }
+/* A form of one button in a part of a mission keeps the button its own width. */
+.m-sec > form:not(.m-sec) { justify-self: start; max-width: 100%; }
+/* Placed inside a part of a mission, it still keeps its rule above. */
+.m-sec .m-sec.m-confirm { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+#open-official { max-width: 100%; white-space: normal; text-align: center; }
+.m-open svg, .ext { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.how b.ml { font-weight: 600; }
+.ml-en { color: var(--text); white-space: nowrap; }
+.m-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.m-row .field { flex: 1 1 260px; }
+.m-row .button { min-height: 44px; }
+.field input[aria-invalid="true"] { border-color: var(--bad); }
+.field input.secret { font-family: var(--f-mono); letter-spacing: .08em; }
+.field .lab-meta { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.m-warn { font-size: var(--t-label); color: var(--strong); }
+.m-result { display: flex; align-items: baseline; gap: 8px; font-weight: 600; color: var(--ok); }
+.m-result::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
+.m-result.bad { color: var(--bad); }
+.m-result.wait { color: var(--wait); }
+.m-result.idle { color: var(--strong); font-weight: 400; }
+.m-result.idle::before { background: none; border: 2px solid var(--text); }
+.m-result a, .m-link { color: var(--purple-text); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.m-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-radius: 10px; background: var(--modal-raised); }
+.m-set .m-result { flex: 1 1 24ch; }
+.m-copyrow { display: flex; align-items: center; gap: 8px; }
+.m-copyrow code { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--modal-raised); color: var(--strong); overflow-wrap: anywhere; font-size: var(--t-label); }
+.m-copyrow .button.copied { border-color: var(--purple-text); color: var(--purple-text); }
+.m-proof { font-size: var(--t-label); color: var(--text); display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.m-proof a { color: var(--strong); text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 4px; }
+.m-diff { padding-top: 0; }
+.m-diff .facts { font-size: var(--t-body); }
+.m-tick { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; border-radius: 10px; background: var(--modal-raised); cursor: pointer; }
+.m-tick input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--purple-text); flex: none; }
+.m-tick small { display: block; color: var(--text); font-size: var(--t-label); }
+.m-back { padding: 12px 16px; border-radius: 10px; background: var(--frame-raised); color: var(--strong); }
+.steps li.ticked { color: var(--strong); } .steps li.ticked::before { border-color: var(--ok); background: none; }
+.steps li.notice { color: var(--strong); } .steps li.notice::before { border-color: var(--wait); background: var(--wait); }
+.steps li.bad { color: var(--strong); } .steps li.bad::before { border-color: var(--bad); background: var(--bad); }
+.modal h2:focus { outline: none; }
+.modal-foot .spacer { flex: 1; }
+.list .sub { display: block; margin-top: 2px; font-size: var(--t-label); color: var(--text); font-weight: 400; white-space: normal; }
+.tag.kind { text-decoration: none; border: 1px solid var(--border); border-radius: 6px; padding: 1px 8px; white-space: nowrap; }
+.facts.tight { grid-template-columns: 170px minmax(0, 1fr); }
+@media (max-width: 960px) {
+  .pips { padding: 0 12px; } .pips-caption { padding: 8px 12px 4px; }
+  .path.stages li:not(.current) .lbl { visibility: hidden; }
+  .m-row .button { flex: 1 1 100%; }
+  .list td.act.two { grid-column: 1 / -1; grid-row: auto; padding-top: 8px; }
+  .list td.has-sub { grid-column: 1 / -1; }
+  .modal-foot .spacer { display: none; }
+  .modal-foot .button { flex: 1 1 auto; min-height: 44px; }
+  .facts.tight { grid-template-columns: minmax(0, 1fr); }
+  .m-copyrow { flex-wrap: wrap; } .m-copyrow .button { flex: 1 1 100%; min-height: 44px; }
+}

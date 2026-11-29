@@ -216,6 +216,13 @@ const OUTSIDE_THE_REPOSITORIES: &[(&str, &str, &str)] = &[
     ),
     (
         "db.rs",
+        "organization_of_meta_webhook",
+        "entry: finds the official engine by the digest of the handle in the address of Meta's \
+         webhook; one read-only SELECT, and nothing is handed back until the signature made \
+         with its app secret, or its single-use verify value, is checked",
+    ),
+    (
+        "db.rs",
         "organizations_for_system_task",
         "entry: every organization, for a named task of the hub itself",
     ),

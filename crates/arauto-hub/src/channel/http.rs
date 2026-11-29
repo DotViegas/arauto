@@ -17,6 +17,7 @@
 //! | internal | `POST /v1/engine/{engine}/events` | the inbox of the events of the engine |
 //! | either | anything else | 404 |
 //! | panel | everything | the panel of the admin ([`crate::panel`]), when the hub has one |
+//! | webhook | `GET` and `POST /v1/meta/{handle}` | Meta's webhook ([`crate::meta::webhook`]), when the hub has the port; anything else 404 |
 //!
 //! An address of one port does not exist on another: the login of the admin never travels
 //! to the port of the connectors, and nothing of the channel is answered by the panel.
@@ -141,6 +142,8 @@ pub(crate) enum Port {
     Internal,
     /// The port of the panel of the admin. It only exists when the configuration names it.
     Panel,
+    /// The port Meta's webhook calls. It only exists when the configuration names it.
+    Webhook,
 }
 
 /// Accepts connections until the hub stops.
@@ -228,6 +231,10 @@ async fn route<P: Purposes>(
     if port == Port::Panel {
         return crate::panel::route(request, peer, hub).await;
     }
+    // So does the port of Meta's webhook.
+    if port == Port::Webhook {
+        return crate::meta::webhook::route(request, &hub).await;
+    }
     let path = request.uri().path().to_owned();
     // The only address that takes a body, on the internal port only.
     if port == Port::Internal && request.method() == Method::POST {
@@ -269,7 +276,7 @@ async fn route<P: Purposes>(
             response
         }
         // Answered above; here for the match to name every port.
-        Port::Internal | Port::Panel => status(StatusCode::NOT_FOUND),
+        Port::Internal | Port::Panel | Port::Webhook => status(StatusCode::NOT_FOUND),
     }
 }
 

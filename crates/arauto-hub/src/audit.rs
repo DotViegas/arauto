@@ -155,6 +155,24 @@ actions! {
     EngineSecretChanged => "engine.secret_changed", true;
     /// The hub found a session of the engine configured otherwise and applied its own.
     EngineSessionCorrected => "engine.session_corrected", false;
+    /// The access key Meta gives the hub was set or replaced (the official engine, decision
+    /// 0057). Never the key, nor anything computed from it.
+    MetaAccessKeyChanged => "meta.access_key_changed", true;
+    /// The app secret of the Meta app was set or replaced. Never the secret.
+    MetaAppSecretChanged => "meta.app_secret_changed", true;
+    /// A verify value for Meta's webhook was drawn and shown once to the admin. Never the
+    /// value.
+    MetaVerifyValueIssued => "meta.verify_value_issued", false;
+    /// Meta's verification of the webhook arrived with the right verify value, which it spent:
+    /// from now on Meta calls this hub.
+    MetaWebhookVerified => "meta.webhook_verified", true;
+    /// The admin subscribed the Meta app to the WhatsApp Business Account.
+    MetaAppSubscribed => "meta.app_subscribed", true;
+    /// A check of the guided setup asked Meta and recorded what it found: the step and the
+    /// fixed result, never a text of Meta.
+    MetaSetupChecked => "meta.setup_checked", false;
+    /// The admin ticked a step of the guided setup the hub cannot observe.
+    MetaSetupTicked => "meta.setup_ticked", false;
     /// A number was added.
     NumberAdded => "number.added", true;
     /// A number was removed: every access to it ends.
@@ -677,6 +695,12 @@ mod tests {
             "panel.passkey_registered",
             // Who can open the database is who can do anything.
             "database.password_replaced",
+            // The keys of the official engine, where Meta delivers its events, and which
+            // account's events reach the app: who speaks for the numbers of Meta.
+            "meta.access_key_changed",
+            "meta.app_secret_changed",
+            "meta.webhook_verified",
+            "meta.app_subscribed",
         ]
         .into_iter()
         .collect();
