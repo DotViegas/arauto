@@ -6,7 +6,11 @@
 //! handle, a wrong verify value and a wrong signature: nothing tells them apart.
 //!
 //! **`GET`, Meta's verification.** `hub.mode=subscribe`, `hub.verify_token` and `hub.challenge`,
-//! each once and in its format. When the verify value is the one drawn last for that engine and
+//! each once and in its format, in any order, names and values URL-decoded; the address with or
+//! without one closing slash; a few more parameters of Meta's are read past. Meta's own pages call
+//! the challenge both "an int" and "a random string", so it is echoed as an opaque string: what
+//! Meta sent, decoded, printable ASCII, up to 256 bytes. When the verify value is the one drawn
+//! last for that engine and
 //! within its 15 minutes, the hub spends it, records that Meta verified the address (a security
 //! event of the hub itself) and answers the challenge. This is the one read of the hub that
 //! writes (rule 5), and it writes only to spend the value: a second verification with it is
@@ -78,8 +82,15 @@ const ITEMS_MAX: usize = 1000;
 /// The longest identifier of a message or a status kept as a key.
 const ITEM_ID_MAX: usize = 256;
 
-/// The longest challenge echoed.
-const CHALLENGE_MAX: usize = 64;
+/// The longest challenge echoed. Meta's pages give `1158201444` and say "a random string".
+const CHALLENGE_MAX: usize = 256;
+
+/// The longest query read at all, and what is read past in it: Meta's pages list three parameters
+/// and promise no more, so a few unknown ones are let through, each bounded, and never read.
+const QUERY_MAX: usize = 2048;
+const EXTRA_PARAMETERS_MAX: usize = 8;
+const EXTRA_NAME_MAX: usize = 64;
+const EXTRA_VALUE_MAX: usize = 512;
 
 fn status(code: StatusCode) -> Response<Body> {
     let mut response = Response::new(Body::empty());
@@ -127,14 +138,23 @@ fn signature_of(headers: &HeaderMap) -> Option<[u8; 32]> {
     <[u8; 32]>::try_from(bytes.as_slice()).ok()
 }
 
+/// The handle in the path of a call: `/v1/meta/{handle}`, with or without one closing slash.
+fn handle_of(path: &str) -> Option<WebhookHandle> {
+    let rest = path.strip_prefix(WEBHOOK_PREFIX)?;
+    WebhookHandle::parse(rest.strip_suffix('/').unwrap_or(rest))
+}
+
 /// Answers a request of the listener. Every path but `/v1/meta/{handle}` is the empty 404.
 pub(crate) async fn route(request: Request<Incoming>, hub: &Hub) -> Response<Body> {
     let path = request.uri().path().to_owned();
-    let Some(handle) = path
-        .strip_prefix(WEBHOOK_PREFIX)
-        .and_then(WebhookHandle::parse)
-    else {
-        return status(StatusCode::NOT_FOUND);
+    let Some(handle) = handle_of(&path) else {
+        // Only what is under the webhook's own prefix is Meta's call gone wrong; the rest of the
+        // paths are the noise of the internet and are not logged.
+        return if path.starts_with(WEBHOOK_PREFIX.trim_end_matches('/')) {
+            not_found("path")
+        } else {
+            status(StatusCode::NOT_FOUND)
+        };
     };
     match *request.method() {
         Method::GET => {
@@ -148,7 +168,7 @@ pub(crate) async fn route(request: Request<Incoming>, hub: &Hub) -> Response<Bod
             let (parts, body) = request.into_parts();
             event(hub, &handle, &parts.headers, body).await
         }
-        _ => status(StatusCode::NOT_FOUND),
+        _ => not_found("method"),
     }
 }
 
@@ -158,41 +178,102 @@ struct Verification {
     challenge: String,
 }
 
-fn verification_of(query: &str) -> Option<Verification> {
-    let (mut mode, mut token, mut challenge) = (None, None, None);
-    for pair in query.split('&') {
-        let (name, value) = pair.split_once('=')?;
-        let slot = match name {
-            "hub.mode" => &mut mode,
-            "hub.verify_token" => &mut token,
-            "hub.challenge" => &mut challenge,
-            _ => return None,
-        };
-        if slot.replace(value).is_some() {
-            return None;
+/// The part of Meta's verification request that is not right. The log says which one with a fixed
+/// word and never a value: this type carries none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Mode,
+    Token,
+    Challenge,
+    /// Too many, too long or twice: the parameters and the query as a whole.
+    Parameter,
+    /// A percent sequence that is not one, or bytes that are not text.
+    Encoding,
+}
+
+impl Part {
+    fn word(self) -> &'static str {
+        match self {
+            Self::Mode => "verification mode",
+            Self::Token => "verification token",
+            Self::Challenge => "verification challenge",
+            Self::Parameter => "verification unknown parameter",
+            Self::Encoding => "verification encoding",
         }
     }
-    if mode? != "subscribe" {
-        return None;
+}
+
+/// `text` with its `%XX` sequences decoded (`+` stays a plus: it is a query, not a form), or
+/// `None` for a `%` not followed by two hexadecimal digits or for bytes that are not UTF-8.
+fn decoded(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while let Some(&byte) = bytes.get(at) {
+        if byte == b'%' {
+            let pair = bytes.get(at + 1..at + 3)?;
+            out.push(HEXLOWER_PERMISSIVE.decode(pair).ok()?.first().copied()?);
+            at += 3;
+        } else {
+            out.push(byte);
+            at += 1;
+        }
     }
-    let challenge = challenge?;
-    if challenge.is_empty()
-        || challenge.len() > CHALLENGE_MAX
-        || !challenge
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-    {
-        return None;
+    String::from_utf8(out).ok()
+}
+
+fn verification_of(query: &str) -> Result<Verification, Part> {
+    if query.len() > QUERY_MAX {
+        return Err(Part::Parameter);
     }
-    Some(Verification {
-        value: VerifyValue::parse(token?)?,
-        challenge: challenge.to_owned(),
-    })
+    let (mut mode, mut token, mut challenge) = (None, None, None);
+    let mut extra = 0;
+    for pair in query.split('&').filter(|pair| !pair.is_empty()) {
+        let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+        let name = decoded(name).ok_or(Part::Encoding)?;
+        let (slot, part) = match name.as_str() {
+            "hub.mode" => (&mut mode, Part::Mode),
+            "hub.verify_token" => (&mut token, Part::Token),
+            "hub.challenge" => (&mut challenge, Part::Challenge),
+            _ => {
+                extra += 1;
+                if extra > EXTRA_PARAMETERS_MAX
+                    || name.len() > EXTRA_NAME_MAX
+                    || value.len() > EXTRA_VALUE_MAX
+                {
+                    return Err(Part::Parameter);
+                }
+                continue;
+            }
+        };
+        if slot
+            .replace(decoded(value).ok_or(Part::Encoding)?)
+            .is_some()
+        {
+            return Err(part);
+        }
+    }
+    if mode.as_deref() != Some("subscribe") {
+        return Err(Part::Mode);
+    }
+    let value = token
+        .as_deref()
+        .and_then(VerifyValue::parse)
+        .ok_or(Part::Token)?;
+    let challenge = challenge
+        .filter(|challenge| {
+            !challenge.is_empty()
+                && challenge.len() <= CHALLENGE_MAX
+                && challenge.bytes().all(|b| b.is_ascii_graphic())
+        })
+        .ok_or(Part::Challenge)?;
+    Ok(Verification { value, challenge })
 }
 
 async fn verification(hub: &Hub, handle: &WebhookHandle, query: &str) -> Response<Body> {
-    let Some(asked) = verification_of(query) else {
-        return not_found("verification out of its format");
+    let asked = match verification_of(query) {
+        Ok(asked) => asked,
+        Err(part) => return not_found(part.word()),
     };
     let gate = match db::organization_of_meta_webhook(hub.pool(), &handle.digest()).await {
         Ok(gate) => gate,
@@ -475,39 +556,196 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_verification_is_three_values_each_once() {
+    fn token() -> (VerifyValue, String) {
         let value = VerifyValue::generate().unwrap();
-        let token = value.reveal();
-        let good = format!(
-            "hub.mode=subscribe&hub.verify_token={}&hub.challenge=1158201444",
-            token.as_str()
+        let text = value.reveal().to_string();
+        (value, text)
+    }
+
+    #[test]
+    fn a_verification_is_three_values_each_once_and_the_shapes_of_meta_are_read() {
+        let (value, token) = token();
+        let accepted = |query: String, challenge: &str| {
+            let read = verification_of(&query).unwrap_or_else(|part| panic!("{query}: {part:?}"));
+            assert_eq!(read.challenge, challenge, "{query}");
+            assert_eq!(read.value.digest(), value.digest(), "{query}");
+        };
+        // The sample of Meta's WhatsApp page, in its order.
+        accepted(
+            format!("hub.mode=subscribe&hub.challenge=1158201444&hub.verify_token={token}"),
+            "1158201444",
         );
-        let read = verification_of(&good).unwrap();
-        assert_eq!(read.challenge, "1158201444");
-        assert_eq!(read.value.digest(), value.digest());
-        for wrong in [
-            format!(
-                "hub.mode=unsubscribe&hub.verify_token={}&hub.challenge=1",
-                token.as_str()
-            ),
-            format!(
-                "hub.mode=subscribe&hub.verify_token={}&hub.challenge=",
-                token.as_str()
-            ),
-            format!(
-                "hub.mode=subscribe&hub.verify_token={}&hub.challenge=<b>",
-                token.as_str()
-            ),
-            format!("{good}&hub.challenge=2"),
-            format!("{good}&other=1"),
-            "hub.mode=subscribe&hub.verify_token=x&hub.challenge=1".to_owned(),
-            format!(
-                "hub.mode=subscribe&hub.verify_token={}%20&hub.challenge=1",
-                token.as_str()
-            ),
+        // The order of the three does not matter.
+        accepted(
+            format!("hub.verify_token={token}&hub.mode=subscribe&hub.challenge=7"),
+            "7",
+        );
+        // "A random string": letters, dots, slashes and the like, and up to the ceiling.
+        let longest = "9".repeat(CHALLENGE_MAX);
+        for challenge in [
+            "abC-d_E.9~x",
+            "Zm9v+YmFy/Zm9v=",
+            "a:b,c;d!",
+            longest.as_str(),
         ] {
-            assert!(verification_of(&wrong).is_none(), "{wrong}");
+            accepted(
+                format!("hub.mode=subscribe&hub.verify_token={token}&hub.challenge={challenge}"),
+                challenge,
+            );
+        }
+        // Names and values may arrive percent-encoded; the challenge is echoed decoded.
+        accepted(
+            format!(
+                "hub%2Emode=subscribe&hub%2Everify%5Ftoken={token}&hub%2Echallenge=a%2Bb%2Fc%3D"
+            ),
+            "a+b/c=",
+        );
+        accepted(
+            format!("hub.mode=%73ubscribe&hub.verify_token={token}&hub.challenge=%31%32"),
+            "12",
+        );
+        // A few more parameters, in any place, are read past; so are empty pieces and a bare name.
+        accepted(
+            format!("x=1&hub.mode=subscribe&&hub.verify_token={token}&hub.challenge=5&y&z=%zz&"),
+            "5",
+        );
+        accepted(
+            format!("hub.mode=subscribe&hub.verify_token={token}&hub.challenge=5&hub.extra="),
+            "5",
+        );
+    }
+
+    #[test]
+    fn each_wrong_part_of_a_verification_is_refused_with_its_own_fixed_word() {
+        let (_, token) = token();
+        let good = format!("hub.mode=subscribe&hub.verify_token={token}&hub.challenge=1158201444");
+        let refused = |query: String, part: Part| {
+            assert_eq!(verification_of(&query).err(), Some(part), "{query}");
+        };
+        let with_challenge = |challenge: &str| {
+            format!("hub.mode=subscribe&hub.verify_token={token}&hub.challenge={challenge}")
+        };
+        // mode: another word, another case, missing, twice
+        refused(
+            format!("hub.mode=unsubscribe&hub.verify_token={token}&hub.challenge=1"),
+            Part::Mode,
+        );
+        refused(
+            format!("hub.mode=Subscribe&hub.verify_token={token}&hub.challenge=1"),
+            Part::Mode,
+        );
+        refused(
+            format!("hub.verify_token={token}&hub.challenge=1"),
+            Part::Mode,
+        );
+        refused(format!("{good}&hub.mode=subscribe"), Part::Mode);
+        // token: missing, short, other case, a trailing space, newline or nul, twice
+        refused("hub.mode=subscribe&hub.challenge=1".to_owned(), Part::Token);
+        refused(
+            "hub.mode=subscribe&hub.verify_token=x&hub.challenge=1".to_owned(),
+            Part::Token,
+        );
+        refused(
+            format!(
+                "hub.mode=subscribe&hub.verify_token={}&hub.challenge=1",
+                token.to_uppercase()
+            ),
+            Part::Token,
+        );
+        for tail in ["%20", "+", "%0A", "%00"] {
+            refused(
+                format!("hub.mode=subscribe&hub.verify_token={token}{tail}&hub.challenge=1"),
+                Part::Token,
+            );
+        }
+        refused(
+            format!(
+                "hub.mode=subscribe&hub.verify_token={}&hub.challenge=1",
+                &token[2..]
+            ),
+            Part::Token,
+        );
+        refused(format!("{good}&hub.verify_token={token}"), Part::Token);
+        // challenge: missing, empty, too long, a space, a control byte, not ASCII, twice
+        refused(
+            format!("hub.mode=subscribe&hub.verify_token={token}"),
+            Part::Challenge,
+        );
+        for challenge in [
+            "",
+            &"9".repeat(CHALLENGE_MAX + 1),
+            "a%20b",
+            "%0A",
+            "%00",
+            "%7F",
+            "%C3%A9",
+        ] {
+            refused(with_challenge(challenge), Part::Challenge);
+        }
+        refused(format!("{good}&hub.challenge=2"), Part::Challenge);
+        // unknown parameters: too many, a name or a value too long, a query too long
+        let many: String = (0..=EXTRA_PARAMETERS_MAX)
+            .map(|n| format!("p{n}=1&"))
+            .collect();
+        refused(format!("{many}{good}"), Part::Parameter);
+        refused(
+            format!("{}=1&{good}", "n".repeat(EXTRA_NAME_MAX + 1)),
+            Part::Parameter,
+        );
+        refused(
+            format!("v={}&{good}", "v".repeat(EXTRA_VALUE_MAX + 1)),
+            Part::Parameter,
+        );
+        refused(
+            format!("{good}&v={}", "v".repeat(QUERY_MAX)),
+            Part::Parameter,
+        );
+        // encoding: a percent that is not one, bytes that are not text, in a name or a value
+        refused(with_challenge("%4"), Part::Encoding);
+        refused(with_challenge("%zz"), Part::Encoding);
+        refused(with_challenge("%FF%FE"), Part::Encoding);
+        refused(format!("hub.mo%de=subscribe&{good}"), Part::Encoding);
+        // Nothing at all.
+        refused(String::new(), Part::Mode);
+    }
+
+    #[test]
+    fn the_words_of_the_log_are_fixed_and_the_path_has_one_closing_slash_at_most() {
+        let words = [
+            Part::Mode,
+            Part::Token,
+            Part::Challenge,
+            Part::Parameter,
+            Part::Encoding,
+        ]
+        .map(Part::word);
+        assert_eq!(
+            words,
+            [
+                "verification mode",
+                "verification token",
+                "verification challenge",
+                "verification unknown parameter",
+                "verification encoding",
+            ]
+        );
+        let handle = WebhookHandle::generate().unwrap().to_text();
+        let digest = |path: &str| handle_of(path).map(|handle| handle.digest());
+        let plain = digest(&format!("/v1/meta/{handle}"));
+        assert!(plain.is_some());
+        assert_eq!(digest(&format!("/v1/meta/{handle}/")), plain);
+        for wrong in [
+            format!("/v1/meta/{handle}//"),
+            format!("/v1/meta/{handle}/x"),
+            format!("/v1/meta//{handle}"),
+            format!("/v1/meta/{}", handle.to_uppercase()),
+            format!("/v1/meta/{}", &handle[1..]),
+            format!("/v1/meta{handle}"),
+            format!("/v2/meta/{handle}"),
+            "/v1/meta/".to_owned(),
+            "/".to_owned(),
+        ] {
+            assert!(digest(&wrong).is_none(), "{wrong}");
         }
     }
 

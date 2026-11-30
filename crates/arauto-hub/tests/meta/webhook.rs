@@ -132,6 +132,116 @@ async fn meta_verification_spends_the_value_once_and_answers_only_the_challenge(
     assert_absent(&world.dump().await, &[token.as_str()]);
 }
 
+/// Meta's verification as its pages describe it, in each shape the hub reads, is answered with the
+/// challenge as sent; what is not one is refused with the one empty 404 and leaves the verify value
+/// unspent (fix 1 after the second push: Meta's "Verify and save" was refused at its first try).
+#[tokio::test]
+async fn the_shapes_meta_sends_are_verified_and_what_is_not_valid_spends_nothing() {
+    let world = World::new().await;
+    world.set_up().await;
+    let path = world.path().await;
+    let slash = format!("{path}/");
+    let long = "Zm9vYmFy-_.~".repeat(12);
+    let shapes: Vec<(&str, String, &str)> = vec![
+        // Meta's own sample, in its own order.
+        (
+            "sample",
+            format!("{path}?hub.mode=subscribe&hub.challenge=1158201444&hub.verify_token=@"),
+            "1158201444",
+        ),
+        (
+            "closing slash",
+            format!("{slash}?hub.mode=subscribe&hub.verify_token=@&hub.challenge=1158201444"),
+            "1158201444",
+        ),
+        (
+            "random string",
+            format!("{path}?hub.challenge={long}&hub.verify_token=@&hub.mode=subscribe"),
+            long.as_str(),
+        ),
+        (
+            "encoded names and values",
+            format!(
+                "{path}?hub%2Emode=subscribe&hub%2Everify%5Ftoken=@&hub%2Echallenge=a%2Bb%2Fc%3D"
+            ),
+            "a+b/c=",
+        ),
+        (
+            "more parameters",
+            format!("{path}?x=1&hub.mode=subscribe&hub.verify_token=@&hub.challenge=77&extra=%zz&"),
+            "77",
+        ),
+    ];
+    for (name, asked, challenge) in shapes {
+        let (issued, _) = world
+            .fixture
+            .admin
+            .meta_verify_value(&world.vault, None, world.now())
+            .await
+            .unwrap();
+        let token = issued.value.reveal();
+        let token = token.as_str();
+        let asked = asked.replace('@', token);
+        // Wrong in one part each: refused, and the value is still there for the right one.
+        for wrong in [
+            asked.replace("subscribe", "unsubscribe"),
+            asked.replace(token, &token.to_uppercase()),
+            format!("{asked}&hub.verify_token={token}"),
+        ] {
+            assert_not_found(
+                &http::get(world.webhook(), &wrong, &[], WITHIN)
+                    .await
+                    .unwrap(),
+            );
+        }
+        let answer = http::get(world.webhook(), &asked, &[], WITHIN)
+            .await
+            .unwrap();
+        assert_eq!(answer.status, 200, "{name}");
+        assert_eq!(answer.text(), challenge, "{name}");
+        assert_eq!(
+            answer.header("content-type"),
+            Some("text/plain; charset=utf-8"),
+            "{name}"
+        );
+    }
+    // Spent by the last one: the same call again is refused, and so is every part gone wrong.
+    let (issued, _) = world
+        .fixture
+        .admin
+        .meta_verify_value(&world.vault, None, world.now())
+        .await
+        .unwrap();
+    let token = issued.value.reveal();
+    let token = token.as_str();
+    let wrong_parts = [
+        format!("{path}?hub.verify_token={token}&hub.challenge=1"),
+        format!("{path}?hub.mode=subscribe&hub.challenge=1"),
+        format!("{path}?hub.mode=subscribe&hub.verify_token={token}"),
+        format!("{path}?hub.mode=subscribe&hub.verify_token={token}&hub.challenge=a%20b"),
+        format!("{path}?hub.mode=subscribe&hub.verify_token={token}&hub.challenge=%FF"),
+        format!("{path}?hub.mode=subscribe&hub.verify_token={token}%20&hub.challenge=1"),
+        format!("{path}//?hub.mode=subscribe&hub.verify_token={token}&hub.challenge=1"),
+        format!("{path}/x?hub.mode=subscribe&hub.verify_token={token}&hub.challenge=1"),
+    ];
+    for wrong in &wrong_parts {
+        assert_not_found(
+            &http::get(world.webhook(), wrong, &[], WITHIN)
+                .await
+                .unwrap(),
+        );
+    }
+    let right = format!("{path}?hub.mode=subscribe&hub.verify_token={token}&hub.challenge=9");
+    assert_eq!(
+        http::get(world.webhook(), &right, &[], WITHIN)
+            .await
+            .unwrap()
+            .status,
+        200,
+        "nothing refused above spent the value"
+    );
+}
+
 #[tokio::test]
 async fn a_verify_value_past_its_fifteen_minutes_is_refused() {
     let clock = Arc::new(ManualClock::new(SystemClock.now_ms()));
