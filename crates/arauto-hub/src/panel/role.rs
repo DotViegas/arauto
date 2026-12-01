@@ -108,6 +108,14 @@ struct Typed {
     telephones: String,
 }
 
+/// The text with every line break written as a line feed. A browser sends the breaks of a
+/// textarea as CR LF, and the page writes this text back (the window again, the hidden field of
+/// the window that asks) through the escaping that turns a control character, a CR too, into the
+/// replacement character: the list must reach the page without a CR.
+fn lf_breaks(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
 impl Typed {
     /// The lines of the field of the telephones that are not blank, each with its line number.
     fn lines(&self) -> Vec<(usize, &str)> {
@@ -683,7 +691,7 @@ async fn save(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoErro
             .unwrap_or_default(),
         telephones: form
             .field("telephones")
-            .map(|text| text.to_string())
+            .map(|text| lf_breaks(&text))
             .unwrap_or_default(),
     };
     // "Go back", and the X of the window that asks: the window again, with what was typed.

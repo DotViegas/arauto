@@ -181,6 +181,76 @@ async fn orders_ask_first_with_the_risk_sentence_then_save_and_the_line_says_how
     assert!(!actions.contains("m=14"), "{actions}");
 }
 
+/// The value of the hidden field `telephones` of the window that asks, as the browser sends it
+/// back. The telephones hold no character that is escaped, so the text is read as it is.
+fn carried_telephones(page: &str) -> String {
+    let start = page
+        .find("name=\"telephones\" value=\"")
+        .map(|at| at + "name=\"telephones\" value=\"".len())
+        .expect("the hidden field of the telephones");
+    let length = page[start..].find('"').expect("the end of the value");
+    page[start..start + length].to_owned()
+}
+
+#[tokio::test]
+async fn a_list_typed_one_per_line_survives_the_window_that_asks_whatever_the_line_break() {
+    // A browser sends the breaks of a textarea as CR LF; a script or a paste may send a bare LF
+    // or a bare CR. The window that asks carries the list back in a hidden field: no break may
+    // turn into the replacement character on the way.
+    for (name, brk) in [("CR LF", "\r\n"), ("LF", "\n"), ("CR", "\r")] {
+        let (rig, hermes) = ready().await;
+        let typed = (101..105).map(plus).collect::<Vec<_>>().join(brk);
+        let body = |telephones: &str, extra: &str| {
+            format!(
+                "alias=line-2&role=orders&hermes={}&telephones={}{extra}",
+                enc(&hermes),
+                enc(telephones)
+            )
+        };
+        let asked = rig.post("/whatsapps/role", &body(&typed, "")).await;
+        assert_eq!(asked.status, 200, "{name}: {}", asked.text());
+        let carried = carried_telephones(&asked.text());
+        assert!(!carried.contains('\u{FFFD}'), "{name}: {carried:?}");
+        assert!(!carried.contains('\r'), "{name}: {carried:?}");
+        assert_eq!(carried.lines().count(), 4, "{name}: {carried:?}");
+        assert_eq!(role_of(&rig, "line-2").await, ("public".to_owned(), 0));
+
+        // The answer: what the page carried goes back, and the whole list is written.
+        let saved = rig
+            .post("/whatsapps/role", &body(&carried, "&confirmed=1"))
+            .await;
+        assert_eq!(saved.status, 303, "{name}: {}", saved.text());
+        assert_eq!(
+            role_of(&rig, "line-2").await,
+            ("orders".to_owned(), 4),
+            "{name}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_window_again_after_a_refusal_or_go_back_shows_the_list_without_replacement_characters()
+{
+    let (rig, hermes) = ready().await;
+    let typed = [plus(101), "0000 0013".to_owned(), plus(103)].join("\r\n");
+    let body = |extra: &str| {
+        format!(
+            "alias=line-2&role=orders&hermes={}&telephones={}{extra}",
+            enc(&hermes),
+            enc(&typed)
+        )
+    };
+    let refused = rig.post("/whatsapps/role", &body("")).await;
+    assert_eq!(refused.status, 422, "{}", refused.text());
+    let back = rig.post("/whatsapps/role", &body("&back=1")).await;
+    assert_eq!(back.status, 200, "{}", back.text());
+    for page in [refused.text(), back.text()] {
+        assert!(!page.contains('\u{FFFD}'), "{page}");
+        assert!(page.contains(&plus(103)), "{page}");
+    }
+    assert_eq!(role_of(&rig, "line-2").await, ("public".to_owned(), 0));
+}
+
 #[tokio::test]
 async fn a_line_that_is_not_a_telephone_and_a_list_over_16_write_nothing() {
     let (rig, hermes) = ready().await;
