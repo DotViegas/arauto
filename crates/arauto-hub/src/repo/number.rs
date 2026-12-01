@@ -371,7 +371,8 @@ pub async fn by_session(
 pub enum ChangeOutcome {
     /// The number went from the first state to the second.
     Changed(Number, NumberState),
-    /// There is no number with that alias.
+    /// There is no number with that alias, or the change is WAHA's and the number is of another
+    /// engine.
     NotFound,
     /// The change does not apply to the state the number is in.
     NotNow(NumberState),
@@ -411,6 +412,13 @@ pub async fn change(
         return Ok(ChangeOutcome::NotFound);
     };
     let number = Number::try_from(row)?;
+    // Every trigger but the removal is WAHA's (pairing, its session, its telephone): a number of
+    // another engine is not found by them, before any write. Removing is the one change that
+    // applies to every number.
+    if trigger != Trigger::Remove && number.is_official() {
+        write.rollback().await?;
+        return Ok(ChangeOutcome::NotFound);
+    }
     let Some(to) = next(number.state, trigger) else {
         write.rollback().await?;
         return Ok(ChangeOutcome::NotNow(number.state));

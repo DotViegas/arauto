@@ -693,7 +693,16 @@ impl Session {
             )
             .await?,
         )?;
+        // The session of WAHA is for the numbers of WAHA: the removal of a number of another
+        // engine ends its accesses and calls no engine at all (its derived name is no session).
+        if number.is_official() {
+            return Ok(Changed {
+                number,
+                engine: Ok(()),
+            });
+        }
         let engine = match self.engine(vault).await {
+            Ok(engine) if engine.id != number.engine_id => Ok(()),
             Ok(engine) => match removal {
                 Removal::KeepInEngine => engine.client.stop(&number.session).await,
                 Removal::EraseEngineHistory => {

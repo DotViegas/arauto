@@ -733,7 +733,9 @@ async fn method_page(
 }
 
 async fn method(cx: &Cx<'_>, query: Option<&str>) -> Result<Response<Body>, RepoError> {
-    let Some(number) = cx.number(http::query_field(query, "alias")).await? else {
+    // Pairing is WAHA's: a number of another engine has no such window.
+    let number = cx.number(http::query_field(query, "alias")).await?;
+    let Some(number) = number.filter(|number| !number.is_official()) else {
         return Ok(http::see_other("/whatsapps"));
     };
     if number.state == NumberState::NumberSwapped {
@@ -773,7 +775,8 @@ fn wait_url(number: &Number, run: &Run) -> String {
 }
 
 async fn start(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
-    let Some(number) = cx.number(form.field("alias")).await? else {
+    let number = cx.number(form.field("alias")).await?;
+    let Some(number) = number.filter(|number| !number.is_official()) else {
         return Ok(http::see_other("/whatsapps"));
     };
     let method = match form.field("method").as_deref().map(String::as_str) {

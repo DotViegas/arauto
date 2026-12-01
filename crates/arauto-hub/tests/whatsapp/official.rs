@@ -26,11 +26,11 @@ use crate::agent::{ALL_VERBS, Agent, all, ok, refused};
 use crate::world::{World, phone};
 
 /// The official number of the tests.
-const OFFICIAL: &str = "oficial";
+pub(crate) const OFFICIAL: &str = "oficial";
 
 /// A world with WAHA, the official engine set up against the fake Meta, and the official
 /// number `oficial` added and registered.
-async fn official_world() -> (World, Arc<FakeMeta>) {
+pub(crate) async fn official_world() -> (World, Arc<FakeMeta>) {
     let world = World::new().await;
     let meta = Arc::new(FakeMeta::new());
     meta.with(|state| {

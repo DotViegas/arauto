@@ -576,6 +576,10 @@ impl<'a> Call<'a> {
         hidden: &[&EngineChatId],
         counterparts: &repo::orders::Counterparts,
     ) -> Option<Held> {
+        // The telephone of a hidden identifier is kept by WAHA, for the numbers of WAHA only.
+        if self.access.number.is_official() {
+            return Some(Held::hidden());
+        }
         let Ok(engine) = self.authorized().await else {
             return Some(Held::hidden());
         };

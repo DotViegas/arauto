@@ -104,8 +104,11 @@ async fn supervise_organization(hub: &Hub, organization: ResolvedOrg) -> Result<
     }
     let key = hub.organization_key(organization).await?;
     let numbers = number::list(hub.pool(), organization, false).await?;
+    // Only the numbers of this engine: a number of another engine (an official one) has no
+    // session here, and the name derived for it must never reach WAHA.
     let rounds = numbers
         .iter()
+        .filter(|number| number.engine_id == engine.id)
         .map(|number| supervise_number(hub, organization, &engine, &key, number));
     for result in join_all(rounds).await {
         if let Err(error) = result {

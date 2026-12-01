@@ -91,7 +91,12 @@ pub(crate) async fn key_of(
     };
     let digits = hidden.as_str().strip_suffix("@lid").unwrap_or_default();
     let hidden_key = || typed(&whatsapp_hidden_key(business.digits(), digits));
-    let asked = ask_for_the_phone(hub, organization, &number.session, hidden).await;
+    // The telephone of a hidden identifier is kept by WAHA, for the numbers of WAHA only.
+    let asked = if number.is_official() {
+        Ok(None)
+    } else {
+        ask_for_the_phone(hub, organization, &number.session, hidden).await
+    };
     match asked {
         Ok(Some(phone)) => {
             repo::peer::engine_answered(hub.pool(), organization, notice).await?;

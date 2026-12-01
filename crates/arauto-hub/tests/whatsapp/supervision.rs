@@ -2,12 +2,15 @@
 //! a stopped session of a connected number started again, and the catch-up of what arrived
 //! while the hub was away.
 
+use arauto_hub::admin::AdminError;
+use arauto_hub::admin::whatsapp::{PairMethod, Removal};
 use arauto_hub::core::number::NumberState;
 use arauto_hub::engine;
 use arauto_protocol::clock::{Clock, SystemClock};
 use arauto_testkit::engine::Fault;
 use serde_json::json;
 
+use crate::official::{OFFICIAL, official_world};
 use crate::world::{KEY, World, message, phone};
 
 const CHAT: &str = "5511900000001@c.us";
@@ -203,6 +206,172 @@ async fn an_engine_that_does_not_answer_changes_nothing() {
     world.fake.fail("", Fault::Malformed);
     engine::supervise(world.hub()).await;
     assert_eq!(world.state("vendas").await, NumberState::Connected);
+}
+
+#[tokio::test]
+async fn a_round_of_waha_leaves_the_numbers_of_another_engine_alone() {
+    let (world, _meta) = official_world().await;
+    let waha = world.connected("vendas", &phone(25)).await;
+    let official = world.number(OFFICIAL).await;
+    assert_ne!(official.engine_id, waha.engine_id);
+    // What the hub derives for a number with no session of its own reaches no engine.
+    let derived = official.session.as_str().to_owned();
+    assert_eq!(world.state(OFFICIAL).await, NumberState::Connected);
+    let before = world.fake.received().len();
+    for _ in 0..3 {
+        engine::supervise(world.hub()).await;
+    }
+    assert!(world.fake.received().len() > before, "the round did run");
+    assert!(!world.fake.session_names().contains(&derived));
+    assert_eq!(world.fake.status(&derived), None);
+    assert!(
+        world
+            .fake
+            .received()
+            .iter()
+            .all(|call| !call.path.contains(&derived)
+                && !String::from_utf8_lossy(&call.body).contains(&derived)),
+        "no call of WAHA names the session derived for the official number"
+    );
+    assert_eq!(world.state(OFFICIAL).await, NumberState::Connected);
+    // The number of WAHA is still supervised: its session is created and kept.
+    assert!(
+        world
+            .fake
+            .session_names()
+            .contains(&waha.session.as_str().to_owned())
+    );
+    assert_eq!(world.state("vendas").await, NumberState::Connected);
+}
+
+/// Sets the state of a number straight in the database, to reach a state the commands below
+/// would act on (a Failed number to restart, a swapped one to confirm).
+async fn put_in_state(world: &World, alias: &str, state: &str) {
+    sqlx::query(
+        "UPDATE number SET state = $3,                 paired_phone_digest = CASE WHEN $3 = 'number_swapped' THEN phone_digest END,                 paired_phone_enc = CASE WHEN $3 = 'number_swapped' THEN phone_enc END          WHERE organization_id = $1 AND alias = $2",
+    )
+        .bind(world.organization().id())
+        .bind(alias)
+        .bind(state)
+        .execute(world.hub().pool())
+        .await
+        .unwrap();
+}
+
+/// No call of WAHA so far names the session derived for `derived`, and none created it.
+fn assert_waha_untouched(world: &World, derived: &str, what: &str) {
+    assert!(
+        !world.fake.session_names().contains(&derived.to_owned()),
+        "{what}"
+    );
+    assert_eq!(world.fake.status(derived), None, "{what}");
+    assert!(
+        world
+            .fake
+            .received()
+            .iter()
+            .all(|call| !call.path.contains(derived)
+                && !String::from_utf8_lossy(&call.body).contains(derived)),
+        "{what}: a call of WAHA names the session derived for the official number"
+    );
+}
+
+#[tokio::test]
+async fn the_commands_of_waha_refuse_a_number_of_another_engine_before_any_call_or_write() {
+    let (world, _meta) = official_world().await;
+    let official = world.number(OFFICIAL).await;
+    let derived = official.session.as_str().to_owned();
+    let admin = &world.fixture.admin;
+    let settings = world.hub().engines().settings().clone();
+    world.fake.forget_received();
+
+    // Each command in a state the machine of the numbers would let it act on, so that only the
+    // engine of the number stops it.
+    for (state, command) in [
+        ("connected", "disconnect"),
+        ("unpaired", "pair"),
+        ("disconnected", "pair"),
+        ("failed", "restart"),
+        ("number_swapped", "confirm"),
+        ("number_swapped", "unpair"),
+    ] {
+        put_in_state(&world, OFFICIAL, state).await;
+        let before = world.number(OFFICIAL).await;
+        let result = match command {
+            "disconnect" => admin
+                .number_disconnect(&world.vault, OFFICIAL, world.now())
+                .await
+                .map(|_| ()),
+            "restart" => admin
+                .number_restart(&world.vault, OFFICIAL, world.now())
+                .await
+                .map(|_| ()),
+            "confirm" => admin
+                .number_confirm(OFFICIAL, world.now())
+                .await
+                .map(|_| ()),
+            "unpair" => admin
+                .number_unpair(&world.vault, OFFICIAL, world.now())
+                .await
+                .map(|_| ()),
+            _ => admin
+                .number_pair(
+                    &world.vault,
+                    OFFICIAL,
+                    PairMethod::Qr,
+                    &settings,
+                    &SystemClock,
+                    |_| {},
+                )
+                .await
+                .map(|_| ()),
+        };
+        let what = format!("{command} of a number in {state}");
+        assert!(
+            matches!(result, Err(AdminError::NoSuchNumber)),
+            "{what}: {result:?}"
+        );
+        let after = world.number(OFFICIAL).await;
+        assert_eq!(after.state.as_str(), state, "{what}: the state changed");
+        assert_eq!(after.state_since, before.state_since, "{what}");
+        assert_eq!(after.pairing_until, before.pairing_until, "{what}");
+        assert_eq!(after.phone_number_id, before.phone_number_id, "{what}");
+        assert_eq!(after.engine_id, before.engine_id, "{what}");
+        assert_eq!(after.config_digest, before.config_digest, "{what}");
+        assert_waha_untouched(&world, &derived, &what);
+    }
+    assert!(
+        world.fake.received().is_empty(),
+        "no call of WAHA at all for the commands of WAHA on a number of another engine"
+    );
+}
+
+#[tokio::test]
+async fn removing_a_number_of_another_engine_makes_no_call_to_waha() {
+    for removal in [Removal::KeepInEngine, Removal::EraseEngineHistory] {
+        let (world, _meta) = official_world().await;
+        let derived = world.number(OFFICIAL).await.session.as_str().to_owned();
+        world.fake.forget_received();
+        let done = world
+            .fixture
+            .admin
+            .number_remove(&world.vault, OFFICIAL, removal, world.now())
+            .await
+            .unwrap();
+        assert!(done.engine.is_ok());
+        assert_eq!(done.number.state, NumberState::Removed);
+        let stored: String = sqlx::query_scalar(
+            "SELECT state FROM number WHERE organization_id = $1 AND alias = $2",
+        )
+        .bind(world.organization().id())
+        .bind(OFFICIAL)
+        .fetch_one(world.hub().pool())
+        .await
+        .unwrap();
+        assert_eq!(stored, "removed");
+        assert_waha_untouched(&world, &derived, "the removal");
+        assert!(world.fake.received().is_empty(), "{removal:?}");
+    }
 }
 
 /// The details of every alert of the kind, oldest first.
