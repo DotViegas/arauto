@@ -71,6 +71,12 @@ Arauto parte del otro extremo: **lo que un agente no alcanza, no lo puede filtra
   qué hacer y comparte únicamente lo necesario.
 - **Un canal, derechos distintos.** Un Hermes responde en un número de WhatsApp; otro solo lee las
   mismas conversaciones, para auditarlas, y no puede responder.
+- **Más de una sesión de Hermes, dando un número más para dar órdenes al mismo Hermes.**
+  Actualmente, el canal de WhatsApp Web del propio Hermes vincula un solo número. Con Arauto
+  puedes crear una o más sesiones adicionales de ese Hermes para conversar por WhatsApp. Además de
+  su canal de mando, vinculas al Hermes un número de WhatsApp solo para órdenes y dices qué
+  teléfonos pueden darlas. Cada persona de la lista habla con él en su propia conversación, al
+  mismo tiempo, y él sigue con la misma memoria.
 - **Las personas se quedan donde importa.** El objetivo es una empresa cuyo trabajo digital lo hacen
   agentes, con pautas claras y una persona que decide qué es crítico.
 

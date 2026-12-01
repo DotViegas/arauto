@@ -71,6 +71,12 @@ Arauto geht vom anderen Ende aus: **Was ein Agent nicht erreicht, kann er nicht 
   nötig ist.
 - **Ein Kanal, unterschiedliche Rechte.** Ein Hermes antwortet auf einer WhatsApp-Nummer; ein
   anderer liest nur dieselben Unterhaltungen, zur Prüfung, und kann nicht antworten.
+- **Mehr als eine Hermes-Sitzung, indem du demselben Hermes eine weitere Nummer für Befehle
+  gibst.** Derzeit verknüpft der WhatsApp-Web-Kanal von Hermes selbst nur eine Nummer. Mit Arauto
+  kannst du eine oder mehrere zusätzliche Sitzungen dieses Hermes anlegen, um über WhatsApp zu
+  schreiben. Zusätzlich zu seinem Befehlskanal verknüpfst du mit dem Hermes eine WhatsApp-Nummer
+  nur für Befehle und legst fest, welche Telefone sie geben dürfen. Jede Person auf der Liste
+  spricht mit ihm in ihrer eigenen Unterhaltung, gleichzeitig, und er behält dasselbe Gedächtnis.
 - **Menschen bleiben dort, wo es wichtig ist.** Ziel ist ein Unternehmen, dessen digitale Arbeit von
   Agenten erledigt wird, mit klaren Richtlinien und einer Person, die entscheidet, was kritisch ist.
 

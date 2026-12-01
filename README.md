@@ -68,6 +68,12 @@ Arauto starts from the other end: **what an agent cannot reach, it cannot leak.*
   judges what to do, and shares only what is needed.
 - **One channel, different rights.** One Hermes answers on a WhatsApp number; another only reads
   the same conversations, to audit them, and cannot reply.
+- **More than one Hermes session, by giving the same Hermes one more number to give it orders.**
+  Today, Hermes's own WhatsApp Web channel links only one number. With Arauto you can create one
+  or more additional sessions of that Hermes to talk on WhatsApp. Besides its command channel, you
+  link to the Hermes a WhatsApp number just for orders and say which telephones may give them.
+  Each person on the list talks to it in their own conversation, at the same time, and it keeps
+  the same memory.
 - **People stay where it matters.** The aim is a company whose digital work is done by agents,
   with clear guidelines and a person deciding what is critical.
 
