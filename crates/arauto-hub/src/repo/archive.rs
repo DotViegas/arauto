@@ -516,6 +516,70 @@ pub async fn inbound_since(
     .await?)
 }
 
+/// How many of the hub's own texts (sent with no Hermes) [`sent_by_hub`] reads at most.
+const OWN_TEXTS_MAX: i64 = 50;
+
+/// Whether the number `number` already sent `text` on its own, with no Hermes: the answer of the
+/// last mission of the guide, which is its only such message. That the answer was sent is
+/// read from here, so a reload shows it done and a second click sends nothing. Kept as long as
+/// the archive keeps the message.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses; [`RepoError::Vault`] when a row does not
+/// open.
+pub async fn sent_by_hub(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    number: Uuid,
+    text: &str,
+) -> Result<bool, RepoError> {
+    let rows: Vec<(Uuid, Vec<u8>)> = sqlx::query_as(
+        "SELECT id, body_enc FROM message_archive \
+         WHERE organization_id = $1 AND number_id = $2 AND direction = 'out' \
+           AND kind = 'text' AND hermes_id IS NULL \
+         ORDER BY at DESC LIMIT $3",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .bind(OWN_TEXTS_MAX)
+    .fetch_all(&mut *connection)
+    .await?;
+    for (id, body_enc) in rows {
+        let body = key
+            .open_whatsapp(WhatsappField::ArchiveBody, id, &body_enc)
+            .map_err(|_| RepoError::Inconsistent("a message of the archive does not open"))?;
+        let body: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        if body.get("text").and_then(Value::as_str) == Some(text) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// The lock of the answer of the last mission, for one number: two answers at once (a double
+/// click) are one after the other, and the second finds the first in the archive. Held until the
+/// transaction ends.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn answer_lock(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    number: Uuid,
+) -> Result<sqlx::Transaction<'static, sqlx::Postgres>, RepoError> {
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!(
+            "official-answer:{}:{}",
+            organization.id().as_simple(),
+            number.as_simple()
+        ))
+        .execute(&mut *transaction)
+        .await?;
+    Ok(transaction)
+}
+
 /// A chat of an official number, as a listing shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatRow {

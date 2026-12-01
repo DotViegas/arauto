@@ -39,6 +39,10 @@ pub enum WahaSession {
     None,
 }
 
+/// The text of the answer of the last mission of the guide. Its presence in the archive, sent
+/// with no Hermes, is how the guide knows the mission is done.
+const MISSION_ANSWER: &str = "Arauto answered: this number works through the official API.";
+
 fn alias_of(text: &str) -> Result<NumberAlias, AdminError> {
     NumberAlias::parse(text.trim()).map_err(AdminError::InvalidAlias)
 }
@@ -282,8 +286,32 @@ impl Session {
         )
     }
 
+    /// Whether the answer of the last mission was already sent from the official number `alias`:
+    /// read from the archive, so it holds after a reload and for a move done before this was kept.
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchNumber`], [`AdminError::NotOfficial`].
+    pub async fn official_answered(&self, vault: &Vault, alias: &str) -> Result<bool, AdminError> {
+        let (number, _) = self.official_number(alias).await?;
+        let org_key = device::organization_key(&self.pool, self.organization, vault).await?;
+        let mut connection = self
+            .pool
+            .acquire()
+            .await
+            .map_err(crate::db::DbError::Query)?;
+        Ok(crate::repo::archive::sent_by_hub(
+            &mut connection,
+            self.organization,
+            &org_key,
+            number.id,
+            MISSION_ANSWER,
+        )
+        .await?)
+    }
+
     /// The answer of the last mission: a short text from the official number `alias` in the chat
-    /// `chat`, kept in the archive as a message of the number.
+    /// `chat`, kept in the archive as a message of the number. Sent once: when the archive has it
+    /// already, nothing is sent and this is done.
     ///
     /// # Errors
     /// [`AdminError::NoSuchNumber`], [`AdminError::NotOfficial`], [`AdminError::NoSuchChat`];
@@ -297,8 +325,22 @@ impl Session {
         now: i64,
     ) -> Result<(), AdminError> {
         let (number, id) = self.official_number(alias).await?;
-        let key = self.official_key(vault).await?;
         let org_key = device::organization_key(&self.pool, self.organization, vault).await?;
+        // One answer at a time for this number: a second click waits, then finds the first.
+        let mut lock =
+            crate::repo::archive::answer_lock(&self.pool, self.organization, number.id).await?;
+        if crate::repo::archive::sent_by_hub(
+            &mut lock,
+            self.organization,
+            &org_key,
+            number.id,
+            MISSION_ANSWER,
+        )
+        .await?
+        {
+            return Ok(());
+        }
+        let key = self.official_key(vault).await?;
         let ids =
             crate::repo::chat::engine_ids(&self.pool, self.organization, &org_key, number.id, chat)
                 .await?;
@@ -309,26 +351,20 @@ impl Session {
                     .and_then(|phone| cloud::To::parse(phone.digits()))
             })
             .ok_or(AdminError::NoSuchChat)?;
-        let text = "Arauto answered: this number works through the official API.";
         let meta_id = cloud::send(
             transport,
             &key,
             &id,
             &to,
             &cloud::Outgoing::Text {
-                body: text.to_owned(),
+                body: MISSION_ANSWER.to_owned(),
                 reply_to: None,
             },
         )
         .await
         .map_err(|failure| AdminError::Meta(failure.code))?;
-        let mut connection = self
-            .pool
-            .acquire()
-            .await
-            .map_err(crate::db::DbError::Query)?;
         crate::repo::archive::record(
-            &mut connection,
+            &mut lock,
             self.organization,
             &org_key,
             &crate::repo::archive::NewMessage {
@@ -337,13 +373,14 @@ impl Session {
                 meta_id: &meta_id,
                 direction: crate::repo::archive::Direction::Out,
                 kind: crate::repo::archive::Kind::Text,
-                body: &serde_json::json!({ "text": text }),
+                body: &serde_json::json!({ "text": MISSION_ANSWER }),
                 at: now,
                 hermes: None,
             },
             now,
         )
         .await?;
+        lock.commit().await.map_err(crate::db::DbError::Query)?;
         Ok(())
     }
 

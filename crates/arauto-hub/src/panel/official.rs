@@ -177,6 +177,8 @@ struct Move {
     alias_phone: Option<String>,
     /// The chat of the newest message a contact wrote after the move (mission 18).
     inbound: Option<uuid::Uuid>,
+    /// Whether the answer of mission 18 was already sent, as the archive says.
+    answered: bool,
 }
 
 /// Why the number cannot move.
@@ -631,8 +633,13 @@ impl Page<'_> {
             0..=LAST_SETUP => setup_done(self.guide, self.mv, m),
             14..=16 => m < self.n,
             17 => m < self.n || self.mv.moved_at.is_some(),
-            _ => matches!(self.said, Said::Answered),
+            _ => self.answered(),
         }
+    }
+
+    /// Whether mission 18 is done: the answer left in this request, or the archive has it.
+    fn answered(&self) -> bool {
+        matches!(self.said, Said::Answered) || self.mv.answered
     }
 
     /// How many missions are done.
@@ -2684,7 +2691,7 @@ fn mission_17(html: &mut Html, page: &Page<'_>) {
 fn mission_18(html: &mut Html, page: &Page<'_>) {
     let mv = page.mv;
     let alias = mv.alias.as_deref().unwrap_or_default();
-    if matches!(page.said, Said::Answered) {
+    if page.answered() {
         html.raw("<div class=\"center\"><h3>")
             .fill(k("{alias} is official"), &[("alias", Arg::Text(alias))])
             .raw("</h3><p class=\"hint\">")
@@ -2896,7 +2903,7 @@ fn foot(html: &mut Html, page: &Page<'_>) {
         html.raw("<a class=\"button primary\" href=\"/whatsapps/official?m=1\">")
             .t(k("Start"))
             .raw("</a>");
-    } else if n == MISSIONS && matches!(page.said, Said::Answered) {
+    } else if n == MISSIONS && page.answered() {
         // The sentence of the end is in the body: the foot keeps its button on the right, as in
         // every other mission.
         html.raw("<a class=\"button primary\" href=\"/whatsapps\">")
@@ -3089,6 +3096,13 @@ impl Cx<'_> {
                         .official_inbound_since(&alias, since)
                         .await?
                         .map(|(chat, _)| chat);
+                }
+                // Mission 18 is done once its answer is in the archive: a reload shows it.
+                if ask.n == Some(MISSIONS) {
+                    mv.answered = self
+                        .admin
+                        .official_answered(self.hub.vault(), &alias)
+                        .await?;
                 }
             }
             _ => {
@@ -4937,6 +4951,16 @@ mod tests {
         let end = render_move(&done, 18, &Said::Answered, &arrived);
         assert_eq!(purple(&end), 1, "{end}");
         assert!(end.contains("href=\"/whatsapps\""), "{end}");
+        // A reload: no answer in this request, but the archive has it: done, and no button.
+        let sent = Move {
+            answered: true,
+            ..arrived
+        };
+        let reloaded = render_move(&done, 18, &Said::Nothing, &sent);
+        assert_eq!(purple(&reloaded), 1, "{reloaded}");
+        assert!(reloaded.contains("balcao is official"), "{reloaded}");
+        assert!(!reloaded.contains("Send an answer"), "{reloaded}");
+        assert!(reloaded.contains("href=\"/whatsapps\""), "{reloaded}");
     }
 
     #[test]

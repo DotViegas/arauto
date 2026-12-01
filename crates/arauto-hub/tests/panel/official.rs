@@ -1101,3 +1101,197 @@ async fn the_actions_window_of_an_official_number_lists_templates_and_registers_
     let keys = rig.get("/whatsapps/actions?alias=balcao").await.text();
     assert!(keys.contains("Use Replace keys below."), "{keys}");
 }
+
+/// What the answer of mission 18 sends, as the hub words it.
+const ANSWER_TEXT: &str = "Arauto answered: this number works through the official API.";
+
+/// `balcao` moved to the official API, with a chat of a contact and the message they wrote after
+/// the move: the state in which mission 18 offers its answer. Returns the chat and the key.
+async fn moved_with_a_message(
+    rig: &MoveRig,
+) -> (uuid::Uuid, arauto_hub::vault::OrganizationKey, uuid::Uuid) {
+    use arauto_hub::engine::EngineChatId;
+    use arauto_hub::repo::archive::{self, Direction, Kind, NewMessage};
+    use arauto_hub::repo::{chat, device};
+    rig.ready().await;
+    let world = &rig.rig.world;
+    let number = world
+        .fixture
+        .admin
+        .official_register_and_move(
+            &world.vault,
+            &*rig.meta,
+            "balcao",
+            MOVED_ID,
+            PIN,
+            false,
+            world.now(),
+        )
+        .await
+        .unwrap()
+        .0;
+    let pool = world.hub().pool();
+    let organization = world.organization();
+    let key = device::organization_key(pool, organization, &world.vault)
+        .await
+        .unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    let contact = chat::resolve(
+        &mut connection,
+        organization,
+        &key,
+        number.id,
+        &EngineChatId::parse("15550109999@c.us").unwrap(),
+        world.now(),
+    )
+    .await
+    .unwrap();
+    archive::record(
+        &mut connection,
+        organization,
+        &key,
+        &NewMessage {
+            number: number.id,
+            chat: contact,
+            meta_id: "wamid.INBOUND1",
+            direction: Direction::In,
+            kind: Kind::Text,
+            body: &serde_json::json!({ "text": "hello" }),
+            at: world.now(),
+            hermes: None,
+        },
+        world.now(),
+    )
+    .await
+    .unwrap();
+    (contact, key, number.id)
+}
+
+/// The answer of the last mission is recorded: a reload shows the mission done and no Send
+/// button, a second answer sends nothing (also two at once), and only the hub's own answer
+/// counts, not a message that came in or another text sent with no Hermes.
+#[tokio::test]
+async fn mission_18_is_done_from_the_archive_and_a_second_answer_sends_nothing() {
+    let rig = move_rig().await;
+    let (contact, key, number) = moved_with_a_message(&rig).await;
+    let world = &rig.rig.world;
+    let form = format!("alias=balcao&chat={contact}&since=1");
+    let page = "/whatsapps/official?m=18&alias=balcao&since=1";
+
+    // The message that came in, and another text of the number, are no answer.
+    {
+        use arauto_hub::repo::archive::{self, Direction, Kind, NewMessage};
+        let mut connection = world.hub().pool().acquire().await.unwrap();
+        archive::record(
+            &mut connection,
+            world.organization(),
+            &key,
+            &NewMessage {
+                number,
+                chat: contact,
+                meta_id: "wamid.OTHER1",
+                direction: Direction::Out,
+                kind: Kind::Text,
+                body: &serde_json::json!({ "text": "Something else, with no Hermes" }),
+                at: world.now(),
+                hermes: None,
+            },
+            world.now(),
+        )
+        .await
+        .unwrap();
+    }
+    let waiting = rig.get(page).await.text();
+    assert!(waiting.contains("Send an answer"), "{waiting}");
+    assert!(!waiting.contains("balcao is official"), "{waiting}");
+
+    // Two answers at once: one message goes to Meta.
+    let (first, second) = tokio::join!(
+        rig.post("/whatsapps/official/answer", &form),
+        rig.post("/whatsapps/official/answer", &form),
+    );
+    for answer in [first, second] {
+        assert_eq!(answer.status, 200, "{}", answer.text());
+        let text = answer.text();
+        assert!(text.contains("balcao is official"), "{text}");
+        assert!(!text.contains("Send an answer"), "{text}");
+    }
+    assert_eq!(rig.posts("/messages"), 1, "one answer, not two");
+
+    // A reload, with or without the address that carries the move, shows it done.
+    for path in [page, "/whatsapps/official?m=18&alias=balcao"] {
+        let reloaded = rig.get(path).await.text();
+        assert!(
+            reloaded.contains("balcao is official"),
+            "{path}: {reloaded}"
+        );
+        assert!(!reloaded.contains("Send an answer"), "{path}: {reloaded}");
+        assert!(
+            reloaded.contains("href=\"/whatsapps\""),
+            "{path}: {reloaded}"
+        );
+    }
+    // A later click sends nothing and says it is done.
+    let again = rig.post("/whatsapps/official/answer", &form).await;
+    assert_eq!(again.status, 200);
+    assert!(
+        again.text().contains("balcao is official"),
+        "{}",
+        again.text()
+    );
+    assert_eq!(rig.posts("/messages"), 1, "a second answer sent nothing");
+    let answers: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM message_archive WHERE number_id = $1 AND direction = 'out'",
+    )
+    .bind(number)
+    .fetch_one(&world.fixture.pool)
+    .await
+    .unwrap();
+    assert_eq!(answers, 2, "the other text and the one answer");
+}
+
+/// A number moved before the answer was recorded by the guide: its answer is in the archive
+/// (sent with no Hermes), so the mission shows done with no new message.
+#[tokio::test]
+async fn an_answer_already_in_the_archive_shows_mission_18_done_with_no_new_message() {
+    use arauto_hub::repo::archive::{self, Direction, Kind, NewMessage};
+    let rig = move_rig().await;
+    let (contact, key, number) = moved_with_a_message(&rig).await;
+    let world = &rig.rig.world;
+    let page = "/whatsapps/official?m=18&alias=balcao";
+    assert!(
+        rig.get("/whatsapps/official?m=18&alias=balcao&since=1")
+            .await
+            .text()
+            .contains("Send an answer")
+    );
+    let mut connection = world.hub().pool().acquire().await.unwrap();
+    archive::record(
+        &mut connection,
+        world.organization(),
+        &key,
+        &NewMessage {
+            number,
+            chat: contact,
+            meta_id: "wamid.ANSWER1",
+            direction: Direction::Out,
+            kind: Kind::Text,
+            body: &serde_json::json!({ "text": ANSWER_TEXT }),
+            at: world.now(),
+            hermes: None,
+        },
+        world.now(),
+    )
+    .await
+    .unwrap();
+    let shown = rig.get(page).await.text();
+    assert!(shown.contains("balcao is official"), "{shown}");
+    assert!(!shown.contains("Send an answer"), "{shown}");
+    assert_eq!(rig.posts("/messages"), 0, "nothing was sent");
+    // An alias the hub does not have shows no such state.
+    let other = rig
+        .get("/whatsapps/official?m=18&alias=nobody")
+        .await
+        .text();
+    assert!(!other.contains("is official"), "{other}");
+}
