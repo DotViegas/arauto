@@ -334,6 +334,15 @@ pub enum SetOutcome {
     Invalid(Invalid),
     /// This Hermes already takes orders on that telephone: one bridge per telephone.
     TelephoneTaken(HermesName),
+    /// A telephone of the edit is the telephone of a number that takes orders through Arauto
+    /// (decision 0058): the alias of that number, and the Hermes that takes the orders there.
+    /// A record of 0051 cannot name it. Nothing was written.
+    OrderNumber {
+        /// The alias of the order number.
+        alias: String,
+        /// The Hermes that takes the orders there.
+        hermes: String,
+    },
 }
 
 /// Replaces the whole record of the Hermes `name` with what `edit` makes of the record it
@@ -353,6 +362,7 @@ pub async fn set(
     now: i64,
 ) -> Result<SetOutcome, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
+    super::order_number::lock_exclusion(write.connection(), organization).await?;
     let Some(locked) = lock_hermes_by_name(write.connection(), organization, name).await? else {
         write.rollback().await?;
         return Ok(SetOutcome::NoSuchHermes);
@@ -373,6 +383,22 @@ pub async fn set(
     {
         write.rollback().await?;
         return Ok(SetOutcome::TelephoneTaken(other));
+    }
+    // Decision 0058, the other half of the exclusion: a number that takes orders through Arauto
+    // cannot be named in a record of 0051, as its telephone or as one that gives orders.
+    let named: Vec<&Phone> = after
+        .takes_orders_on
+        .iter()
+        .chain(after.orders_from.iter())
+        .collect();
+    if let Some((alias, name)) =
+        order_number_named(write.connection(), organization, key, &named).await?
+    {
+        write.rollback().await?;
+        return Ok(SetOutcome::OrderNumber {
+            alias,
+            hermes: name,
+        });
     }
     sqlx::query("DELETE FROM hermes_whatsapp_phone WHERE organization_id = $1 AND hermes_id = $2")
         .bind(organization.id())
@@ -435,6 +461,32 @@ pub async fn set(
         .await?;
     write.commit().await?;
     Ok(SetOutcome::Set { before, after })
+}
+
+/// The number that takes orders through Arauto whose telephone is one of `phones`, in any form:
+/// its alias and the Hermes that takes the orders there (decision 0058).
+async fn order_number_named(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    phones: &[&Phone],
+) -> Result<Option<(String, String)>, RepoError> {
+    if phones.is_empty() {
+        return Ok(None);
+    }
+    let digests: Vec<Vec<u8>> = phones
+        .iter()
+        .flat_map(|phone| digests_of(key, organization, phone))
+        .map(|digest| digest.to_vec())
+        .collect();
+    let found: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT n.alias, h.name FROM number n          LEFT JOIN hermes h ON h.organization_id = n.organization_id                            AND h.id = n.order_hermes_id AND h.deleted_at IS NULL          WHERE n.organization_id = $1 AND n.removed_at IS NULL AND n.role = 'orders'            AND n.phone_digest = ANY($2) ORDER BY n.alias LIMIT 1",
+    )
+    .bind(organization.id())
+    .bind(&digests)
+    .fetch_optional(connection)
+    .await?;
+    Ok(found.map(|(alias, hermes)| (alias, hermes.unwrap_or_default())))
 }
 
 /// Counts and words only: never a telephone.
@@ -574,7 +626,7 @@ pub struct NamedRecord {
 }
 
 /// The rows of records whose telephone, in any form, is the telephone of the number `number`.
-async fn rows_naming(
+pub(crate) async fn rows_naming(
     connection: &mut PgConnection,
     organization: ResolvedOrg,
     number: Uuid,

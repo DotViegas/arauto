@@ -1319,8 +1319,37 @@ pub enum NoticeTarget {
         number_id: Uuid,
         /// The chat, by the identifier of the hub.
         chat: Uuid,
+        /// The number takes orders (decision 0058) and everything the query can judge held: the
+        /// number is of WAHA, the notice is for its Hermes, the chat is a contact chat and the
+        /// Hermes has read, send and be woken. The list of telephones is judged by the one that
+        /// sends the notice, which opens the telephone of the chat.
+        orders: bool,
     },
 }
+
+/// A message on an order number that gave no order, found while the queue was judged: the hub
+/// audits it (once an hour per Hermes, number and chat) and nobody is woken (decision 0058).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderRefusal {
+    /// The number, by the identifier of the hub.
+    pub number_id: Uuid,
+    /// The chat, by the identifier of the hub.
+    pub chat: Uuid,
+    /// `not_listed`, `group`, `old_connector` or `official`.
+    pub reason: &'static str,
+}
+
+/// What [`lease_with`] took from the queue.
+#[derive(Debug, Clone, Default)]
+pub struct Leased {
+    /// The notices that leave now.
+    pub due: Vec<DueNotice>,
+    /// The messages on order numbers that give no order.
+    pub refused: Vec<OrderRefusal>,
+}
+
+/// The first protocol version whose channel may carry an order notice (decision 0058).
+pub const ORDER_SINCE: u32 = 5;
 
 /// Takes the notices of `hermes` that may leave now, each with a lease: until the lease ends
 /// the hub waits for the `notice_ack`. Before that it puts back the ones whose lease ended
@@ -1340,6 +1369,35 @@ pub async fn lease(
     now: i64,
     limit: u32,
 ) -> Result<Vec<DueNotice>, RepoError> {
+    Ok(lease_with(
+        pool,
+        organization,
+        hermes,
+        arauto_protocol::message::PROTOCOL_VERSION,
+        now,
+        limit,
+    )
+    .await?
+    .due)
+}
+
+/// [`lease`] on a channel that agreed the protocol `proto`. On an order number (decision 0058)
+/// the notice of its Hermes for a contact chat leaves with `orders` set, on a channel of
+/// protocol 5 or more; on an older channel it stays pending and is reported as `old_connector`
+/// (it is never sent as a data notice); on an official number, for another Hermes, for a group
+/// or for a Hermes that lacks read, send or be woken it is discarded and reported.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn lease_with(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    hermes: Uuid,
+    proto: u32,
+    now: i64,
+    limit: u32,
+) -> Result<Leased, RepoError> {
+    let mut refused: Vec<OrderRefusal> = Vec::new();
     let mut tx = pool.begin().await?;
     sqlx::query(
         "UPDATE notice SET state = 'expired', resolved_at = $3, leased_until = NULL \
@@ -1409,26 +1467,56 @@ pub async fn lease(
         judged.push((id, count, failures, target));
     }
     let left = i64::from(limit).saturating_sub(i64::try_from(judged.len()).unwrap_or(i64::MAX));
-    let rows: Vec<(Uuid, i32, String, Uuid, Uuid, i32, bool)> = sqlx::query_as(
-        "SELECT n.id, n.count, m.alias, n.chat_id, n.number_id, n.engine_failures, \
-                (h.deleted_at IS NULL AND m.state = 'connected' \
-                 AND COALESCE(c.can_wake, \
-                              a.scope = 'all' AND a.can_wake AND ch.kind = 'contact' \
-                              AND NOT (ch.hidden_id AND EXISTS (SELECT 1 FROM access_chat x \
-                                                                WHERE x.access_id = a.id)), \
-                              FALSE)) \
-         FROM notice n \
-         JOIN hermes h ON h.id = n.hermes_id \
-         JOIN number m ON m.id = n.number_id \
-         JOIN chat ch ON ch.id = n.chat_id \
-         LEFT JOIN access a ON a.hermes_id = n.hermes_id AND a.number_id = n.number_id \
-         LEFT JOIN access_chat c ON c.access_id = a.id AND c.chat_id = n.chat_id \
-         WHERE n.organization_id = $1 AND n.hermes_id = $2 AND n.kind = 'whatsapp' \
-           AND n.state = 'pending' AND n.not_before <= $3 \
-           AND m.state NOT IN ('reconnecting', 'failed', 'pairing') \
-           AND NOT EXISTS (SELECT 1 FROM notice s \
-                           WHERE s.hermes_id = n.hermes_id AND s.chat_id = n.chat_id \
-                             AND s.id <> n.id AND s.sent_at > $3 - $4) \
+    // On an order number a notice for a channel below protocol 5 is not taken: it stays pending
+    // and expires as any notice (decision 0058), never sent as data.
+    if proto < ORDER_SINCE {
+        let held: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT n.number_id, n.chat_id FROM notice n
+             JOIN number m ON m.id = n.number_id
+             WHERE n.organization_id = $1 AND n.hermes_id = $2 AND n.kind = 'whatsapp'
+               AND n.state = 'pending' AND n.not_before <= $3 AND m.role = 'orders'
+               AND m.order_hermes_id = n.hermes_id
+             ORDER BY n.created_at, n.id LIMIT 16",
+        )
+        .bind(organization.id())
+        .bind(hermes)
+        .bind(now)
+        .fetch_all(&mut *tx)
+        .await?;
+        for (number_id, chat) in held {
+            refused.push(OrderRefusal {
+                number_id,
+                chat,
+                reason: "old_connector",
+            });
+        }
+    }
+    let rows: Vec<WhatsappRow> = sqlx::query_as(
+        "SELECT n.id, n.count, m.alias, n.chat_id, n.number_id, n.engine_failures,
+                (h.deleted_at IS NULL AND m.state = 'connected'
+                 AND COALESCE(c.can_wake,
+                              a.scope = 'all' AND a.can_wake AND ch.kind = 'contact'
+                              AND NOT (ch.hidden_id AND EXISTS (SELECT 1 FROM access_chat x
+                                                                WHERE x.access_id = a.id)),
+                              FALSE)) AS still,
+                (m.role = 'orders') AS is_order,
+                (m.phone_number_id IS NOT NULL) AS official,
+                COALESCE(m.order_hermes_id = n.hermes_id, FALSE) AS its_hermes,
+                (ch.kind = 'contact') AS contact,
+                COALESCE(a.can_read AND a.can_send AND a.can_wake, FALSE) AS verbs
+         FROM notice n
+         JOIN hermes h ON h.id = n.hermes_id
+         JOIN number m ON m.id = n.number_id
+         JOIN chat ch ON ch.id = n.chat_id
+         LEFT JOIN access a ON a.hermes_id = n.hermes_id AND a.number_id = n.number_id
+         LEFT JOIN access_chat c ON c.access_id = a.id AND c.chat_id = n.chat_id
+         WHERE n.organization_id = $1 AND n.hermes_id = $2 AND n.kind = 'whatsapp'
+           AND n.state = 'pending' AND n.not_before <= $3
+           AND m.state NOT IN ('reconnecting', 'failed', 'pairing')
+           AND NOT (m.role = 'orders' AND $6 < $7)
+           AND NOT EXISTS (SELECT 1 FROM notice s
+                           WHERE s.hermes_id = n.hermes_id AND s.chat_id = n.chat_id
+                             AND s.id <> n.id AND s.sent_at > $3 - $4)
          ORDER BY n.created_at, n.id LIMIT $5 FOR UPDATE OF n SKIP LOCKED",
     )
     .bind(organization.id())
@@ -1436,20 +1524,13 @@ pub async fn lease(
     .bind(now)
     .bind(PEER_NOTICE_GAP_MS)
     .bind(left.max(0))
+    .bind(i32::try_from(proto).unwrap_or(i32::MAX))
+    .bind(i32::try_from(ORDER_SINCE).unwrap_or(i32::MAX))
     .fetch_all(&mut *tx)
     .await?;
-    for (id, count, alias, chat, number_id, failures, still) in rows {
-        let target = if still {
-            Some(NoticeTarget::Whatsapp {
-                number: NumberAlias::parse(&alias)
-                    .map_err(|_| RepoError::Inconsistent("the alias of a number"))?,
-                number_id,
-                chat,
-            })
-        } else {
-            None
-        };
-        judged.push((id, count, failures, target));
+    for row in rows {
+        let target = whatsapp_target(&row, &mut refused)?;
+        judged.push((row.id, row.count, row.engine_failures, target));
     }
     let mut due = Vec::new();
     for (id, count, failures, target) in judged {
@@ -1481,7 +1562,90 @@ pub async fn lease(
         }
     }
     tx.commit().await?;
-    Ok(due)
+    Ok(Leased { due, refused })
+}
+
+/// One WhatsApp notice that may leave, as the queue reads it.
+#[derive(sqlx::FromRow)]
+struct WhatsappRow {
+    id: Uuid,
+    count: i32,
+    alias: String,
+    chat_id: Uuid,
+    number_id: Uuid,
+    engine_failures: i32,
+    still: bool,
+    is_order: bool,
+    official: bool,
+    its_hermes: bool,
+    contact: bool,
+    verbs: bool,
+}
+
+/// What a WhatsApp notice points at once judged, `None` when it is discarded. On an order number
+/// every condition the database can judge is judged here; what is left (the list of telephones)
+/// is judged when the notice is built. Anything else is discarded and said, never downgraded to
+/// a data wake (decision 0058).
+fn whatsapp_target(
+    row: &WhatsappRow,
+    refused: &mut Vec<OrderRefusal>,
+) -> Result<Option<NoticeTarget>, RepoError> {
+    let target = |orders: bool| -> Result<NoticeTarget, RepoError> {
+        Ok(NoticeTarget::Whatsapp {
+            number: NumberAlias::parse(&row.alias)
+                .map_err(|_| RepoError::Inconsistent("the alias of a number"))?,
+            number_id: row.number_id,
+            chat: row.chat_id,
+            orders,
+        })
+    };
+    if !row.is_order {
+        return row.still.then(|| target(false)).transpose();
+    }
+    let reason = if row.official {
+        Some("official")
+    } else if !row.its_hermes || !row.verbs {
+        Some("not_listed")
+    } else if !row.contact {
+        Some("group")
+    } else {
+        None
+    };
+    if let Some(reason) = reason {
+        refused.push(OrderRefusal {
+            number_id: row.number_id,
+            chat: row.chat_id,
+            reason,
+        });
+        return Ok(None);
+    }
+    row.still.then(|| target(true)).transpose()
+}
+
+/// Discards the notice `id` of `hermes` that is out (leased): the list of an order number does
+/// not hold the telephone of its chat, so nobody is woken (decision 0058). A notice that is not
+/// out changes nothing.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn discard_sent(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    hermes: Uuid,
+    id: Uuid,
+    now: i64,
+) -> Result<(), RepoError> {
+    sqlx::query(
+        "UPDATE notice SET state = 'discarded', resolved_at = $4, leased_until = NULL
+         WHERE organization_id = $1 AND hermes_id = $2 AND id = $3 AND state = 'sent'",
+    )
+    .bind(organization.id())
+    .bind(hermes)
+    .bind(id)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// How long a notice whose key could not be built waits before it is judged again.
@@ -1757,4 +1921,157 @@ pub async fn links_of(
         .into_iter()
         .map(|(id, outbound, inbound)| (id, (outbound, inbound)))
         .collect())
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::*;
+
+    /// A small generator of rounds: the seed is printed when a round fails.
+    struct Rounds(u64);
+
+    impl Rounds {
+        fn next(&mut self) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            self.0 >> 33
+        }
+
+        fn flag(&mut self) -> bool {
+            self.next().is_multiple_of(2)
+        }
+    }
+
+    fn row(rounds: &mut Rounds) -> WhatsappRow {
+        WhatsappRow {
+            id: Uuid::nil(),
+            count: 1,
+            alias: "line-2".to_owned(),
+            chat_id: Uuid::from_u128(1),
+            number_id: Uuid::from_u128(2),
+            engine_failures: 0,
+            still: rounds.flag(),
+            is_order: rounds.flag(),
+            official: rounds.flag(),
+            its_hermes: rounds.flag(),
+            contact: rounds.flag(),
+            verbs: rounds.flag(),
+        }
+    }
+
+    /// Decision 0058, design criteria 2 and 12: a notice leaves as an order only when the number
+    /// takes orders, is of WAHA, the notice is for its Hermes, the chat is a contact chat and the
+    /// Hermes has read, send and be woken; a public number never yields an order; any other case
+    /// on an order number is discarded and said, never turned into a data wake. The test fails
+    /// when the role check, the engine check, the Hermes check, the chat check or the verbs
+    /// check is removed from `whatsapp_target`.
+    #[test]
+    fn a_notice_is_an_order_only_when_every_condition_holds_and_never_on_a_public_number() {
+        let seed = 0x5eed_0058_u64;
+        let mut rounds = Rounds(seed);
+        for round in 0..4_096 {
+            let row = row(&mut rounds);
+            let mut refused = Vec::new();
+            let target = whatsapp_target(&row, &mut refused).unwrap();
+            let context = format!("seed {seed:#x}, round {round}");
+            match target {
+                Some(NoticeTarget::Whatsapp { orders: true, .. }) => {
+                    assert!(
+                        row.is_order
+                            && !row.official
+                            && row.its_hermes
+                            && row.contact
+                            && row.verbs
+                            && row.still,
+                        "an order left without a condition: {context}"
+                    );
+                    assert!(refused.is_empty(), "{context}");
+                }
+                Some(NoticeTarget::Whatsapp { orders: false, .. }) => {
+                    assert!(
+                        !row.is_order && row.still,
+                        "a data wake on an order number: {context}"
+                    );
+                }
+                Some(NoticeTarget::Peer { .. }) => panic!("{context}"),
+                None => {
+                    if row.is_order
+                        && (row.official || !row.its_hermes || !row.verbs || !row.contact)
+                    {
+                        assert_eq!(refused.len(), 1, "a refusal is said: {context}");
+                    } else {
+                        assert!(refused.is_empty(), "{context}");
+                    }
+                }
+            }
+            if !row.is_order {
+                assert!(
+                    refused.is_empty(),
+                    "a public number refuses nothing: {context}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_reason_of_a_refusal_is_the_first_that_applies() {
+        let base = WhatsappRow {
+            id: Uuid::nil(),
+            count: 1,
+            alias: "line-2".to_owned(),
+            chat_id: Uuid::from_u128(1),
+            number_id: Uuid::from_u128(2),
+            engine_failures: 0,
+            still: true,
+            is_order: true,
+            official: false,
+            its_hermes: true,
+            contact: true,
+            verbs: true,
+        };
+        let reason = |change: &dyn Fn(&mut WhatsappRow)| {
+            let mut row = base.clone_row();
+            change(&mut row);
+            let mut refused = Vec::new();
+            let target = whatsapp_target(&row, &mut refused).unwrap();
+            (target.is_some(), refused.first().map(|found| found.reason))
+        };
+        assert_eq!(reason(&|_| {}), (true, None));
+        assert_eq!(
+            reason(&|row| row.official = true),
+            (false, Some("official"))
+        );
+        assert_eq!(
+            reason(&|row| row.its_hermes = false),
+            (false, Some("not_listed"))
+        );
+        assert_eq!(
+            reason(&|row| row.verbs = false),
+            (false, Some("not_listed"))
+        );
+        assert_eq!(reason(&|row| row.contact = false), (false, Some("group")));
+        // A number out of use or a removed Hermes is silent, as before.
+        assert_eq!(reason(&|row| row.still = false), (false, None));
+    }
+
+    impl WhatsappRow {
+        fn clone_row(&self) -> WhatsappRow {
+            WhatsappRow {
+                id: self.id,
+                count: self.count,
+                alias: self.alias.clone(),
+                chat_id: self.chat_id,
+                number_id: self.number_id,
+                engine_failures: self.engine_failures,
+                still: self.still,
+                is_order: self.is_order,
+                official: self.official,
+                its_hermes: self.its_hermes,
+                contact: self.contact,
+                verbs: self.verbs,
+            }
+        }
+    }
 }

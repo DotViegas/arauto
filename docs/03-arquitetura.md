@@ -25,6 +25,8 @@ code yet: the verbs in the present tense describe the design.
 
 When the command channel is a WhatsApp chat with one end on a number of the hub, and the admin recorded it, the hub refuses every Hermes writing in it (17/11/2026, [decision 0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), proposal).
 
+Since 01/12/2026 ([decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal) every number of the hub has a **role**. **Public service** is the default and is what the rest of this document describes: what comes in is data. **Orders for one Hermes** exists only on a WAHA number: a message from a telephone the admin listed for that number is an order from that person to that Hermes, in a Hermes session of that person's own, and the connector starts the run with a fixed sentence that says so. Fact, code of 01/12/2026, tested against a fake engine and a fake Hermes; **not tried on a real Hermes or a real WhatsApp**.
+
 The project has two programs, the **hub** and the **connector**, and uses a third one, the
 **engine**, which belongs to whoever installs.
 
@@ -152,6 +154,8 @@ not work. Note of 15/11/2026: the first path was confirmed on **one** Hermes (v0
 install, Linux); other versions and systems are not proved
 ([decision 0046](decisoes/0046-chave-pela-entrada-e-hermes-sem-chave.md)).
 A WhatsApp message wakes a Hermes when the verb "be woken" holds for that chat, on the access of the number or on the line of the chat; no other setting of the Hermes is consulted (16/11/2026, [decision 0049](decisoes/0049-acordar-pelo-whatsapp-so-pelo-verbo.md); it replaces the switch "Woken by WhatsApp", which no longer exists). A note from another Hermes wakes it through a link with the wake mark ([decision 0045](decisoes/0045-a-marca-da-ligacao-basta-para-acordar.md), 15/11/2026).
+
+**An order number (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal; fact, code, same kind of tests, not tried on a real Hermes).** On a number with the role of orders, the verb "be woken" is not enough: at delivery the hub also checks that the number is of WAHA, that the notice is for the number's Hermes, that the chat is a contact chat, that the telephone of the chat is on the number's list and that the channel agreed protocol 5 or more. Only then the notice carries `order: true` and the key `arauto-wc1-`, and the connector wakes the Hermes with a third fixed sentence compiled into it, which tells it to do what the new messages ask unless its operator's instructions forbid it. Any other message on an order number wakes nobody and is audited without content. The order run has the tools of every Arauto wake of that Hermes (`api_server`; [referencia/hermes-fatos.md](../referencia/hermes-fatos.md)).
 
 ## 8. Operation
 

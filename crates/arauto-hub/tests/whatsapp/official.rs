@@ -78,7 +78,7 @@ pub(crate) async fn official_world() -> (World, Arc<FakeMeta>) {
 }
 
 /// Posts `body` to Meta's webhook of the hub, signed with the app secret.
-async fn from_meta(world: &World, body: &[u8]) -> u16 {
+pub(crate) async fn from_meta(world: &World, body: &[u8]) -> u16 {
     let url = PublicUrl::parse(WEBHOOK_URL).unwrap();
     let guide = world
         .fixture
@@ -108,7 +108,7 @@ async fn from_meta(world: &World, body: &[u8]) -> u16 {
     .status
 }
 
-fn now_seconds() -> i64 {
+pub(crate) fn now_seconds() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

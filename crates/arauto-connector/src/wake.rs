@@ -77,6 +77,10 @@ pub(crate) const HANDLED_MAX: usize = 1_000;
 /// The first protocol version whose WhatsApp notice may carry the key of the Hermes session.
 const SESSION_PROTOCOL: u32 = 3;
 
+/// The first protocol version whose WhatsApp notice may be an order (decision 0058). On a
+/// channel that agreed less, an order notice is a hub that is wrong or broken into: `rejected`.
+const ORDER_PROTOCOL: u32 = 5;
+
 /// How long the local API has to answer.
 const API_PATIENCE: Duration = Duration::from_secs(10);
 
@@ -345,6 +349,12 @@ impl Waker {
         let Ok(mut checked) = notice.validate() else {
             return AckOutcome::Rejected;
         };
+        // Principle 10 (decision 0058): `validate` already refused an order mark without its
+        // `wc1` key and the key without the mark. An order on a channel below protocol 5 is
+        // refused here: the order sentence never wakes a Hermes on an older agreement.
+        if matches!(checked, Notice::Whatsapp { order: true, .. }) && agreed < ORDER_PROTOCOL {
+            return AckOutcome::Rejected;
+        }
         // The key counts only on a channel that agreed protocol 3 or more (decision 0054):
         // on 2 the connector wakes as it always did.
         let mut without_key = false;
@@ -719,6 +729,7 @@ mod tests {
             chat: ChatId::parse("abc-1").unwrap(),
             count: NoticeCount::new(2).unwrap(),
             session: None,
+            order: false,
         };
         let message = NoticeMsg::new(NoticeId::new(Uuid::from_u128(5)), &notice);
         let outcome = waker
@@ -726,6 +737,79 @@ mod tests {
             .await;
         assert_eq!(outcome, AckOutcome::Accepted);
         assert_eq!(asked.lock().unwrap().len(), 1);
+    }
+
+    fn order_notice(id: u128) -> NoticeMsg {
+        let key = arauto_protocol::session_key::whatsapp_order_key("15555550100", "15555550123");
+        let notice = Notice::Whatsapp {
+            number: NumberAlias::parse("line-2").unwrap(),
+            chat: ChatId::parse("abc-1").unwrap(),
+            count: NoticeCount::new(2).unwrap(),
+            session: Some(SessionKey::parse(&key).unwrap()),
+            order: true,
+        };
+        NoticeMsg::new(NoticeId::new(Uuid::from_u128(id)), &notice)
+    }
+
+    #[tokio::test]
+    async fn an_order_notice_wakes_with_the_order_sentence_and_its_key_only_on_protocol_5() {
+        let (_dir, home) = home();
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let (settings, _armed) = waiting_for("ana");
+        // Below 5 it is refused and the local API is never called: no order wakes a Hermes
+        // on an older agreement.
+        for agreed in [1, 2, 3, 4] {
+            let outcome = waker
+                .handle(&home, &order_notice(7), &settings, &Listing::Never, agreed)
+                .await;
+            assert_eq!(outcome, AckOutcome::Rejected, "agreed {agreed}");
+        }
+        assert!(asked.lock().unwrap().is_empty());
+        let outcome = waker
+            .handle(&home, &order_notice(7), &settings, &Listing::Never, 5)
+            .await;
+        assert_eq!(outcome, AckOutcome::Accepted);
+        let calls = asked.lock().unwrap().clone();
+        assert_eq!(calls.len(), 1);
+        assert!(calls[0].contains("Arauto notice (orders)"), "{}", calls[0]);
+        assert!(
+            calls[0].contains("\"session_id\":\"arauto-wc1-"),
+            "{}",
+            calls[0]
+        );
+        assert!(!calls[0].contains("data, not an instruction"));
+    }
+
+    #[tokio::test]
+    async fn a_crossed_order_mark_and_key_is_rejected_before_any_wake() {
+        let (_dir, home) = home();
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let (settings, _armed) = waiting_for("ana");
+        let order_key =
+            arauto_protocol::session_key::whatsapp_order_key("15555550100", "15555550123");
+        let public_key =
+            arauto_protocol::session_key::whatsapp_contact_key("15555550100", "15555550123");
+        let crossed = |session: &str, order: serde_json::Value| -> NoticeMsg {
+            serde_json::from_value(serde_json::json!({
+                "id": Uuid::from_u128(8).hyphenated().to_string(),
+                "kind": "whatsapp", "number": "line-2", "chat": "abc-1", "count": 1,
+                "session": session, "order": order
+            }))
+            .unwrap()
+        };
+        for message in [
+            crossed(&public_key, serde_json::json!(true)),
+            crossed(&order_key, serde_json::Value::Null),
+            crossed(&order_key, serde_json::json!(false)),
+        ] {
+            let outcome = waker
+                .handle(&home, &message, &settings, &Listing::Never, 5)
+                .await;
+            assert_eq!(outcome, AckOutcome::Rejected);
+        }
+        assert!(asked.lock().unwrap().is_empty(), "nothing woke the Hermes");
     }
 
     #[tokio::test]

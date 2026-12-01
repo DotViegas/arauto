@@ -346,4 +346,59 @@
       });
     });
   });
+
+  // The window of the role of a number (decision 0058): the radios show or hide the Hermes and the
+  // list of telephones, the list is counted as it is typed, and Save follows what is chosen. It
+  // has no sentence of its own: the count line carries the four sentences it says, in the language
+  // of the page, in the attributes `data-say-*`. The hub checks everything again on the save.
+  ready(function () {
+    var form = document.getElementById('r-form');
+    var save = document.getElementById('r-save');
+    if (!form || !save) return;
+    var sub = document.getElementById('r-sub');
+    var area = document.getElementById('r-tels');
+    var count = document.getElementById('r-count');
+    var current = save.getAttribute('data-cur');
+    var official = save.getAttribute('data-official') === '1';
+    var max = 16;
+
+    function lines() {
+      if (!area) return 0;
+      return area.value.split('\n').filter(function (line) { return line.trim() !== ''; }).length;
+    }
+    function say(template, values) {
+      return (template || '').replace(/\{(\w+)\}/g, function (whole, key) {
+        return Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : whole;
+      });
+    }
+    function picked() {
+      var chosen = form.querySelector('input[name="role"]:checked');
+      return chosen ? chosen.value : current;
+    }
+    function describe(n) {
+      if (!count) return;
+      var kind = '';
+      var text;
+      if (n === 0) { kind = 'none'; text = count.getAttribute('data-say-none'); }
+      else if (n > max) { kind = 'over'; text = say(count.getAttribute('data-say-over'), { n: n, k: n - max }); }
+      else if (n === max) { kind = 'full'; text = count.getAttribute('data-say-full'); }
+      else { text = say(count.getAttribute('data-say-n'), { n: n }); }
+      count.className = 'count' + (kind ? ' ' + kind : '');
+      count.textContent = text;
+      if (area) area.setAttribute('aria-invalid', kind === 'over' ? 'true' : 'false');
+    }
+    function update() {
+      var pick = picked();
+      var n = lines();
+      if (sub) sub.hidden = pick !== 'orders';
+      save.disabled = official || (pick === 'public' && current === 'public') || (pick === 'orders' && n > max);
+    }
+    Array.prototype.forEach.call(form.querySelectorAll('input[name="role"]'), function (radio) {
+      radio.addEventListener('change', update);
+    });
+    if (area) {
+      area.addEventListener('input', function () { describe(lines()); update(); });
+    }
+    update();
+  });
 })();

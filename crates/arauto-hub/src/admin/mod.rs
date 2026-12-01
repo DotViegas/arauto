@@ -50,6 +50,7 @@ pub mod org;
 pub mod panel;
 pub mod qr;
 pub mod render;
+pub mod role;
 pub mod whatsapp;
 
 /// The name of the organization `init` creates. The MVP has one.
@@ -324,6 +325,103 @@ pub enum AdminError {
     /// A PIN, a code or a phone number id out of its format. Nothing was sent.
     #[error("{0}")]
     MetaFormat(&'static str),
+
+    /// R1 (decision 0058): the role "Orders for {hermes}" on a number of the official engine.
+    /// The fixed sentence the user approved word for word.
+    #[error(
+        "Only a number on WAHA can take orders. A number on the official API serves the public. Nothing was changed."
+    )]
+    OrdersOnOfficial,
+
+    /// R2 (decision 0058): the move of a number that takes orders to the official engine.
+    #[error(
+        "{alias} takes orders for {}. Set it to Public service before moving it to the official API. Nothing was changed.",
+        named(.hermes)
+    )]
+    MoveOrderNumber {
+        /// The alias of the number.
+        alias: String,
+        /// The Hermes that takes the orders there.
+        hermes: String,
+    },
+
+    /// Another Hermes has an access on the number that was asked to take orders.
+    #[error(
+        "{others} also has access to {alias}. A number that takes orders belongs to one Hermes: remove that access first. Nothing was changed."
+    )]
+    OrderNumberOthers {
+        /// The alias of the number.
+        alias: String,
+        /// The other Hermes, by name, separated by commas.
+        others: String,
+    },
+
+    /// The Hermes lacks read, send or be woken on the number that takes its orders.
+    #[error(
+        "{hermes} needs Read, Send and Be woken on {alias} to take orders there. Missing: {missing}. Nothing was changed."
+    )]
+    OrderNumberVerbs {
+        /// The alias of the number.
+        alias: String,
+        /// The Hermes.
+        hermes: String,
+        /// The verbs it lacks, as the panel words them.
+        missing: String,
+    },
+
+    /// The number is in the record of 0051 of a Hermes.
+    #[error(
+        "{alias} is in the WhatsApp orders record of {hermes} (action Orders). A number in that record cannot take orders through Arauto: clear it there first. Nothing was changed."
+    )]
+    OrderNumberInRecord {
+        /// The alias of the number.
+        alias: String,
+        /// The Hermes whose record names it.
+        hermes: String,
+    },
+
+    /// A record of 0051 names the telephone of a number that takes orders through Arauto.
+    #[error(
+        "{alias} takes orders for {} through Arauto, so it cannot be in this record. Nothing was changed.",
+        named(.hermes)
+    )]
+    RecordNamesOrderNumber {
+        /// The alias of the number.
+        alias: String,
+        /// The Hermes that takes the orders there.
+        hermes: String,
+    },
+
+    /// The role "Orders for {hermes}" without a Hermes.
+    #[error("Choose the Hermes that takes the orders. Nothing was changed.")]
+    OrderNumberNoHermes,
+
+    /// More than 16 telephones for the list of an order number.
+    #[error("At most 16 telephones can give orders on one number. Nothing was changed.")]
+    OrderListTooMany,
+
+    /// An access asked on a number that takes orders for another Hermes.
+    #[error(
+        "{alias} takes orders for {}. Only {} can have access to it while it takes orders. Nothing was changed.",
+        named(.hermes),
+        named(.hermes)
+    )]
+    AccessOnOrderNumber {
+        /// The alias of the number.
+        alias: String,
+        /// The Hermes that takes the orders there.
+        hermes: String,
+    },
+}
+
+/// The name of the Hermes that takes the orders of a number, for a sentence of the command; an
+/// empty name is a number whose Hermes was removed.
+fn named(hermes: &str) -> &str {
+    if hermes.is_empty() {
+        "its Hermes"
+    } else {
+        hermes
+    }
 }
 
 impl From<RepoError> for AdminError {
@@ -331,6 +429,9 @@ impl From<RepoError> for AdminError {
         match error {
             RepoError::Restored(evidence) => AdminError::Restored(evidence),
             RepoError::Database(error) => AdminError::Db(error),
+            RepoError::OrderNumber { alias, hermes } => {
+                AdminError::AccessOnOrderNumber { alias, hermes }
+            }
             other => AdminError::Repo(other),
         }
     }

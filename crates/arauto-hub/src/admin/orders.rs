@@ -242,6 +242,9 @@ impl Session {
             SetOutcome::TelephoneTaken(other) => {
                 Err(AdminError::OrdersTelephoneTaken(other.as_str().to_owned()))
             }
+            SetOutcome::OrderNumber { alias, hermes } => {
+                Err(AdminError::RecordNamesOrderNumber { alias, hermes })
+            }
         }
     }
 
@@ -252,6 +255,7 @@ impl Session {
     /// What the database returns.
     pub async fn orders_for_the_list(&self) -> Result<OrdersOfNumbers, AdminError> {
         Ok(OrdersOfNumbers {
+            roles: repo::order_number::lines(&self.pool, self.organization).await?,
             tags: repo::orders::tags(&self.pool, self.organization).await?,
             some_hermes_is_recorded: repo::orders::some_hermes_is_recorded(
                 &self.pool,
@@ -265,6 +269,8 @@ impl Session {
 /// What `admin number list` says about orders.
 #[derive(Debug, Clone, Default)]
 pub struct OrdersOfNumbers {
+    /// What each number is for (decision 0058): only the order numbers are printed.
+    pub roles: Vec<repo::order_number::Line>,
     /// Each number that takes part in a record.
     pub tags: Vec<repo::orders::Tag>,
     /// Whether some Hermes has an answer that counts.

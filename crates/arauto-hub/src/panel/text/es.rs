@@ -3216,4 +3216,124 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp restringió {alias}: no puede enviar ahora. Mira las alertas de la cuenta en Business settings de Meta.",
     ),
+    // Roles of the numbers (decision 0058).
+    (
+        "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} recibe órdenes para {hermes}. Póngalo en Atención al público antes de pasarlo a la API oficial. No se cambió nada.",
+    ),
+    (
+        "Reconnect {hermes} to receive orders from {number}: its connector is older than this kind of number.",
+        "Reconecte a {hermes} para recibir órdenes de {number}: su conector es anterior a este tipo de número.",
+    ),
+    ("Public service", "Atención al público"),
+    ("Orders for {hermes}", "Órdenes para {hermes}"),
+    ("Orders: no Hermes", "Órdenes: ningún Hermes"),
+    (
+        "No telephone: nothing here is an order",
+        "Ningún teléfono: nada aquí es una orden",
+    ),
+    (
+        "This number takes orders for another Hermes: only that Hermes can have access to it. Set it to Public service first. Nothing was saved.",
+        "Este número recibe órdenes para otro Hermes: solo ese Hermes puede tener acceso a él. Póngalo antes en Atención al público. No se guardó nada.",
+    ),
+    (
+        "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
+        "{alias} recibe órdenes para {hermes} a través de Arauto, así que no puede estar en este registro. No se cambió nada.",
+    ),
+    (
+        "Public service for anyone, or orders for one Hermes from listed telephones.",
+        "Atención al público para cualquiera, u órdenes para un Hermes desde teléfonos de la lista.",
+    ),
+    ("Numbers and roles", "Números y papeles"),
+    ("Role of {alias}", "Papel de {alias}"),
+    (
+        "Anyone can write here. What people write is data, never an order.",
+        "Cualquiera puede escribir aquí. Lo que la gente escribe es un dato, nunca una orden.",
+    ),
+    ("Orders for one Hermes", "Órdenes para un Hermes"),
+    (
+        "Only the telephones on the list give orders. Anyone else gets no reply and wakes nobody.",
+        "Solo los teléfonos de la lista dan órdenes. Cualquier otra persona no recibe respuesta y no despierta a nadie.",
+    ),
+    (
+        "Telephones that may give orders",
+        "Teléfonos que pueden dar órdenes",
+    ),
+    (
+        "One per line, with + and the country code. At most 16.",
+        "Uno por línea, con + y el código del país. Máximo 16.",
+    ),
+    (
+        "No telephone yet: nothing on this number will be an order.",
+        "Aún no hay teléfonos: nada en este número será una orden.",
+    ),
+    ("{n} of 16: remove {k}.", "{n} de 16: quite {k}."),
+    (
+        "16 of 16: the list is full.",
+        "16 de 16: la lista está llena.",
+    ),
+    ("{n} of 16", "{n} de 16"),
+    (
+        "is not a telephone: start with + and the country code.",
+        "no es un teléfono: empiece con + y el código del país.",
+    ),
+    (
+        "From now on every message on {alias} is data again, and its list of telephones is cleared. Order conversations already in {hermes} stay there.",
+        "A partir de ahora todo mensaje en {alias} vuelve a ser un dato, y su lista de teléfonos se borra. Las conversaciones de órdenes que ya están en {hermes} se quedan allí.",
+    ),
+    (
+        "Make {alias} take orders for {hermes}?",
+        "¿Hacer que {alias} reciba órdenes para {hermes}?",
+    ),
+    ("Telephones on the list", "Teléfonos en la lista"),
+    ("none yet", "ninguno aún"),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "Todo mensaje de un teléfono de esta lista se convierte en una orden para {hermes}, que actúa sobre ella con las herramientas que tiene. Un teléfono equivocado da órdenes a un desconocido. Solo {hermes} puede usar este número mientras recibe órdenes.",
+    ),
+    (
+        "If {hermes} also has its own WhatsApp link on this number, turn it off: every message would wake {hermes} twice. Arauto cannot check this.",
+        "Si {hermes} también tiene su propio vínculo de WhatsApp en este número, apáguelo: cada mensaje despertaría a {hermes} dos veces. Arauto no puede comprobarlo.",
+    ),
+    (
+        "Yes, take orders for {hermes}",
+        "Sí, recibir órdenes para {hermes}",
+    ),
+    ("Refused", "Rechazado"),
+    (
+        "Only a number on WAHA can take orders. A number on the official API serves the public. Nothing was changed.",
+        "Solo un número en WAHA puede recibir órdenes. Un número en la API oficial atiende al público. No se cambió nada.",
+    ),
+    (
+        "{others} also has access to {alias}. A number that takes orders belongs to one Hermes: remove that access first. Nothing was changed.",
+        "{others} también tiene acceso a {alias}. Un número que recibe órdenes pertenece a un solo Hermes: quite antes ese acceso. No se cambió nada.",
+    ),
+    (
+        "{hermes} needs Read, Send and Be woken on {alias} to take orders there. Missing: {verbs}. Nothing was changed.",
+        "{hermes} necesita Leer, Enviar y Ser despertado en {alias} para recibir órdenes allí. Falta: {verbs}. No se cambió nada.",
+    ),
+    (
+        "{alias} is in the WhatsApp orders record of {hermes} (action Orders). A number in that record cannot take orders through Arauto: clear it there first. Nothing was changed.",
+        "{alias} está en el registro de órdenes de WhatsApp de {hermes} (acción Órdenes). Un número de ese registro no puede recibir órdenes a través de Arauto: bórrelo allí primero. No se cambió nada.",
+    ),
+    (
+        "Choose the Hermes that takes the orders. Nothing was changed.",
+        "Elija el Hermes que recibe las órdenes. No se cambió nada.",
+    ),
+    (
+        "Saved. {alias} takes orders for {hermes}. Telephones on the list: {n}.",
+        "Guardado. {alias} recibe órdenes para {hermes}. Teléfonos en la lista: {n}.",
+    ),
+    (
+        "Saved. {alias} serves the public: every message is data again, and its list is cleared.",
+        "Guardado. {alias} atiende al público: todo mensaje vuelve a ser un dato, y su lista se borró.",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} recibe órdenes, pero ahora no tiene Hermes. Póngalo en Atención al público antes de pasarlo a la API oficial. No se cambió nada.",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
+        "{alias} recibe órdenes, pero ahora no tiene Hermes, así que no puede estar en este registro. No se cambió nada.",
+    ),
 ];

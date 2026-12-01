@@ -153,6 +153,13 @@ may appear with more than one), `nome_exibido` (untrusted text), `ultima_mensage
 Hermes never states the name of the engine session. It states the alias of the number, and the hub
 resolves the engine session from the accesses of the Hermes of that device.
 
+**Order numbers, migration 0029** (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal; fact, code; covered by tests against a fake engine, **not tried on a real Hermes or a real WhatsApp**).
+
+- **number** gains `role` (`public` or `orders`, not null, default `public`: every number that exists is public after the upgrade) and `order_hermes_id` (the Hermes that takes the orders; set to nothing when that Hermes is removed, so an order number without a Hermes orders nothing and stays `orders`, never `public`). A `CHECK` says that `order_hermes_id` is set only when the role is `orders`. The role `orders` is written only on a WAHA number: the one admin function refuses it on an official number, and the row is read again at every delivery.
+- **number_order_phone**: the list of telephones that give orders on an order number, at most 16 per number (counted by the admin function, not by the database). `id`, `organization_id`, `number_id`, `phone_enc` (the telephone sealed with the organization key, the field of `HermesWhatsappPhone` of [decision 0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), bound to the row) and `created_at`. **number_order_phone_digest**: the keyed digest of each form of the telephone (as `phone_digest` of a number), unique per number, so one person is on a list once, in any of the forms. A telephone is never in a log, an audit row or a tool answer.
+- The rows of a number's list are deleted in the same write that sets it back to `public`, and when the number is removed. A number named in a record of 0051 cannot get the role, and the telephone of an order number cannot be put in such a record.
+- **Undo.** The previous image refuses a database that has migration 0029 ("newer than this program"); going back needs the backup taken before `migrate --i-have-a-backup`.
+
 ## 5. Accesses
 
 **acesso**: one per pair (Hermes, number). `id`, `hermes_id`, `numero_id`, `escopo` (all, list),
@@ -208,6 +215,8 @@ The audit **never** contains message content, invite, credential, QR, pairing co
 key.
 
 The official engine adds seven actions (28/11/2026, [decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built): `meta.access_key_changed`, `meta.app_secret_changed`, `meta.webhook_verified` and `meta.app_subscribed` are security events; `meta.verify_value_issued`, `meta.setup_checked` and `meta.setup_ticked` are ordinary ones. A change of an id is recorded with the names of the fields only. Since 29/11/2026 the move also writes one `hermes.whatsapp_orders_changed` line per Hermes whose order record it ends (reason `number_moved`); and three more security events: `meta.number_added`, `meta.number_registered` and `meta.number_moved`, which carry the alias and the identifiers and never the PIN or the code. None carries a key, a secret, a verify value, the webhook handle or a text of Meta; a check records the step and the fixed result.
+
+Order numbers add three actions (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal, built): `number.role_changed` (the role before and after, and the Hermes) and `number.order_list_changed` (counts only) are security events; `whatsapp.order_refused` is an ordinary one (the Hermes, the number and a reason: `not_listed`, `hidden`, `group`, `old_connector` or `official`), written at most once per Hermes, number and chat per hour, kept in the memory of the process. None carries a telephone, a message or a key.
 
 **chamada_ferramenta**: metadata of each call, with short retention. `aparelho_id`, `numero_id`,
 `ferramenta`, `resultado` (ok, denied, error), `duracao_ms`, `quando`.

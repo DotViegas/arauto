@@ -49,7 +49,10 @@ mod tests;
 /// Version 3 adds the optional field `session` to the `whatsapp` notice (decision 0054).
 /// Version 4 adds the two template tools and the codes AR-716 to AR-722 (official WhatsApp
 /// numbers; [`ErrorCode::for_protocol`] gives the code an older connector reads).
-pub const PROTOCOL_VERSION: u32 = 4;
+/// Version 5 adds the optional boolean `order` to the `whatsapp` notice and the key prefix `wc1`
+/// (numbers that take orders, decision 0058): the hub sends an order notice only on a channel
+/// that agreed 5 or more, and the connector accepts one only there.
+pub const PROTOCOL_VERSION: u32 = 5;
 
 /// The lowest protocol version this build speaks: a program of version 1 still works with it.
 pub const PROTOCOL_VERSION_MIN: u32 = 1;

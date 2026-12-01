@@ -3036,4 +3036,115 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp 限制了 {alias}：它现在无法发送。请在 Meta 的 Business settings 中查看该账户的提醒。",
     ),
+    // Roles of the numbers (decision 0058).
+    (
+        "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} 接收 {hermes} 的指令。请先将其设为“面向公众服务”，再迁移到官方 API。未做任何更改。",
+    ),
+    (
+        "Reconnect {hermes} to receive orders from {number}: its connector is older than this kind of number.",
+        "请重新连接 {hermes} 以接收来自 {number} 的指令：它的连接器比这种号码更旧。",
+    ),
+    ("Public service", "面向公众服务"),
+    ("Orders for {hermes}", "{hermes} 的指令"),
+    ("Orders: no Hermes", "指令：没有 Hermes"),
+    (
+        "No telephone: nothing here is an order",
+        "没有电话：这里的消息都不是指令",
+    ),
+    (
+        "This number takes orders for another Hermes: only that Hermes can have access to it. Set it to Public service first. Nothing was saved.",
+        "此号码接收另一个 Hermes 的指令：只有那个 Hermes 可以访问它。请先将其设为“面向公众服务”。没有保存任何内容。",
+    ),
+    (
+        "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
+        "{alias} 通过 Arauto 接收 {hermes} 的指令，因此不能出现在此记录中。未做任何更改。",
+    ),
+    (
+        "Public service for anyone, or orders for one Hermes from listed telephones.",
+        "面向任何人的公众服务，或来自名单中电话的、给一个 Hermes 的指令。",
+    ),
+    ("Numbers and roles", "号码与职责"),
+    ("Role of {alias}", "{alias} 的职责"),
+    (
+        "Anyone can write here. What people write is data, never an order.",
+        "任何人都可以在这里发消息。人们写的内容只是数据，绝不是指令。",
+    ),
+    ("Orders for one Hermes", "给一个 Hermes 的指令"),
+    (
+        "Only the telephones on the list give orders. Anyone else gets no reply and wakes nobody.",
+        "只有名单中的电话可以下达指令。其他人不会收到回复，也不会唤醒任何人。",
+    ),
+    ("Telephones that may give orders", "可以下达指令的电话"),
+    (
+        "One per line, with + and the country code. At most 16.",
+        "每行一个，以 + 和国家区号开头。最多 16 个。",
+    ),
+    (
+        "No telephone yet: nothing on this number will be an order.",
+        "还没有电话：此号码上的消息都不会成为指令。",
+    ),
+    ("{n} of 16: remove {k}.", "{n}/16：请删除 {k} 个。"),
+    ("16 of 16: the list is full.", "16/16：名单已满。"),
+    ("{n} of 16", "{n}/16"),
+    (
+        "is not a telephone: start with + and the country code.",
+        "不是电话：请以 + 和国家区号开头。",
+    ),
+    (
+        "From now on every message on {alias} is data again, and its list of telephones is cleared. Order conversations already in {hermes} stay there.",
+        "从现在起，{alias} 上的每条消息都重新成为数据，其电话名单会被清空。{hermes} 中已有的指令对话会保留在那里。",
+    ),
+    (
+        "Make {alias} take orders for {hermes}?",
+        "要让 {alias} 接收 {hermes} 的指令吗？",
+    ),
+    ("Telephones on the list", "名单中的电话"),
+    ("none yet", "暂无"),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "此名单中任何电话发来的每条消息都会成为给 {hermes} 的指令，它会用自己拥有的工具去执行。错误的电话会让陌生人下达指令。此号码在接收指令期间，只有 {hermes} 可以使用。",
+    ),
+    (
+        "If {hermes} also has its own WhatsApp link on this number, turn it off: every message would wake {hermes} twice. Arauto cannot check this.",
+        "如果 {hermes} 在此号码上还有自己的 WhatsApp 连接，请将其关闭：否则每条消息都会唤醒 {hermes} 两次。Arauto 无法检查这一点。",
+    ),
+    ("Yes, take orders for {hermes}", "是，接收 {hermes} 的指令"),
+    ("Refused", "已拒绝"),
+    (
+        "Only a number on WAHA can take orders. A number on the official API serves the public. Nothing was changed.",
+        "只有 WAHA 上的号码可以接收指令。官方 API 上的号码为公众服务。未做任何更改。",
+    ),
+    (
+        "{others} also has access to {alias}. A number that takes orders belongs to one Hermes: remove that access first. Nothing was changed.",
+        "{others} 也可以访问 {alias}。接收指令的号码只属于一个 Hermes：请先移除该访问权限。未做任何更改。",
+    ),
+    (
+        "{hermes} needs Read, Send and Be woken on {alias} to take orders there. Missing: {verbs}. Nothing was changed.",
+        "{hermes} 需要在 {alias} 上拥有读取、发送和被唤醒的权限，才能在那里接收指令。缺少：{verbs}。未做任何更改。",
+    ),
+    (
+        "{alias} is in the WhatsApp orders record of {hermes} (action Orders). A number in that record cannot take orders through Arauto: clear it there first. Nothing was changed.",
+        "{alias} 在 {hermes} 的 WhatsApp 指令记录中（操作“指令”）。该记录中的号码不能通过 Arauto 接收指令：请先在那里清除。未做任何更改。",
+    ),
+    (
+        "Choose the Hermes that takes the orders. Nothing was changed.",
+        "请选择接收指令的 Hermes。未做任何更改。",
+    ),
+    (
+        "Saved. {alias} takes orders for {hermes}. Telephones on the list: {n}.",
+        "已保存。{alias} 接收 {hermes} 的指令。名单中的电话：{n}。",
+    ),
+    (
+        "Saved. {alias} serves the public: every message is data again, and its list is cleared.",
+        "已保存。{alias} 为公众服务：每条消息重新成为数据，名单已清空。",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} 接收指令，但目前没有 Hermes。请先将其设为“面向公众服务”，再迁移到官方 API。未做任何更改。",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
+        "{alias} 接收指令，但目前没有 Hermes，因此不能出现在此记录中。未做任何更改。",
+    ),
 ];

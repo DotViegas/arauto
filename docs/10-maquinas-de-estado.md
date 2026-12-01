@@ -144,6 +144,20 @@ The label of the device expired by inactivity is "Expired" since decision 0053 (
   finds something different from what is expected (for example, an event destination that is not
   the hub), it corrects it and alerts.
 
+- **The role of a number** is not a state of the number but a second mark, written only by an admin (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal; fact, code, tested against a fake engine, not tried on a real Hermes).
+
+| From | To | Who triggers it |
+|---|---|---|
+| (nothing) | **public** | The number is added, or exists when migration 0029 runs: the default. |
+| public | **orders** | The admin sets the role in the panel or with `arauto-hub admin number role`, on a number of WAHA, with a Hermes that has read, send and be woken there and no other Hermes with an access, and with at most 16 telephones. Refused with R1 on an official number and with the sentences of the window otherwise; nothing is written. |
+| orders | **orders** | The admin changes the Hermes or the list: the same checks. |
+| orders | **public** | The admin sets it back. The list and the Hermes of the number are cleared in the same write. |
+| orders | (stays **orders**, no Hermes) | The Hermes of the number is removed. The number orders nothing until the admin chooses a Hermes or sets it back to public; it never becomes public by itself. |
+| any | **removed** | The admin removes the number: its list goes with it. |
+
+- A role write and a move of the same number to the official engine never run at the same time (they take the same lock), and the move refuses a number whose role is `orders` (R2) before Meta is called.
+- A restored hub refuses role and list writes until the restoration is resolved ([decision 0029](decisoes/0029-hub-restaurado-todos-reconectam.md)).
+
 ## 5. Notice
 
 | From | To | Who triggers it |
@@ -155,12 +169,15 @@ The label of the device expired by inactivity is "Expired" since decision 0053 (
 | sent | **pending** (24/11/2026, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md), proposal, being built) | The hub could not compute the key of the Hermes session because the engine failed (the question of the telephone of a hidden identifier). The lease is released and the notice goes back to pending **without counting a try** against the Hermes. After 5 consecutive engine errors for that notice, the hub uses the hidden key (`arauto-wh1-`) and sends it. A short failure of the engine therefore does not split a conversation. |
 | pending, sent | **expired** | 24 hours in the queue, or the queue of the Hermes went past 1,000 and this was the oldest. |
 | pending, sent | **discarded** | The access or the link left before the confirmation, or the connector refused the notice for being out of format. For a WhatsApp notice (16/11/2026, [decision 0049](decisoes/0049-acordar-pelo-whatsapp-so-pelo-verbo.md)): the verb "be woken" is gone, on the access or on the line of the chat, or the number is not connected. Nothing about a switch of the Hermes discards it any more. |
+| pending, sent | **discarded** (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal, built) | On an order number, when the notice is judged at delivery: the number is no longer on WAHA or no longer takes orders, the notice is not for the number's Hermes, the telephone of the chat is not on the list (or is a hidden identifier the engine does not answer), or the Hermes lost read, send or be woken. Each writes `whatsapp.order_refused` with its reason and no telephone. A notice that leaves carries `order: true` and the `wc1` key. |
+| pending | **pending** (01/12/2026, decision 0058) | The channel of the Hermes agreed a protocol below 5 and the notice is an order: it is not sent, not even as a data notice. It waits until the Hermes reconnects with a newer connector or the notice expires (24 hours); the panel shows the hint S3 and the event reason is `old_connector`. |
 
 - Delivery is at least once. The connector discards a repeated notice by its identifier.
 - There is only one pending notice per target (the chat, or the sender Hermes): what arrives later
   adds to the count. After a delivered notice, the next one for the same target only leaves in 10
   seconds.
 - A message sent by the number itself wakes no one.
+- On an order number there is no wake for a message that is not an order: intake creates a notice only for the number's Hermes and for a contact chat (a group makes none and is audited at intake with the reason `group`, once an hour per Hermes, number and chat, with no notice created), and the delivery judges the rest ([08](08-permissoes.md), section 4).
 
 ## 6. Connection and channel session
 

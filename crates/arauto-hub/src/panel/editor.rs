@@ -37,6 +37,9 @@ const DEFAULT_WAIT_S: u32 = 6;
 const WAKE_NEEDS_READ: &str = k("Being woken requires reading. Nothing was saved.");
 const START_NEEDS_SEND_AND_ALL: &str =
     k("Starting chats requires sending and the scope \"every chat\". Nothing was saved.");
+const ORDER_NUMBER: &str = k(
+    "This number takes orders for another Hermes: only that Hermes can have access to it. Set it to Public service first. Nothing was saved.",
+);
 const WAIT_RANGE: &str = k("The wait before waking goes from 0 to 60 seconds. Nothing was saved.");
 const FAILED: &str =
     k("Something failed in the hub. See the hub's log and check the access in the matrix.");
@@ -461,6 +464,7 @@ fn refusal(error: &AdminError) -> (StatusCode, &'static str) {
             (StatusCode::OK, START_NEEDS_SEND_AND_ALL)
         }
         AdminError::WakeWaitRange => (StatusCode::OK, WAIT_RANGE),
+        AdminError::AccessOnOrderNumber { .. } => (StatusCode::CONFLICT, ORDER_NUMBER),
         AdminError::Restored(_) => (StatusCode::CONFLICT, RESTORED),
         other => {
             tracing::error!(error = %other, "the panel could not do what was asked");

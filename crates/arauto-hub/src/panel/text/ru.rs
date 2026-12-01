@@ -3219,4 +3219,121 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp ограничил {alias}: сейчас он не может отправлять. Посмотрите оповещения аккаунта в Business settings Meta.",
     ),
+    // Roles of the numbers (decision 0058).
+    (
+        "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} принимает приказы для {hermes}. Переведите его в режим «Обслуживание публики», прежде чем переносить на официальный API. Ничего не изменено.",
+    ),
+    (
+        "Reconnect {hermes} to receive orders from {number}: its connector is older than this kind of number.",
+        "Переподключите {hermes}, чтобы получать приказы от {number}: его коннектор старше этого типа номера.",
+    ),
+    ("Public service", "Обслуживание публики"),
+    ("Orders for {hermes}", "Приказы для {hermes}"),
+    ("Orders: no Hermes", "Приказы: нет Hermes"),
+    (
+        "No telephone: nothing here is an order",
+        "Нет телефонов: здесь ничто не приказ",
+    ),
+    (
+        "This number takes orders for another Hermes: only that Hermes can have access to it. Set it to Public service first. Nothing was saved.",
+        "Этот номер принимает приказы для другого Hermes: доступ к нему может иметь только этот Hermes. Сначала переведите его в режим «Обслуживание публики». Ничего не было сохранено.",
+    ),
+    (
+        "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
+        "{alias} принимает приказы для {hermes} через Arauto, поэтому не может быть в этой записи. Ничего не изменено.",
+    ),
+    (
+        "Public service for anyone, or orders for one Hermes from listed telephones.",
+        "Обслуживание публики для всех или приказы для одного Hermes с телефонов из списка.",
+    ),
+    ("Numbers and roles", "Номера и роли"),
+    ("Role of {alias}", "Роль {alias}"),
+    (
+        "Anyone can write here. What people write is data, never an order.",
+        "Здесь может писать любой. То, что пишут люди, — данные, а не приказ.",
+    ),
+    ("Orders for one Hermes", "Приказы для одного Hermes"),
+    (
+        "Only the telephones on the list give orders. Anyone else gets no reply and wakes nobody.",
+        "Приказы отдают только телефоны из списка. Остальные не получают ответа и никого не пробуждают.",
+    ),
+    (
+        "Telephones that may give orders",
+        "Телефоны, которые могут отдавать приказы",
+    ),
+    (
+        "One per line, with + and the country code. At most 16.",
+        "По одному в строке, с + и кодом страны. Не более 16.",
+    ),
+    (
+        "No telephone yet: nothing on this number will be an order.",
+        "Пока нет телефонов: ничто на этом номере не будет приказом.",
+    ),
+    ("{n} of 16: remove {k}.", "{n} из 16: удалите {k}."),
+    ("16 of 16: the list is full.", "16 из 16: список заполнен."),
+    ("{n} of 16", "{n} из 16"),
+    (
+        "is not a telephone: start with + and the country code.",
+        "не является телефоном: начните с + и кода страны.",
+    ),
+    (
+        "From now on every message on {alias} is data again, and its list of telephones is cleared. Order conversations already in {hermes} stay there.",
+        "С этого момента каждое сообщение на {alias} снова считается данными, а список телефонов очищается. Разговоры с приказами, уже находящиеся в {hermes}, остаются там.",
+    ),
+    (
+        "Make {alias} take orders for {hermes}?",
+        "Сделать так, чтобы {alias} принимал приказы для {hermes}?",
+    ),
+    ("Telephones on the list", "Телефонов в списке"),
+    ("none yet", "пока нет"),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "Каждое сообщение с телефона из этого списка становится приказом для {hermes}, который выполняет его доступными ему инструментами. Неверный телефон отдаёт приказы постороннему. Пока номер принимает приказы, пользоваться им может только {hermes}.",
+    ),
+    (
+        "If {hermes} also has its own WhatsApp link on this number, turn it off: every message would wake {hermes} twice. Arauto cannot check this.",
+        "Если у {hermes} на этом номере есть и собственная связь с WhatsApp, отключите её: каждое сообщение будило бы {hermes} дважды. Arauto не может это проверить.",
+    ),
+    (
+        "Yes, take orders for {hermes}",
+        "Да, принимать приказы для {hermes}",
+    ),
+    ("Refused", "Отказано"),
+    (
+        "Only a number on WAHA can take orders. A number on the official API serves the public. Nothing was changed.",
+        "Принимать приказы может только номер на WAHA. Номер на официальном API обслуживает публику. Ничего не изменено.",
+    ),
+    (
+        "{others} also has access to {alias}. A number that takes orders belongs to one Hermes: remove that access first. Nothing was changed.",
+        "{others} тоже имеет доступ к {alias}. Номер, принимающий приказы, принадлежит одному Hermes: сначала уберите этот доступ. Ничего не изменено.",
+    ),
+    (
+        "{hermes} needs Read, Send and Be woken on {alias} to take orders there. Missing: {verbs}. Nothing was changed.",
+        "{hermes} нужны права «Читать», «Отправлять» и «Пробуждаться» на {alias}, чтобы принимать там приказы. Не хватает: {verbs}. Ничего не изменено.",
+    ),
+    (
+        "{alias} is in the WhatsApp orders record of {hermes} (action Orders). A number in that record cannot take orders through Arauto: clear it there first. Nothing was changed.",
+        "{alias} есть в записи приказов WhatsApp для {hermes} (действие «Приказы»). Номер из этой записи не может принимать приказы через Arauto: сначала уберите его оттуда. Ничего не изменено.",
+    ),
+    (
+        "Choose the Hermes that takes the orders. Nothing was changed.",
+        "Выберите Hermes, который принимает приказы. Ничего не изменено.",
+    ),
+    (
+        "Saved. {alias} takes orders for {hermes}. Telephones on the list: {n}.",
+        "Сохранено. {alias} принимает приказы для {hermes}. Телефонов в списке: {n}.",
+    ),
+    (
+        "Saved. {alias} serves the public: every message is data again, and its list is cleared.",
+        "Сохранено. {alias} обслуживает публику: каждое сообщение снова данные, а список очищен.",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} принимает приказы, но сейчас у него нет Hermes. Переведите его в режим «Обслуживание публики», прежде чем переносить на официальный API. Ничего не изменено.",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
+        "{alias} принимает приказы, но сейчас у него нет Hermes, поэтому он не может быть в этой записи. Ничего не изменено.",
+    ),
 ];

@@ -289,6 +289,12 @@ Through the channel pass tool calls (Hermes → hub) and notices (hub → Hermes
   *Changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir
   como implementar para que tudo funcione."): wording by his assistant, approved by him on
   24/11/2026.*
+  On a number the admin gave the role of orders, and only for a telephone the admin listed there,
+  the notice also carries the boolean `order`, and the key the prefix `arauto-wc1-`; the connector
+  accepts each only with the other and then wakes the Hermes with the fixed order sentence
+  compiled into it (decision 0058). The hub still sends no text.
+
+  *Changed at the maintainer's request of 30/11/2026: wording approved by him on 30/11/2026.*
 - **The descriptions of the tools stay in the connector.** The hub only says which names are
   allowed.
 - **The connector does not execute a command from the hub.** There is no message from the hub that
@@ -615,6 +621,20 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     ([decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md)).
 22. **A leaked media address gives its file to whoever has it for 10 minutes.** The address is not single-use (a read request does not change state), so it cannot be taken back before its end. A Hermes induced by a text it read can pass it to a tool or a person it should not; it could already send the file through WhatsApp. The checks of the download by address trust the system's resolver and the moment of the check; what a tool of another system does with a file is not seen. Nothing of this was tried on a real Hermes ([decision 0055](decisoes/0055-arquivos-por-endereco-nos-dois-sentidos.md), proposal; changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir como implementar para que tudo funcione."); wording by his assistant, approved by him on 24/11/2026.)
 23. **Replacing the keys of an official engine relies on the panel session.** The write-only fields accept a new access key and a new app secret from an authenticated panel session. The re-confirmation with the passkey for sensitive actions ([decision 0019](decisoes/0019-painel-com-passkey.md)) is not built yet, so whoever takes over an admin's open panel session can replace these keys, draw a new webhook verify value or subscribe the app to the WhatsApp account, until it is. The keys are never read back, so the same takeover does not reveal them. A secret that went through a person's clipboard or browser while being pasted is outside what Arauto can protect. The same session can also ask the platform for a verification code and register the number, or register it again, with a PIN it types; when the number has no PIN yet, the platform takes that PIN as the number's own (Meta's reference, not tried).
+24. **A message on an order number, from a listed telephone, is presented to the Hermes as an
+    order from that person.** For the run its notice starts, the connector tells the Hermes to do
+    what those new messages ask, unless its operator's instructions forbid it. Whoever controls
+    the WhatsApp of a listed person gives orders; whoever writes to the hub's database, holds a
+    panel session, or invades the hub or the engine can list a telephone, change the role of a
+    number or forge a notice with the mark. The hub trusts the sender that the engine reports
+    and cannot tell a forwarded text from the person's own. The sentence is a reminder to an AI,
+    not a control: nothing guarantees that the Hermes tells the person's request from a text the
+    person quoted, and what it did or remembers is not undone when the telephone is removed. The
+    order run has the tools that the Hermes gives to every run woken by Arauto, and its accesses
+    are checked on every call. Another bridge on the same number wakes the Hermes a second time,
+    and the hub cannot see it (decision 0058).
+
+    *Changed at the maintainer's request of 30/11/2026: wording approved by him on 30/11/2026.*
 
 ## 7. To be proven before implementing
 

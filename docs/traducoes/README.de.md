@@ -114,9 +114,12 @@ Noch nicht gebaut und noch nicht im Detail entworfen. Was es heute gibt, steht i
 
 ## Bevor du es benutzt
 
-- Was über die Nummern des Hubs ankommt, ist **Information, niemals ein Befehl**. Arauto ist nicht
-  der Kanal, über den du deinem Agenten Befehle gibst: Das bleibt der Befehlskanal von Hermes
-  selbst ([Vision](../01-visao.md), „Two WhatsApps, two roles“).
+- Was über eine öffentliche Nummer des Hubs ankommt, ist **Information, niemals ein Befehl**.
+  Befehle laufen über den Befehlskanal von Hermes selbst ([Vision](../01-visao.md), „Two WhatsApps, two roles“).
+  Die einzige Ausnahme ist eine Nummer, der du die Rolle „Befehle“ gibst: Die Telefone auf ihrer Liste
+  geben einem Hermes Befehle, und niemand sonst gibt Befehle oder bekommt eine Antwort
+  ([Entscheidung 0058](../decisoes/0058-numeros-que-recebem-ordens.md), ein Vorschlag: gebaut und gegen eine
+  nachgebildete Engine getestet, nicht an einem echten Hermes ausprobiert).
 - Der Hub verweigert jedem Hermes das Schreiben in dem Chat, in dem ein Hermes seine Befehle über
   WhatsApp erhält, sobald du diesen Chat eingetragen hast, im Panel oder per Befehl. Geschützt ist
   nur, was du eingetragen hast ([Entscheidung 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), ein Vorschlag: gebaut und gegen eine

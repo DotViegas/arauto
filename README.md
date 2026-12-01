@@ -110,9 +110,12 @@ Not built yet, and not designed in detail. What exists today is in
 
 ## Before you use it
 
-- What arrives through the hub's numbers is **information, never an order**. Arauto is not the
-  channel through which you command your agent: that is still Hermes's own command channel
-  ([vision](docs/01-visao.md), "Two WhatsApps, two roles").
+- What arrives through a public number of the hub is **information, never an order**. Orders go
+  through Hermes's own command channel ([vision](docs/01-visao.md), "Two WhatsApps, two roles").
+  The only exception is a number you give the role of orders: the telephones on its list give
+  orders to one Hermes, and nobody else is an order or gets a reply
+  ([decision 0058](docs/decisoes/0058-numeros-que-recebem-ordens.md), a proposal: built and tested
+  against a fake engine, not tried on a real Hermes).
 - The hub refuses every Hermes writing in the chat where a Hermes takes its orders on WhatsApp,
   once you record that chat, in the panel or by command. It protects only what you recorded
   ([decision 0051](docs/decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), a proposal:

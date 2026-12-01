@@ -41,3 +41,25 @@ What stays: the command channel of a Hermes stays outside Arauto, and its operat
 Changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir como implementar para que tudo funcione."). Wording by his assistant, not reviewed word for word by him.
 
 The change of 15/11/2026 is widened to WhatsApp. The sentence of a WhatsApp notice may say how the channel works: that what a woken run writes reaches no one, that an answer to the chat goes by whatsapp_send_text with that chat, and that the earlier turns of that conversation are in the history of the run. Such a sentence tells a Hermes how to answer, never whether or what: that stays the decision of the Hermes, under its operator's instructions. What stays: what comes in through the numbers of the hub is data, and the sentence says so; an order comes only from the operator, through the command channel of Hermes, which is outside Arauto ([0054](0054-uma-sessao-do-hermes-por-contato.md)). Nothing else in this decision is reopened.
+
+## Change of 30/11/2026 (decision 0058, reopened by the maintainer)
+
+Reopened at the maintainer's request of 30/11/2026 ("o desenho do arauto foi feito para atendimento
+ao público sem poder dar comandos pelo arauto. Precisa desenhar uma arquitetura que vai dar para
+configurar tanto o número do WhatsApp para comandos e para atendimento ao público. Precisa ter um
+desenho bem definido."). Wording approved by him on 30/11/2026.
+
+Arauto may now carry orders, on one kind of number only. The admin may give a number of the hub the
+role "orders for {hermes}": on it, a message from a telephone the admin listed for that number is
+an order from that person to that one Hermes, for the run its notice starts, and the connector
+starts that run with a fixed sentence that says so ([0058](0058-numeros-que-recebem-ordens.md)).
+
+What stays: every other number of the hub is public service, and everything that comes in through
+it is data. On an order number, a message from a telephone not on the list, from a group, or from
+the number itself is not an order and wakes nobody. Text that a listed person forwards or quotes is
+data. The authority comes from the admin's record alone, never from a text, a level or a kind of
+arrow. The operator's own command channel outside Arauto keeps working, and the operator's
+instructions come first. Arauto does not check what the Hermes did. Not tried on a real Hermes.
+
+The consequence "Arauto is never a command channel" now reads: "Arauto is a command channel only on
+a number the admin gave the role of orders, and only for the telephones listed there."

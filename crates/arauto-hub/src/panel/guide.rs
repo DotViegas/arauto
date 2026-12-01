@@ -1072,6 +1072,8 @@ mod tests {
         // With a Hermes in the list the window has the plain title again.
         let listed = HermesPage {
             rows: vec![crate::panel::view::HermesRow {
+                roles: Vec::new(),
+                order_old: Vec::new(),
                 name: "ana".to_owned(),
                 tone: crate::panel::view::Tone::Ok,
                 state: "x",

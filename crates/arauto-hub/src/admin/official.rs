@@ -51,7 +51,7 @@ fn phone_number_id(text: &str) -> Result<MetaId, AdminError> {
     MetaId::parse(text).map_err(|_| AdminError::MetaFormat("a phone number id has only digits"))
 }
 
-fn outcome(outcome: OfficialOutcome) -> Result<Number, AdminError> {
+fn outcome(outcome: OfficialOutcome, alias: &str) -> Result<Number, AdminError> {
     match outcome {
         OfficialOutcome::Done(number) => Ok(number),
         OfficialOutcome::NoEngine => Err(AdminError::NoOfficialEngine),
@@ -59,6 +59,10 @@ fn outcome(outcome: OfficialOutcome) -> Result<Number, AdminError> {
         OfficialOutcome::PhoneTaken => Err(AdminError::PhoneTaken),
         OfficialOutcome::PhoneNumberIdTaken => Err(AdminError::PhoneNumberIdTaken),
         OfficialOutcome::NoSuchNumber => Err(AdminError::NoSuchNumber),
+        OfficialOutcome::OrderNumber(hermes) => Err(AdminError::MoveOrderNumber {
+            alias: alias.to_owned(),
+            hermes,
+        }),
     }
 }
 
@@ -117,6 +121,7 @@ impl Session {
                 now,
             )
             .await?,
+            alias.as_str(),
         )
     }
 
@@ -263,6 +268,23 @@ impl Session {
             .ok_or(AdminError::NoSuchNumber)?;
         if found.is_official() {
             return Err(AdminError::NoSuchNumber);
+        }
+        // Decision 0058, R2: a number that takes orders stays on WAHA until the admin sets it to
+        // public service. Refused here, before Meta is called by the move that asks again under
+        // the lock of the number (and once more inside the write of the move).
+        if found.role == crate::repo::number::NumberRole::Orders {
+            let hermes = match found.order_hermes {
+                Some(id) => {
+                    crate::repo::order_number::hermes_name(&self.pool, self.organization, id)
+                        .await?
+                        .map_or_else(String::new, |name| name.as_str().to_owned())
+                }
+                None => String::new(),
+            };
+            return Err(AdminError::MoveOrderNumber {
+                alias: found.alias.as_str().to_owned(),
+                hermes,
+            });
         }
         let named =
             crate::repo::orders::naming_number(&self.pool, self.organization, found.id).await?;
@@ -586,7 +608,7 @@ impl Session {
             now,
         )
         .await?;
-        let moved = outcome(moved)?;
+        let moved = outcome(moved, alias.as_str())?;
         let Some(session) = session else {
             return Ok((moved, WahaSession::None));
         };

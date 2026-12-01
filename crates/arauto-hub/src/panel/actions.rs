@@ -17,8 +17,11 @@ use axum::http::request::Parts;
 use axum::http::{Response, StatusCode};
 
 use super::html::{Arg, Html};
+use super::text;
 use super::text::k;
-use super::view::{self, Frame, HermesPage, HermesRow, LineAction, NumberRow, NumbersPage, Over};
+use super::view::{
+    self, Frame, HermesPage, HermesRow, LineAction, NumberRow, NumbersPage, Over, RoleCell,
+};
 use super::{PanelState, data, http, session_of};
 use crate::channel::Hub;
 use crate::repo::RepoError;
@@ -33,6 +36,8 @@ const CHAT: &str = "<path d=\"M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z\"/>";
 const CHECK: &str = "<path d=\"M3 8.5l3.2 3L13 4.5\"/>";
 const POWER: &str = "<path d=\"M8 2v5.5\"/><path d=\"M4.6 4.4a5 5 0 1 0 6.8 0\"/>";
 const BAN: &str = "<circle cx=\"8\" cy=\"8\" r=\"5.5\"/><path d=\"M4.2 11.8l7.6-7.6\"/>";
+const ROLE: &str =
+    "<circle cx=\"8\" cy=\"5.5\" r=\"2.5\"/><path d=\"M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4\"/>";
 const TRASH: &str =
     "<path d=\"M2.5 4.5h11\"/><path d=\"M6 4.5V3h4v1.5\"/><path d=\"M4 4.5l.7 8.5h6.6l.7-8.5\"/>";
 
@@ -48,6 +53,8 @@ const W_DISCONNECT: &str = k("Stops {alias} for every Hermes. Asks for the alias
 const W_RESTART: &str = k("Starts the failed session of {alias} again.");
 const W_DECIDE: &str = k("Another phone paired as {alias}: keep it or undo.");
 const W_ORDERS: &str = k("Which Hermes takes orders in the chats of this number.");
+const W_ROLE: &str =
+    k("Public service for anyone, or orders for one Hermes from listed telephones.");
 const W_MOVE: &str = k(
     "Same alias and accesses; the number leaves the phone app and WAHA. Opens the official guide at its last stage.",
 );
@@ -144,12 +151,15 @@ fn entry(html: &mut Html, one: &Item<'_>, subject: &str) {
     html.raw("</li>");
 }
 
-/// The window: the title, the head line, the actions, then the ones that end something.
+/// The window: the title, the head line, what goes between, the actions, then the ones that end
+/// something.
+#[allow(clippy::too_many_arguments)]
 fn window(
     html: &mut Html,
     subject: &str,
     back: &'static str,
     head: impl FnOnce(&mut Html),
+    between: impl FnOnce(&mut Html),
     keep: &[Item<'_>],
     end: &[Item<'_>],
 ) {
@@ -164,6 +174,7 @@ fn window(
         .raw("</a></div><div class=\"modal-body short\"><div class=\"whohead\">");
     head(html);
     html.raw("</div>");
+    between(html);
     if !keep.is_empty() {
         html.raw("<ul class=\"acts\">");
         for one in keep {
@@ -256,7 +267,7 @@ fn hermes_items<'a>(
     (keep, end)
 }
 
-fn number_item<'a>(action: &'a LineAction, alias: &'a str) -> Item<'a> {
+fn number_item<'a>(action: &'a LineAction, alias: &'a str, role_text: &'a str) -> Item<'a> {
     let link = |icon, label, why, path| Item {
         icon,
         label,
@@ -288,6 +299,13 @@ fn number_item<'a>(action: &'a LineAction, alias: &'a str) -> Item<'a> {
         ),
         LineAction::Decide => link(CHECK, k("Decide"), W_DECIDE, "/whatsapps/decide?alias="),
         LineAction::Orders => link(CHAT, k("Orders"), W_ORDERS, "/whatsapps/orders?alias="),
+        LineAction::Role => Item {
+            icon: ROLE,
+            label: k("Role"),
+            value: Some(role_text),
+            why: W_ROLE,
+            go: Go::Link("/whatsapps/role?alias=", alias),
+        },
         LineAction::Move => link(
             REDO,
             k("Move to the official API"),
@@ -305,10 +323,10 @@ fn number_item<'a>(action: &'a LineAction, alias: &'a str) -> Item<'a> {
     }
 }
 
-fn number_items(row: &NumberRow) -> (Vec<Item<'_>>, Vec<Item<'_>>) {
+fn number_items<'a>(row: &'a NumberRow, role_text: &'a str) -> (Vec<Item<'a>>, Vec<Item<'a>>) {
     let (mut keep, mut end) = (Vec::new(), Vec::new());
     for action in &row.actions {
-        let one = number_item(action, row.alias.as_str());
+        let one = number_item(action, row.alias.as_str(), role_text);
         if matches!(action, LineAction::Disconnect | LineAction::Remove) {
             end.push(one);
         } else {
@@ -342,10 +360,54 @@ pub fn hermes_page(
             html.raw("</span>");
             hermes_hints(html, row, preview);
         },
+        |html| roles_of(html, row),
         &keep,
         &end,
     );
     Some(html.finish())
+}
+
+/// What each number the Hermes reaches is for, and the hint S3 when its connector is older than
+/// a number that takes its orders (decision 0058).
+fn roles_of(html: &mut Html, row: &HermesRow) {
+    if !row.roles.is_empty() {
+        html.raw("<h3>")
+            .t(k("Numbers and roles"))
+            .raw("</h3><dl class=\"facts\">");
+        for (alias, role) in &row.roles {
+            html.raw("<dt>").text(alias).raw("</dt><dd>");
+            match role {
+                RoleCell::Public => {
+                    view::role_label(html, role);
+                }
+                RoleCell::Orders { listed, .. } => {
+                    html.raw("<b>");
+                    view::role_label(html, role);
+                    html.raw("</b> · ");
+                    view::telephones(html, *listed);
+                }
+            }
+            html.raw("</dd>");
+        }
+        html.raw("</dl>");
+    }
+    for number in &row.order_old {
+        html.raw("<p class=\"warnings\">");
+        view::outdated_for_orders(html, &row.name, number);
+        html.raw("</p>");
+    }
+}
+
+/// The role of a line, in the language of the page: the value of the action "Role".
+fn role_text(lang: text::Lang, role: &RoleCell) -> String {
+    match role {
+        RoleCell::Public => text::tr(lang, k("Public service")).to_owned(),
+        RoleCell::Orders {
+            hermes: Some(hermes),
+            ..
+        } => text::fill(lang, k("Orders for {hermes}"), &[("hermes", hermes)]),
+        RoleCell::Orders { hermes: None, .. } => text::tr(lang, k("Orders: no Hermes")).to_owned(),
+    }
 }
 
 /// The hints under the head of the window of a Hermes.
@@ -386,7 +448,8 @@ pub fn numbers_page(frame: &Frame, page: &NumbersPage, alias: &str) -> Option<St
     let row = page.rows.iter().find(|row| row.alias == alias)?;
     let mut html = Html::new(frame.lang);
     view::numbers_into(&mut html, frame, page, Over::Guide { refresh: None });
-    let (keep, end) = number_items(row);
+    let role = role_text(frame.lang, &row.role);
+    let (keep, end) = number_items(row, &role);
     window(
         &mut html,
         &row.alias,
@@ -400,6 +463,7 @@ pub fn numbers_page(frame: &Frame, page: &NumbersPage, alias: &str) -> Option<St
             };
             html.raw("</span>");
         },
+        |_| {},
         &keep,
         &end,
     );
@@ -512,6 +576,8 @@ mod tests {
 
     fn row(state: &'static str, action: RowAction) -> HermesRow {
         HermesRow {
+            roles: Vec::new(),
+            order_old: Vec::new(),
             name: "ana".to_owned(),
             tone: Tone::Idle,
             state,

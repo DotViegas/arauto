@@ -23,6 +23,36 @@ use crate::engine::{EngineStatus, Phone, SessionName};
 use crate::mark::Mark;
 use crate::vault::{OrganizationKey, WhatsappField};
 
+/// What a number is for (decision 0058): one role per number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NumberRole {
+    /// Public service: what people write is data, never an order. The default of every number.
+    Public,
+    /// Orders for one Hermes, from the telephones of the list of the number.
+    Orders,
+}
+
+impl NumberRole {
+    /// The word in the database and in the audit.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            NumberRole::Public => "public",
+            NumberRole::Orders => "orders",
+        }
+    }
+
+    /// The role a word names.
+    #[must_use]
+    pub fn parse(word: &str) -> Option<Self> {
+        match word {
+            "public" => Some(NumberRole::Public),
+            "orders" => Some(NumberRole::Orders),
+            _ => None,
+        }
+    }
+}
+
 /// A number.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Number {
@@ -55,6 +85,11 @@ pub struct Number {
     pub caught_up_until: Option<i64>,
     /// When it was added.
     pub created_at: i64,
+    /// What it is for (decision 0058).
+    pub role: NumberRole,
+    /// The Hermes that takes the orders, for a number with the role `orders`. `None` on an
+    /// order number: its Hermes was removed, and it orders nothing.
+    pub order_hermes: Option<Uuid>,
     phone_enc: Vec<u8>,
 }
 
@@ -104,6 +139,8 @@ struct Row {
     last_message_at: Option<i64>,
     caught_up_until: Option<i64>,
     created_at: i64,
+    role: String,
+    order_hermes_id: Option<Uuid>,
     phone_enc: Vec<u8>,
 }
 
@@ -112,7 +149,7 @@ macro_rules! columns {
     () => {
         "id, engine_id, session_name, phone_number_id, alias, state, state_since, paired_at, \
          pairing_until, config_digest, last_message_at, caught_up_until, created_at, \
-         phone_enc"
+         role, order_hermes_id, phone_enc"
     };
 }
 
@@ -141,6 +178,9 @@ impl TryFrom<Row> for Number {
             last_message_at: row.last_message_at,
             caught_up_until: row.caught_up_until,
             created_at: row.created_at,
+            role: NumberRole::parse(&row.role)
+                .ok_or(RepoError::Inconsistent("the role of a number"))?,
+            order_hermes: row.order_hermes_id,
             phone_enc: row.phone_enc,
         })
     }
@@ -464,6 +504,20 @@ pub async fn change(
     // A number removed takes every access to it along (`docs/08-permissoes.md`): each Hermes
     // that had one is told, and gets its new list of tools.
     if to == NumberState::Removed {
+        // A removed number keeps no list of telephones that gave orders on it (principle 2).
+        sqlx::query("DELETE FROM number_order_phone WHERE organization_id = $1 AND number_id = $2")
+            .bind(organization.id())
+            .bind(number.id)
+            .execute(write.connection())
+            .await?;
+        sqlx::query(
+            "UPDATE number SET role = 'public', order_hermes_id = NULL \
+             WHERE organization_id = $1 AND id = $2",
+        )
+        .bind(organization.id())
+        .bind(number.id)
+        .execute(write.connection())
+        .await?;
         let ended = super::access::end_all(
             &mut write,
             organization,
@@ -722,6 +776,9 @@ pub enum OfficialOutcome {
     PhoneNumberIdTaken,
     /// No number of WAHA has that alias.
     NoSuchNumber,
+    /// The number takes orders through Arauto: it stays on WAHA until the admin sets it to
+    /// public service (decision 0058). The Hermes that takes the orders there, for the sentence.
+    OrderNumber(String),
 }
 
 async fn official_engine(
@@ -962,8 +1019,9 @@ pub async fn move_to_official(
         write.rollback().await?;
         return Ok((OfficialOutcome::NoEngine, None));
     };
-    let found: Option<(Uuid, Option<String>)> = sqlx::query_as(
-        "SELECT n.id, n.session_name FROM number n JOIN engine e ON e.id = n.engine_id \
+    let found: Option<(Uuid, Option<String>, String, Option<Uuid>)> = sqlx::query_as(
+        "SELECT n.id, n.session_name, n.role, n.order_hermes_id FROM number n \
+         JOIN engine e ON e.id = n.engine_id \
          WHERE n.organization_id = $1 AND n.alias = $2 AND n.removed_at IS NULL \
            AND e.kind = 'waha' FOR UPDATE OF n",
     )
@@ -971,10 +1029,22 @@ pub async fn move_to_official(
     .bind(alias.as_str())
     .fetch_optional(write.connection())
     .await?;
-    let Some((id, session)) = found else {
+    let Some((id, session, role, order_hermes)) = found else {
         write.rollback().await?;
         return Ok((OfficialOutcome::NoSuchNumber, None));
     };
+    // Decision 0058, the last check, in the transaction that writes the move: a number that takes
+    // orders never becomes an official one (fails closed, whatever the checks before saw).
+    if role != "public" {
+        write.rollback().await?;
+        let hermes = match order_hermes {
+            Some(hermes) => super::order_number::hermes_name(pool, organization, hermes)
+                .await?
+                .map_or_else(String::new, |name| name.as_str().to_owned()),
+            None => String::new(),
+        };
+        return Ok((OfficialOutcome::OrderNumber(hermes), None));
+    }
     if phone_number_id_taken(write.connection(), phone_number_id).await? {
         write.rollback().await?;
         return Ok((OfficialOutcome::PhoneNumberIdTaken, None));

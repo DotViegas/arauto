@@ -157,6 +157,9 @@ struct Move {
     templates_at: Option<i64>,
     /// The aliases of the numbers of WAHA that can move.
     candidates: Vec<String>,
+    /// The numbers of WAHA that take orders (decision 0058), with the Hermes of each: they stay
+    /// on WAHA, and the chooser says R2 instead of offering them.
+    blocked: Vec<(String, String)>,
     /// The number chosen: its alias.
     alias: Option<String>,
     /// What the check of the move says of it, when one is chosen.
@@ -186,6 +189,8 @@ struct Move {
 enum Block {
     /// It is no number of WAHA of this hub.
     NoSuchNumber,
+    /// It takes orders (decision 0058): R2, with the Hermes in `Move::blocked`.
+    OrderNumber,
 }
 
 impl Move {
@@ -563,6 +568,9 @@ enum Said {
     Verify(Issued),
     /// One fixed sentence: a refusal of the hub.
     Sentence(&'static str),
+    /// R2: the number takes orders for a Hermes and stays on WAHA until the admin sets it to
+    /// public service (decision 0058): its alias and the Hermes.
+    OrderNumber(String, String),
     /// The confirmation asked before the hub subscribes the app at Meta, with what Meta lists
     /// now; `true` when the box was left unticked.
     ConfirmSubscribe(Finding, bool),
@@ -682,6 +690,7 @@ impl Page<'_> {
                 );
             }
             Said::Sentence(sentence) => line(html, "m-result bad", sentence),
+            Said::OrderNumber(alias, hermes) => order_number_line(html, alias, hermes),
             Said::Meta(code) => {
                 html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
                     .fill(
@@ -2290,15 +2299,29 @@ fn mission_14(html: &mut Html, page: &Page<'_>) {
                 );
                 return;
             }
-            html.raw("<div class=\"m-row\">");
+            html.raw("<ul class=\"pick-list\">");
             for candidate in &mv.candidates {
-                html.raw("<a class=\"button\" href=\"")
-                    .text(&go(CHOOSE, Some(candidate), None, None))
-                    .raw("\">")
-                    .text(candidate)
-                    .raw("</a>");
+                html.raw("<li>");
+                match mv.blocked.iter().find(|(alias, _)| alias == candidate) {
+                    // R2: a number that takes orders is shown, and not offered.
+                    Some((alias, hermes)) => {
+                        html.raw("<span class=\"button\" role=\"link\" aria-disabled=\"true\">")
+                            .text(alias)
+                            .raw("</span><p class=\"refusal plain\">");
+                        r2_into(html, alias, hermes);
+                        html.raw("</p>");
+                    }
+                    None => {
+                        html.raw("<a class=\"button\" href=\"")
+                            .text(&go(CHOOSE, Some(candidate), None, None))
+                            .raw("\">")
+                            .text(candidate)
+                            .raw("</a>");
+                    }
+                }
+                html.raw("</li>");
             }
-            html.raw("</div>");
+            html.raw("</ul>");
         });
         proof_move(html);
         return;
@@ -2316,6 +2339,11 @@ fn mission_14(html: &mut Html, page: &Page<'_>) {
     }
         .raw("</p>");
     ready_list(html, page.guide, mv);
+    if let Some(Err(Block::OrderNumber)) = mv.check
+        && let Some((blocked, hermes)) = mv.blocked.iter().find(|(blocked, _)| blocked == alias)
+    {
+        order_number_line(html, blocked, hermes);
+    }
     if let Some(Err(Block::NoSuchNumber)) = mv.check {
         alias_line(
             html,
@@ -3076,11 +3104,28 @@ impl Cx<'_> {
         let numbers = crate::repo::number::list(self.hub.pool(), self.organization, false)
             .await
             .map_err(AdminError::from)?;
+        let roles = crate::repo::order_number::lines(self.hub.pool(), self.organization)
+            .await
+            .map_err(AdminError::from)?;
+        let hermes_of = |number: &crate::repo::number::Number| {
+            roles
+                .iter()
+                .find(|line| line.number == number.id)
+                .and_then(|line| line.hermes.as_ref())
+                .map_or_else(String::new, |name| name.as_str().to_owned())
+        };
         mv.candidates = numbers
             .iter()
             .filter(|number| !number.is_official())
             .filter(|number| number.state != crate::core::number::NumberState::Removed)
             .map(|number| number.alias.as_str().to_owned())
+            .collect();
+        mv.blocked = numbers
+            .iter()
+            .filter(|number| !number.is_official())
+            .filter(|number| number.state != crate::core::number::NumberState::Removed)
+            .filter(|number| number.role == crate::repo::number::NumberRole::Orders)
+            .map(|number| (number.alias.as_str().to_owned(), hermes_of(number)))
             .collect();
         let Some(alias) = mv.alias.clone() else {
             return Ok(mv);
@@ -3113,6 +3158,7 @@ impl Cx<'_> {
                         Ok(())
                     }
                     Err(AdminError::NoSuchNumber) => Err(Block::NoSuchNumber),
+                    Err(AdminError::MoveOrderNumber { .. }) => Err(Block::OrderNumber),
                     Err(other) => return Err(other),
                 });
             }
@@ -3194,6 +3240,34 @@ const BAD_PHONE: &str =
 const BAD_PIN: &str = k("The PIN has 6 digits. Nothing was sent.");
 const BAD_CODE: &str = k("The code has 6 digits. Nothing was sent.");
 const NOT_WAHA: &str = k("This is not a number of WAHA of this hub. Nothing was changed.");
+/// R2, word for word as the user approved it (decision 0058).
+const R2: &str = k(
+    "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
+);
+
+/// R2 for a number whose Hermes was removed: there is no name to say.
+const R2_NO_HERMES: &str = k(
+    "{alias} takes orders but has no Hermes now. Set it to Public service before moving it to the official API. Nothing was changed.",
+);
+
+/// R2, as a line of the guide.
+fn order_number_line(html: &mut Html, alias: &str, hermes: &str) {
+    html.raw("<p class=\"m-result bad\" role=\"status\"><span>");
+    r2_into(html, alias, hermes);
+    html.raw("</span></p>");
+}
+
+/// The sentence R2, or the one for a number with no Hermes (an empty name).
+fn r2_into(html: &mut Html, alias: &str, hermes: &str) {
+    if hermes.is_empty() {
+        html.fill(R2_NO_HERMES, &[("alias", Arg::Text(alias))]);
+    } else {
+        html.fill(
+            R2,
+            &[("alias", Arg::Text(alias)), ("hermes", Arg::Text(hermes))],
+        );
+    }
+}
 const ID_TAKEN: &str =
     k("This phone number ID already belongs to another number of the hub. Nothing was changed.");
 const NO_CHAT: &str = k("The chat of that message is not in the hub any more. Nothing was sent.");
@@ -3212,6 +3286,9 @@ fn said_of(error: &AdminError) -> Said {
         AdminError::NameDeclined => Said::Phone(Seen::Declined),
         AdminError::CodeNotVerified => Said::Phone(Seen::NotVerified),
         AdminError::NoSuchChat => Said::Sentence(NO_CHAT),
+        AdminError::MoveOrderNumber { alias, hermes } => {
+            Said::OrderNumber(alias.clone(), hermes.clone())
+        }
         other => {
             tracing::error!(error = %other, "a write of the guide of the official engine failed");
             Said::Sentence(FAILED)
@@ -3960,6 +4037,7 @@ fn state_pointer(html: &mut Html, state: NumberState) {
 fn own_said(html: &mut Html, said: &Said) {
     match said {
         Said::Sentence(sentence) => line(html, "m-result bad", sentence),
+        Said::OrderNumber(alias, hermes) => order_number_line(html, alias, hermes),
         Said::Meta(code) => {
             html.raw("<p class=\"m-result bad\" role=\"status\"><span>")
                 .fill(
@@ -4138,6 +4216,17 @@ fn own_window(html: &mut Html, own: &Own, said: &Said) {
     html.raw("<div class=\"m-row\">");
     button(html, false, k("Refresh from Meta"));
     html.raw("</div></form><ul class=\"acts\">");
+    // What the number is for comes first (decision 0058): an official number is always public
+    // service, and the window it opens says why "Orders" is not there.
+    html.raw("<li><a href=\"/whatsapps/role?alias=")
+        .text(alias)
+        .raw("\"><svg class=\"icon\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"8\" cy=\"5.5\" r=\"2.5\"/><path d=\"M3 13.5c.6-2.6 2.6-4 5-4s4.4 1.4 5 4\"/></svg><span class=\"lbl\">")
+        .t(k("Role"))
+        .raw("</span><span class=\"val\">")
+        .t(k("Public service"))
+        .raw("</span><span class=\"chev\"></span><span class=\"why\">")
+        .t(k("Public service for anyone, or orders for one Hermes from listed telephones."))
+        .raw("</span></a></li>");
     own_link(
         html,
         ("/whatsapps/official?m=4&replace=1", alias),

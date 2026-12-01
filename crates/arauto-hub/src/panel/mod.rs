@@ -55,6 +55,7 @@ pub mod orders;
 pub mod org;
 mod pairing;
 pub mod passkey;
+mod role;
 pub mod secret;
 pub mod text;
 pub mod view;
@@ -481,6 +482,7 @@ pub(crate) async fn route(
         (_, "/hermes/whatsapp" | "/whatsapps/orders") => {
             orders::answer(&hub, panel, &parts, body).await
         }
+        (_, "/whatsapps/role") => role::answer(&hub, panel, &parts, body).await,
         (_, path) if path == "/whatsapps/official" || path.starts_with("/whatsapps/official/") => {
             official::answer(&hub, panel, &parts, body).await
         }
@@ -1021,6 +1023,10 @@ async fn page(
             let mut numbers = data::numbers(hub, organization, lang, session.id).await?;
             // After a write, the address names the number: the page says what it is now.
             numbers.said = numbers::said(hub, organization, lang, query).await?;
+            // After a save of the role of a number (decision 0058), the address names the number.
+            if numbers.said.is_none() {
+                numbers.said = role::saved(hub, organization, query).await?;
+            }
             // After a save of who gives a Hermes orders, the address names the Hermes.
             if numbers.said.is_none() && http::query_field(query, "alias").is_none() {
                 let orders = http::query_field(query, "orders");

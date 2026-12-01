@@ -123,6 +123,7 @@ const SELECT_ACCESSES: &str = "\
     ) l ON TRUE \
     WHERE a.organization_id = $1 AND a.hermes_id = ANY($2) \
       AND n.removed_at IS NULL AND h.deleted_at IS NULL \
+      AND (n.role = 'public' OR n.order_hermes_id = a.hermes_id) \
     ORDER BY n.alias";
 
 fn grant_of(
@@ -712,6 +713,25 @@ async fn grant_with(
             return Ok(Changed::Missing(missing));
         }
     };
+    // Decision 0058: one Hermes per order number. An access on a number that takes orders is
+    // given to its Hermes only (a number whose Hermes was removed takes no new access).
+    if let Some(order_hermes) =
+        super::order_number::order_hermes_in(write.connection(), organization, target.number)
+            .await?
+        && order_hermes != Some(target.hermes)
+    {
+        write.rollback().await?;
+        let hermes = match order_hermes {
+            Some(id) => super::order_number::hermes_name(pool, organization, id)
+                .await?
+                .map_or_else(String::new, |name| name.as_str().to_owned()),
+            None => String::new(),
+        };
+        return Err(RepoError::OrderNumber {
+            alias: target.alias.as_str().to_owned(),
+            hermes,
+        });
+    }
     let before = locked_access(write.connection(), organization, &target).await?;
     // The lines go quiet only when this write turns "be woken" from on to off. A save that leaves
     // it off (or on) never touches them: a chat line may wake while its access does not.

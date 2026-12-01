@@ -114,3 +114,14 @@ R1 and R2 (18/11/2026) add tests: the ownership test fails when the check of who
 Changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir como implementar para que tudo funcione."). Wording by his assistant, not reviewed word for word by him.
 
 For the Hermes that takes orders in a chat, the admin keeps "be woken" off in that chat, with a line of the chat ([0049](0049-acordar-pelo-whatsapp-so-pelo-verbo.md) already allows it). Reason: the bridge of that Hermes already delivers those messages as orders, and a wake by Arauto would start a second run that reads them as data, in the Hermes session of the contact ([0054](0054-uma-sessao-do-hermes-por-contato.md), open choice C7, answered as the recommended column: no rule of the hub). For every other Hermes, that chat is a contact chat like any other. The warning of part C, in the panel when "be woken" is turned on there, is **still not built**. Nothing else in this decision is reopened.
+
+## Note of 30/11/2026 (decision 0058)
+
+A number of the hub with the role of orders ([0058](0058-numeros-que-recebem-ordens.md)) is not the
+"command number" this decision removed on 17/11/2026: its name says the direction ("Orders for
+{hermes}"), and it is the channel through which listed people give orders to that Hermes through
+Arauto. Arauto writes in it. So the two cannot meet: the telephone of an order number cannot be
+recorded here (as the telephone of a Hermes's own WhatsApp or as a telephone that gives orders),
+and a number recorded here cannot get the role of orders. Each refusal names the conflict and
+writes nothing. A Hermes with an order number may still have its own record here for its other
+channels, including "orders from outside WhatsApp". Nothing else in this decision changes.

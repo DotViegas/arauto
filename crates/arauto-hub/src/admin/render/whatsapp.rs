@@ -176,6 +176,20 @@ pub fn number_list(numbers: &[(Number, Option<Phone>)], orders: &OrdersOfNumbers
             number.state.as_str(),
             time(number.state_since)
         );
+        for line in orders.roles.iter().filter(|line| {
+            line.number == number.id && line.role == crate::repo::number::NumberRole::Orders
+        }) {
+            let who = line
+                .hermes
+                .as_ref()
+                .map_or("no Hermes", arauto_protocol::names::HermesName::as_str);
+            let _ = write!(
+                text,
+                "  (orders for {who}, {} telephone{})",
+                line.listed,
+                if line.listed == 1 { "" } else { "s" }
+            );
+        }
         for tag in orders.tags.iter().filter(|tag| tag.number == number.id) {
             if tag.takes_orders_here {
                 let _ = write!(text, "  ({} takes orders here)", tag.hermes);

@@ -187,6 +187,11 @@ pub struct HermesRow {
     pub orders: String,
     /// Whether anything is recorded in `orders`: false draws the value muted.
     pub orders_recorded: bool,
+    /// What each number it reaches is for (decision 0058), by alias.
+    pub roles: Vec<(String, RoleCell)>,
+    /// The order numbers whose Hermes it is while its connector is older than protocol 5: the
+    /// hint S3 says it for each (reconnect to receive orders).
+    pub order_old: Vec<String>,
 }
 
 /// What the admin can do from the line of a Hermes.
@@ -247,6 +252,8 @@ pub struct NumberRow {
     pub actions: Vec<LineAction>,
     /// How it takes part in the records of who gives a Hermes orders (decision 0051).
     pub tags: Vec<OrderTag>,
+    /// What it is for: public service, or orders for one Hermes (decision 0058).
+    pub role: RoleCell,
     /// Whether it is a number of the official engine (else it is one of WAHA).
     pub official: bool,
     /// What supervision last read from Meta of an official number, in the language of the page:
@@ -255,6 +262,21 @@ pub struct NumberRow {
     /// What to do about an official number Meta refused (keys, registration, payment,
     /// restriction), in the language of the page: a line under its row.
     pub explain: Option<String>,
+}
+
+/// What a number is for, as its line and the card of its Hermes say it (decision 0058).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RoleCell {
+    /// Public service: what people write is data.
+    Public,
+    /// Orders for one Hermes, from the telephones of a list: the Hermes (`None` when it was
+    /// removed: nothing on the number is an order) and how many telephones are on the list.
+    Orders {
+        /// The Hermes that takes the orders.
+        hermes: Option<String>,
+        /// The telephones on the list. Never shown: only counted.
+        listed: usize,
+    },
 }
 
 /// How a number takes part in the record of a Hermes: it gives orders to it, or it is where the
@@ -270,6 +292,8 @@ pub struct OrderTag {
 /// What the line of a number offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LineAction {
+    /// What it is for: public service, or orders for one Hermes (decision 0058).
+    Role,
     /// Pair it: opens the window of the method.
     Pair,
     /// Pair it again.
@@ -930,6 +954,11 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
             .text(explain)
             .raw("</td></tr>");
         }
+        for number in &row.order_old {
+            html.raw("<tr class=\"explain wait\"><td colspan=\"7\">");
+            outdated_for_orders(html, &row.name, number);
+            html.raw("</td></tr>");
+        }
     }
     html.raw("</tbody></table></div><p class=\"note\">")
         .t(k("\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified."))
@@ -944,6 +973,70 @@ pub fn numbers(frame: &Frame, page: &NumbersPage) -> String {
     numbers_into(&mut html, frame, page, Over::Nothing);
     html.raw(TAIL);
     html.finish()
+}
+
+/// S3, the hint on a Hermes whose connector is older than a number that takes its orders: the
+/// sentence the user approved word for word (decision 0058).
+pub(super) fn outdated_for_orders(html: &mut Html, hermes: &str, number: &str) {
+    html.fill(
+        k("Reconnect {hermes} to receive orders from {number}: its connector is older than this kind of number."),
+        &[("hermes", Arg::Text(hermes)), ("number", Arg::Text(number))],
+    );
+}
+
+/// What a number is for, in the words of the screens: "Public service" or "Orders for {hermes}".
+pub(super) fn role_label(html: &mut Html, role: &RoleCell) {
+    match role {
+        RoleCell::Public => {
+            html.t(k("Public service"));
+        }
+        RoleCell::Orders {
+            hermes: Some(hermes),
+            ..
+        } => {
+            html.fill(k("Orders for {hermes}"), &[("hermes", Arg::Text(hermes))]);
+        }
+        RoleCell::Orders { hermes: None, .. } => {
+            html.t(k("Orders: no Hermes"));
+        }
+    }
+}
+
+/// How many telephones are on the list: only a count, never a telephone.
+pub(super) fn telephones(html: &mut Html, listed: usize) {
+    if listed == 1 {
+        html.t(k("1 telephone"));
+    } else {
+        html.fill(k("{n} telephones"), &[("n", Arg::Number(listed))]);
+    }
+}
+
+/// The cell of the role of a line of the numbers.
+fn role_cell(html: &mut Html, role: &RoleCell) {
+    html.raw("<td class=\"second-line role-cell has-sub\"><span class=\"cell-label\">")
+        .t(k("Role"))
+        .raw(": </span>");
+    match role {
+        RoleCell::Public => {
+            html.raw("<span class=\"role\">");
+            role_label(html, role);
+            html.raw("</span>");
+        }
+        RoleCell::Orders { listed, .. } => {
+            html.raw("<span class=\"role orders\">");
+            role_label(html, role);
+            html.raw("</span><span class=\"sub\">");
+            if *listed == 0 {
+                html.raw("<span class=\"state wait\">")
+                    .t(k("No telephone: nothing here is an order"))
+                    .raw("</span>");
+            } else {
+                telephones(html, *listed);
+            }
+            html.raw("</span>");
+        }
+    }
+    html.raw("</td>");
 }
 
 /// The version of a connector in its cell: its numbers, with the whole declared text as the
@@ -1026,6 +1119,8 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
         .raw("</th><th scope=\"col\">")
         .t(k("State"))
         .raw("</th><th scope=\"col\">")
+        .t(k("Role"))
+        .raw("</th><th scope=\"col\">")
         .t(k("Hermes with access"))
         .raw("</th><th scope=\"col\">")
         .t(k("Last message"))
@@ -1033,7 +1128,7 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
         .t(k("Actions"))
         .raw("</span></th></tr></thead><tbody>");
     if page.rows.is_empty() && page.official.is_none() {
-        html.raw("<tr class=\"empty\"><td colspan=\"6\">")
+        html.raw("<tr class=\"empty\"><td colspan=\"7\">")
             .t(k(
                 "No number yet. Add the first one with the \"Connect WhatsApp (WAHA)\" button.",
             ))
@@ -1077,7 +1172,9 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
         if let Some(sub) = &row.sub {
             html.raw("<span class=\"sub\">").text(sub).raw("</span>");
         }
-        html.raw("</td><td class=\"second-line\">");
+        html.raw("</td>");
+        role_cell(html, &row.role);
+        html.raw("<td class=\"second-line\">");
         names(html, &row.hermes);
         html.raw("</td><td class=\"wide-only num\">")
             .text(&row.last_message)
@@ -1085,7 +1182,7 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
         more_button(html, "/whatsapps/actions?alias=", &row.alias);
         html.raw("</div></td></tr>");
         if let Some(explain) = &row.explain {
-            html.raw("<tr class=\"explain\"><td colspan=\"6\">")
+            html.raw("<tr class=\"explain\"><td colspan=\"7\">")
                 .text(explain)
                 .raw("</td></tr>");
         }
@@ -1106,7 +1203,7 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
                     ("all", Arg::Number(18)),
                 ],
             )
-            .raw("</span></td><td class=\"second-line\">—</td><td class=\"wide-only num\">—</td><td class=\"actions-cell act two\"><div class=\"actions\"><a class=\"button\" id=\"open-continue\" href=\"/whatsapps/official\">")
+            .raw("</span></td><td class=\"second-line\">—</td><td class=\"second-line\">—</td><td class=\"wide-only num\">—</td><td class=\"actions-cell act two\"><div class=\"actions\"><a class=\"button\" id=\"open-continue\" href=\"/whatsapps/official\">")
             .t(k("Continue setup"))
             .raw("</a></div></td></tr>");
     }
@@ -1291,6 +1388,8 @@ mod tests {
         let frame = hostile_frame();
         let hermes_page = HermesPage {
             rows: vec![HermesRow {
+                roles: Vec::new(),
+                order_old: Vec::new(),
                 name: HOSTILE.to_owned(),
                 tone: Tone::Bad,
                 state: k("In quarantine"),
@@ -1319,6 +1418,7 @@ mod tests {
 
         let numbers_page = NumbersPage {
             rows: vec![NumberRow {
+                role: crate::panel::view::RoleCell::Public,
                 alias: HOSTILE.to_owned(),
                 phone: Some(HOSTILE.to_owned()),
                 tone: Tone::Ok,
@@ -1680,6 +1780,8 @@ mod tests {
 
     fn connector_row(standing: Option<Standing>, connector: &str) -> HermesRow {
         HermesRow {
+            roles: Vec::new(),
+            order_old: Vec::new(),
             name: "ana".to_owned(),
             tone: Tone::Ok,
             state: k("Connected"),
@@ -1700,6 +1802,8 @@ mod tests {
     fn a_line_that_waits_for_a_restart_is_explained_on_the_amber_ground() {
         let frame = Frame::default();
         let row = |tone| HermesRow {
+            roles: Vec::new(),
+            order_old: Vec::new(),
             explain: Some("a gateway restart is pending".to_owned()),
             explain_tone: tone,
             ..connector_row(Some(Standing::RestartPending), "0.1.0")
@@ -1763,6 +1867,8 @@ mod tests {
         let restart = hermes(
             &frame,
             &page(HermesRow {
+                roles: Vec::new(),
+                order_old: Vec::new(),
                 connector_declared: Some(declared.clone()),
                 ..connector_row(Some(Standing::RestartPending), "0.1.1")
             }),
@@ -1774,6 +1880,8 @@ mod tests {
         let outdated = hermes(
             &frame,
             &page(HermesRow {
+                roles: Vec::new(),
+                order_old: Vec::new(),
                 connector_declared: Some(declared.clone()),
                 ..connector_row(Some(Standing::Outdated), "0.1.1")
             }),
@@ -1785,6 +1893,8 @@ mod tests {
         let hostile = hermes(
             &frame,
             &page(HermesRow {
+                roles: Vec::new(),
+                order_old: Vec::new(),
                 connector_declared: Some(HOSTILE.to_owned()),
                 ..connector_row(Some(Standing::Current), "0.1.1")
             }),

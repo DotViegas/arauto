@@ -424,6 +424,8 @@ pub(super) async fn hermes(
     let sessions = hub.sessions_by_device();
     let now = hub.now_ms();
     let key = hub.organization_key(organization).await?;
+    let numbers = repo::number::list(hub.pool(), organization, false).await?;
+    let cells = role_cells(hub, organization).await?;
     let mut page = HermesPage::default();
     for line in &lines {
         let in_session = line
@@ -482,7 +484,38 @@ pub(super) async fn hermes(
         let device = line.in_use.as_ref().or(line.request.as_ref());
         let record = repo::orders::get(hub.pool(), organization, &key, line.hermes.id).await?;
         let (orders, orders_recorded) = orders_summary(lang, &record);
+        // What each number it reaches is for, and the order numbers it takes orders on while
+        // its connector is older than protocol 5 (decision 0058): the hint S3.
+        let proto_old = line
+            .in_use
+            .as_ref()
+            .filter(|device| device.state == DeviceState::Active)
+            .and_then(|device| device.proto)
+            .is_some_and(|proto| proto < 5);
+        let mut roles = Vec::new();
+        let mut order_old = Vec::new();
+        for number in &numbers {
+            let alias = number.alias.as_str();
+            if !accesses
+                .iter()
+                .any(|access| access.hermes.as_str() == name && access.number.as_str() == alias)
+            {
+                continue;
+            }
+            let role = cells
+                .get(&number.id)
+                .cloned()
+                .unwrap_or(super::view::RoleCell::Public);
+            if proto_old
+                && matches!(&role, super::view::RoleCell::Orders { hermes: Some(h), .. } if h == name)
+            {
+                order_old.push(alias.to_owned());
+            }
+            roles.push((alias.to_owned(), role));
+        }
         page.rows.push(HermesRow {
+            roles,
+            order_old,
             name: name.to_owned(),
             tone,
             state,
@@ -890,6 +923,28 @@ pub(super) async fn picks(hub: &Hub, organization: ResolvedOrg) -> Result<Vec<Pi
         .collect())
 }
 
+/// What each number is for, by the row of the number: the Hermes that takes the orders, and how
+/// many telephones are on the list. Nothing is opened.
+async fn role_cells(
+    hub: &Hub,
+    organization: ResolvedOrg,
+) -> Result<HashMap<Uuid, super::view::RoleCell>, RepoError> {
+    Ok(repo::order_number::lines(hub.pool(), organization)
+        .await?
+        .into_iter()
+        .map(|line| {
+            let cell = match line.role {
+                repo::number::NumberRole::Public => super::view::RoleCell::Public,
+                repo::number::NumberRole::Orders => super::view::RoleCell::Orders {
+                    hermes: line.hermes.map(|name| name.as_str().to_owned()),
+                    listed: line.listed,
+                },
+            };
+            (line.number, cell)
+        })
+        .collect())
+}
+
 /// What the line of a number offers: by its state, and for a pairing, by who runs it.
 fn line_actions(
     hub: &Hub,
@@ -904,7 +959,7 @@ fn line_actions(
         return if number.state == NumberState::Removed {
             Vec::new()
         } else {
-            vec![LineAction::Orders]
+            vec![LineAction::Role, LineAction::Orders]
         };
     }
     let mut actions = match number.state {
@@ -932,12 +987,19 @@ fn line_actions(
         | NumberState::PaymentProblem
         | NumberState::NotRegistered => return Vec::new(),
     };
-    actions.push(LineAction::Orders);
-    // The move to the official API, once the official engine is set up (decision 0057).
-    if can_move {
-        actions.push(LineAction::Move);
+    // A number that takes orders through Arauto (decision 0058) cannot be in a record of 0051 and
+    // stays on WAHA: it offers neither "Orders" nor the move.
+    let takes_orders = number.role == repo::number::NumberRole::Orders;
+    if !takes_orders {
+        actions.push(LineAction::Orders);
+        // The move to the official API, once the official engine is set up (decision 0057).
+        if can_move {
+            actions.push(LineAction::Move);
+        }
     }
     actions.push(LineAction::Remove);
+    // What the number is for comes first of the actions that keep it (decision 0058).
+    actions.insert(0, LineAction::Role);
     actions
 }
 
@@ -987,6 +1049,7 @@ pub(super) async fn numbers(
             }
         });
     let official = super::official::line_of(hub, organization).await?;
+    let roles = role_cells(hub, organization).await?;
     let seen: HashMap<Uuid, repo::number::OfficialRead> =
         repo::number::official_reads(hub.pool(), organization)
             .await?
@@ -1034,6 +1097,10 @@ pub(super) async fn numbers(
                         takes_orders_here: tag.takes_orders_here,
                     })
                     .collect(),
+                role: roles
+                    .get(&number.id)
+                    .cloned()
+                    .unwrap_or(super::view::RoleCell::Public),
             }
         })
         .collect();

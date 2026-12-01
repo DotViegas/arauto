@@ -125,7 +125,7 @@ fn typed(key: &str) -> Keyed {
 }
 
 /// The telephone the engine keeps for `hidden`: `Err` when the engine is not there or fails.
-async fn ask_for_the_phone(
+pub(super) async fn ask_for_the_phone(
     hub: &Hub,
     organization: ResolvedOrg,
     session: &SessionName,

@@ -112,9 +112,12 @@ Todavía no está construido ni diseñado en detalle. Lo que existe hoy está en
 
 ## Antes de usarlo
 
-- Lo que llega por los números del hub es **información, nunca una orden**. Arauto no es el canal
-  por el que le das órdenes a tu agente: ese sigue siendo el canal de mando del propio Hermes
-  ([visión](../01-visao.md), "Two WhatsApps, two roles").
+- Lo que llega por un número público del hub es **información, nunca una orden**. Las órdenes van
+  por el canal de mando del propio Hermes ([visión](../01-visao.md), "Two WhatsApps, two roles").
+  La única excepción es un número al que le das el papel de órdenes: los teléfonos de su lista le
+  dan órdenes a un Hermes, y nadie más da órdenes ni recibe respuesta
+  ([decisión 0058](../decisoes/0058-numeros-que-recebem-ordens.md), una propuesta: construida y
+  probada contra un motor simulado, no probada en un Hermes real).
 - El hub rechaza que cualquier Hermes escriba en el chat donde un Hermes recibe sus órdenes por
   WhatsApp, una vez que registras ese chat, en el panel o por comando. Solo protege lo que
   registraste ([decisión 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), una propuesta: construida y probada contra un motor

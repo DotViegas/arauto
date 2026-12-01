@@ -30,6 +30,7 @@
 pub mod ceiling;
 pub(crate) mod hermes_session;
 mod official;
+pub(crate) mod order;
 mod refusals;
 mod token;
 

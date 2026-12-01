@@ -30,8 +30,12 @@
 
 | Term | What it is |
 |---|---|
-| **Command channel** | Where the operator gives orders to Hermes. It exists outside Arauto and no order goes into it through Arauto ([0005](decisoes/0005-comando-e-dado-sao-separados.md)). When it is a WhatsApp chat with one end on a number of the hub and the admin recorded it, Arauto lets no Hermes write in it; who reads it follows the accesses (proposal, 17/11/2026, [0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)). Since 18/11/2026 (proposal, 0051) the Hermes whose command channel it is gets AR-714 when it tries to write there through Arauto, on a connector of protocol version 2; every other Hermes gets AR-705 or AR-712. A command channel outside WhatsApp can be recorded as such (`--orders-outside-whatsapp`): Arauto then refuses nothing for that Hermes (proposal, 18/11/2026, 0051). |
+| **Command channel** | Where the operator gives orders to Hermes. It exists outside Arauto and no order goes into it through Arauto ([0005](decisoes/0005-comando-e-dado-sao-separados.md)). When it is a WhatsApp chat with one end on a number of the hub and the admin recorded it, Arauto lets no Hermes write in it; who reads it follows the accesses (proposal, 17/11/2026, [0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)). Since 18/11/2026 (proposal, 0051) the Hermes whose command channel it is gets AR-714 when it tries to write there through Arauto, on a connector of protocol version 2; every other Hermes gets AR-705 or AR-712. A command channel outside WhatsApp can be recorded as such (`--orders-outside-whatsapp`): Arauto then refuses nothing for that Hermes (proposal, 18/11/2026, 0051). Since 01/12/2026 (proposal, [0058](decisoes/0058-numeros-que-recebem-ordens.md), built) the admin may also give a number of WAHA the role of orders: that number is a channel through which the listed telephones give orders to one Hermes through Arauto, and nothing else of Arauto is one. |
 | **Own WhatsApp (of a Hermes)** | The telephone Hermes's WhatsApp bridge runs on, where it takes orders. It may or may not be a number of the hub. Proposal, 17/11/2026 ([0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)). |
+| **Role (of a number)** | What a number is for: **Public service** (the default; what people write is data) or **Orders for {hermes}**. One role per number, set only by an admin. Proposal, 01/12/2026 ([0058](decisoes/0058-numeros-que-recebem-ordens.md)). |
+| **Order number** | A number of WAHA with the role of orders, which takes orders for one Hermes from the telephones on its list. An official number is never one. Only that Hermes may have access to it. Proposal, 01/12/2026 ([0058](decisoes/0058-numeros-que-recebem-ordens.md)). |
+| **List of telephones that give orders** | The at most 16 telephones, typed by the admin and sealed, whose messages on an order number are orders. Not the record of 0051, which is kept per Hermes for its own WhatsApp. Proposal, 01/12/2026 (0058). |
+| **Public service** | The role every number has until the admin changes it: anyone may write, and what they write is data, never an order. |
 | **Hermes's conversation platforms** | The platforms on which Hermes talks: the command channel and the others. |
 | **Number** | A WhatsApp account paired in the engine. |
 | **Alias** | The name the admin gives a number in the panel. |
@@ -153,7 +157,7 @@ The word "session" always comes with its owner:
 | **Engine session** | The link between the engine and a WhatsApp account. Whoever copies it has the number. |
 | **Panel session** | The login of an admin in the browser. |
 | **Hermes session** | A conversation that a Hermes keeps in its own database, with its history. Arauto never reads it, ends it or resets it. For a WhatsApp contact the connector names it by its key on every wake (proposal, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md)). |
-| **Hermes session key** | The name of the Hermes session of one contact of one number: `arauto-wa1-`, `arauto-wg1-` or `arauto-wh1-` and a SHA-256 of the telephones (or of the number and the group, or of the hidden identifier) with fixed words. Anyone who knows the telephones can compute it: it is not a secret and not a credential (proposal, decision 0054). |
+| **Hermes session key** | The name of the Hermes session of one contact of one number: `arauto-wa1-`, `arauto-wg1-`, `arauto-wh1-` or, for a person who gives orders on an order number, `arauto-wc1-` and a SHA-256 of the telephones (or of the number and the group, or of the hidden identifier) with fixed words. Anyone who knows the telephones can compute it: it is not a secret and not a credential (proposal, decision 0054). |
 
 ## Origin
 
@@ -189,6 +193,7 @@ The word "session" always comes with its owner:
 | session ID, session key, alone | Hermes session key | "Session" always comes with its owner (decision 0054, proposal). |
 | order, command, for a kind of link | instruction | The follow mark asks a Hermes to follow another for one run, below its operator's instructions; it gives no power in the hub. |
 | command number, command phone, operator number | the telephone a Hermes's own WhatsApp runs on; the telephone that gives it orders | The old mark "command" of a number did not say whether the number gives orders or takes them, and was removed on 17/11/2026 ([0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)). Every name now says the direction. |
+| command number, for a number that takes orders through Arauto | order number | The old "command number" was a mark that did not say the direction. The order number says it: it takes orders for a Hermes ([0058](decisoes/0058-numeros-que-recebem-ordens.md)). |
 | customer, client, meaning whoever uses the project | whoever installs, organization | The project is free. The technical sense ("unofficial client", "MCP client") still holds. |
 
 ## From Portuguese

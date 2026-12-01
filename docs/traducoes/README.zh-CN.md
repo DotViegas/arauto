@@ -98,7 +98,7 @@ WhatsApp 是第一个渠道，而不是重点。重点是能协同工作的智�
 
 ## 使用前须知
 
-- 通过 hub 的号码收到的内容是**信息，绝不是命令**。Arauto 不是你指挥智能体的通道：指挥仍然走 Hermes 自己的指令通道（[愿景](../01-visao.md)，“Two WhatsApps, two roles”）。
+- 通过 hub 的公开号码收到的内容是**信息，绝不是命令**。命令走 Hermes 自己的指令通道（[愿景](../01-visao.md)，“Two WhatsApps, two roles”）。唯一的例外是你赋予“命令”角色的号码：其名单上的电话向一个 Hermes 下达命令，其他人发来的消息不算命令，也得不到回复（[决定 0058](../decisoes/0058-numeros-que-recebem-ordens.md)，一项提议：已实现，并针对模拟引擎测试过，尚未在真实 Hermes 上试过）。
 - 当你在面板中或通过命令登记了某个 Hermes 在 WhatsApp 上接收命令的对话后，hub 会拒绝任何 Hermes 在该对话中写入。它只保护你登记过的内容（[决定 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)，一项提议：已实现，并针对模拟引擎测试过）。
 - WhatsApp 引擎是**非官方客户端**。WhatsApp 可能封禁号码。请使用你承受得起丢失的号码。
 - 安全性有已知的限制，写在 [SECURITY.md](../../SECURITY.md) 和 [docs/05-modelo-de-ameacas.md](../05-modelo-de-ameacas.md) 中。

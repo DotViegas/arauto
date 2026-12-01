@@ -30,6 +30,7 @@ pub mod link;
 pub mod meta;
 pub mod orders;
 pub mod org;
+pub mod role;
 pub mod whatsapp;
 
 /// What a command has to say, and whether it did what was asked. The program exits with an

@@ -10,7 +10,7 @@ use std::time::Duration;
 use anyhow::Context;
 use arauto_hub::admin::meta::PastedIds;
 use arauto_hub::admin::orders::OrdersEdit;
-use arauto_hub::admin::render::{self, Report, access, link, meta, orders, org, whatsapp};
+use arauto_hub::admin::render::{self, Report, access, link, meta, orders, org, role, whatsapp};
 use arauto_hub::admin::whatsapp::{PairMethod, Removal};
 use arauto_hub::admin::{self, Session};
 use arauto_hub::channel::{self, ChannelSettings};
@@ -481,6 +481,24 @@ enum EngineCommand {
     Version,
 }
 
+/// The roles a number can be given.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+enum RoleWord {
+    /// Public service: what people write is data.
+    Public,
+    /// Orders for one Hermes, from a list of telephones.
+    Orders,
+}
+
+impl From<RoleWord> for arauto_hub::repo::number::NumberRole {
+    fn from(word: RoleWord) -> Self {
+        match word {
+            RoleWord::Public => Self::Public,
+            RoleWord::Orders => Self::Orders,
+        }
+    }
+}
+
 #[derive(Debug, Subcommand)]
 enum NumberCommand {
     /// Adds a number, unpaired.
@@ -495,6 +513,24 @@ enum NumberCommand {
         /// Shows the removed ones too.
         #[arg(long)]
         all: bool,
+    },
+    /// What a number is for: public service (the default), or orders for one Hermes from a list
+    /// of telephones. Without a role it only shows. The list is replaced whole; `public` clears
+    /// the list and the Hermes. Orders only on a number of WAHA.
+    Role {
+        /// The alias of the number.
+        alias: String,
+        /// `public` or `orders`. Left out, the command only shows what the number is for.
+        #[arg(value_enum)]
+        role: Option<RoleWord>,
+        /// For `orders`: the Hermes that takes the orders. It needs read, send and be woken on the
+        /// number, and no other Hermes may have access there.
+        #[arg(long, value_name = "NAME")]
+        hermes: Option<String>,
+        /// For `orders`: a telephone that gives orders, with the code of the country. Repeat it;
+        /// at most 16. A telephone typed here is never printed back.
+        #[arg(long = "telephone", value_name = "PHONE")]
+        telephones: Vec<String>,
     },
     /// Pairs a number: shows a QR (or, with --code, a code to type on the telephone).
     Pair {
@@ -897,6 +933,30 @@ async fn run_number(
                 listed.push((number, phone));
             }
             whatsapp::number_list(&listed, &session.orders_for_the_list().await?)
+        }
+        NumberCommand::Role {
+            alias,
+            role: word,
+            hermes,
+            telephones,
+        } => {
+            let asked = word.is_some();
+            let outcome = match word {
+                Some(word) => {
+                    session
+                        .number_role_set(
+                            &vault,
+                            &alias,
+                            word.into(),
+                            hermes.as_deref(),
+                            &telephones,
+                            now,
+                        )
+                        .await?
+                }
+                None => session.number_role_show(&vault, &alias).await?,
+            };
+            role::role(&outcome, asked)
         }
         NumberCommand::Pair { alias, code } => {
             let method = if code {

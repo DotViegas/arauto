@@ -387,19 +387,19 @@ async fn the_verify_value_is_shown_once_in_the_answer_that_made_it() {
 // ---------------------------------------------------------------- the test message and the move
 
 /// The PIN the tests type: it must not come out anywhere.
-const PIN: &str = "424242";
+pub(crate) const PIN: &str = "424242";
 
 /// The phone number id of the number the tests move, as Meta has it.
-const MOVED_ID: &str = "900800700601";
+pub(crate) const MOVED_ID: &str = "900800700601";
 
 /// A hub with WAHA, the fake Meta and a session; the number `balcao` on WAHA has the
 /// telephone Meta shows for [`MOVED_ID`].
-struct MoveRig {
-    rig: crate::numbers::Rig,
-    meta: Arc<FakeMeta>,
+pub(crate) struct MoveRig {
+    pub(crate) rig: crate::numbers::Rig,
+    pub(crate) meta: Arc<FakeMeta>,
 }
 
-async fn move_rig() -> MoveRig {
+pub(crate) async fn move_rig() -> MoveRig {
     let rig = crate::numbers::rig().await;
     let meta = Arc::new(FakeMeta::new());
     meta.with(|state| {
@@ -491,7 +491,7 @@ impl MoveRig {
     }
 
     /// The setup done, and the templates read from Meta: the move may start.
-    async fn ready(&self) {
+    pub(crate) async fn ready(&self) {
         self.setup(true).await;
         let answer = self.post("/whatsapps/official/templates-refresh", "").await;
         assert_eq!(answer.status, 200, "{}", answer.text());

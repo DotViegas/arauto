@@ -111,19 +111,19 @@ fn golden() -> Vec<(Message, String)> {
     vec![
         (
             hello(Purpose::Channel),
-            r#"{"t":"hello","proto":[1,4],"connector":"0.1.0","purpose":"channel"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,5],"connector":"0.1.0","purpose":"channel"}"#.to_owned(),
         ),
         (
             Message::Hello(Hello {
-                proto: ProtoRange::new(1, 4).unwrap(),
+                proto: ProtoRange::new(1, 5).unwrap(),
                 connector: declared_text("0.2.0-rc.1"),
                 purpose: Purpose::Enroll,
             }),
-            r#"{"t":"hello","proto":[1,4],"connector":"0.2.0-rc.1","purpose":"enroll"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,5],"connector":"0.2.0-rc.1","purpose":"enroll"}"#.to_owned(),
         ),
         (
             hello(Purpose::Leave),
-            r#"{"t":"hello","proto":[1,4],"connector":"0.1.0","purpose":"leave"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,5],"connector":"0.1.0","purpose":"leave"}"#.to_owned(),
         ),
         (Message::HelloOk(HelloOk::Agreed(1)), r#"{"t":"hello_ok","proto":1}"#.to_owned()),
         (
@@ -275,6 +275,7 @@ fn golden() -> Vec<(Message, String)> {
                     chat: ChatId::parse("abc-123").unwrap(),
                     count: NoticeCount::new(9_999).unwrap(),
                     session: None,
+                    order: false,
                 },
             )),
             format!(
@@ -392,7 +393,7 @@ fn unknown_fields_are_ignored() {
     );
     assert!(matches!(read(&text), Ok(Message::Enroll(_))));
     // And in a different order, with white space around.
-    let text = " {\n  \"purpose\": \"channel\",\n  \"connector\": \"0.1.0\",\n  \"proto\": [1, 4],\n  \"t\": \"hello\"\n}\n";
+    let text = " {\n  \"purpose\": \"channel\",\n  \"connector\": \"0.1.0\",\n  \"proto\": [1, 5],\n  \"t\": \"hello\"\n}\n";
     assert_eq!(read(text), Ok(hello(Purpose::Channel)));
 }
 
@@ -1170,7 +1171,8 @@ fn the_connector_checks_the_agreed_version_against_what_it_offered() {
     assert!(ProtoRange::CURRENT.contains(2));
     assert!(ProtoRange::CURRENT.contains(3));
     assert!(ProtoRange::CURRENT.contains(4));
-    assert!(!ProtoRange::CURRENT.contains(5));
+    assert!(ProtoRange::CURRENT.contains(5));
+    assert!(!ProtoRange::CURRENT.contains(6));
     assert!(range(u32::MAX, u32::MAX).contains(u32::MAX));
     assert!(range(1, u32::MAX).contains(1));
 
@@ -2062,14 +2064,14 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
     assert_eq!(ProtoRange::new(0, 1), None);
     assert_eq!(ProtoRange::new(2, 1), None);
     assert_eq!(ProtoRange::new(0, 0), None);
-    assert_eq!(ProtoRange::CURRENT, range(1, 4));
+    assert_eq!(ProtoRange::CURRENT, range(1, 5));
     assert_eq!(
         (
             PROTOCOL_VERSION,
             ProtoRange::CURRENT.min(),
             ProtoRange::CURRENT.max()
         ),
-        (4, 1, 4)
+        (5, 1, 5)
     );
 
     let hub = range(3, 5);
@@ -2085,7 +2087,7 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
     assert_eq!(hub.negotiate(range(6, 6)), Negotiation::ConnectorTooNew);
     assert_eq!(
         ProtoRange::CURRENT.negotiate(ProtoRange::CURRENT),
-        Negotiation::Agreed(4)
+        Negotiation::Agreed(5)
     );
     // A connector of the first version keeps working.
     assert_eq!(
@@ -2101,7 +2103,11 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
         Negotiation::Agreed(3)
     );
     assert_eq!(
-        ProtoRange::CURRENT.negotiate(range(5, 5)),
+        ProtoRange::CURRENT.negotiate(range(4, 4)),
+        Negotiation::Agreed(4)
+    );
+    assert_eq!(
+        ProtoRange::CURRENT.negotiate(range(6, 6)),
         Negotiation::ConnectorTooNew
     );
 }

@@ -11,6 +11,7 @@
 //! | Contact with a known telephone | `arauto-wa1-<hex>` | `arauto-hermes-session-v1`, `whatsapp-contact`, `+<business>`, `+<contact>` |
 //! | Group | `arauto-wg1-<hex>` | `arauto-hermes-session-v1`, `whatsapp-group`, `+<business>`, `<group id without @ suffix>` |
 //! | Contact known only by a hidden identifier | `arauto-wh1-<hex>` | `arauto-hermes-session-v1`, `whatsapp-hidden`, `+<business>`, `<hidden id without @ suffix>` |
+//! | Person who gives orders on an order number (decision 0058, protocol 5) | `arauto-wc1-<hex>` | `arauto-hermes-session-v1`, `whatsapp-orders`, `+<business>`, `+<person>` |
 //!
 //! The telephones are E.164 digits. A Brazilian mobile is written in its 13-digit form
 //! ([`canonical_phone`]), so the same person gets one key whether or not the ninth digit was
@@ -23,8 +24,11 @@ use sha2::{Digest, Sha256};
 /// The fixed first line of every canonical string.
 const VERSION_LINE: &str = "arauto-hermes-session-v1";
 
-/// The three prefixes a key can have.
-const PREFIXES: [&str; 3] = ["arauto-wa1-", "arauto-wg1-", "arauto-wh1-"];
+/// The prefix of the key of an order conversation (decision 0058).
+const ORDER_PREFIX: &str = "arauto-wc1-";
+
+/// The four prefixes a key can have.
+const PREFIXES: [&str; 4] = ["arauto-wa1-", "arauto-wg1-", "arauto-wh1-", ORDER_PREFIX];
 
 /// The length of every key.
 pub const KEY_LEN: usize = 11 + 64;
@@ -100,7 +104,21 @@ pub fn whatsapp_hidden_key(business: &str, hidden_id: &str) -> String {
     )
 }
 
-/// A key that passed the format check: `^arauto-(wa1|wg1|wh1)-[0-9a-f]{64}$`. Its `Debug`
+/// The key of the conversation of a person who gives orders on an order number (decision 0058,
+/// protocol 5): the same two telephones as a contact key, under its own words and prefix, so a
+/// public conversation and an order conversation never share a Hermes session. Both arguments
+/// are E.164 digits, with or without a leading `+`; both are put in canonical form.
+#[must_use]
+pub fn whatsapp_order_key(business: &str, person: &str) -> String {
+    derive(
+        ORDER_PREFIX,
+        "whatsapp-orders",
+        &plus_canonical(business),
+        &plus_canonical(person),
+    )
+}
+
+/// A key that passed the format check: `^arauto-(wa1|wg1|wh1|wc1)-[0-9a-f]{64}$`. Its `Debug`
 /// never shows it.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SessionKey(String);
@@ -127,6 +145,12 @@ impl SessionKey {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Whether it is the key of an order conversation (`wc1`).
+    #[must_use]
+    pub fn is_order(&self) -> bool {
+        self.0.starts_with(ORDER_PREFIX)
+    }
 }
 
 impl fmt::Debug for SessionKey {
@@ -146,6 +170,9 @@ mod tests {
 
     const VECTOR: &str =
         "arauto-wa1-6335221bb43b84c8931d4447bc2a89f739f1fc9e08d205886c855b0e34a1edb4";
+
+    const ORDER_VECTOR: &str =
+        "arauto-wc1-5e5c6fee9bf691dcc8d777bb737e9ef1af793c0dc45ce82fb83b62dbdab28b23";
 
     #[test]
     fn the_published_test_vector() {
@@ -180,6 +207,28 @@ mod tests {
             whatsapp_group_key("15555550100", "1"),
             whatsapp_group_key("15555550101", "1")
         );
+    }
+
+    #[test]
+    fn the_order_key_has_its_own_prefix_words_and_vector() {
+        let key = whatsapp_order_key("15555550100", "15555550123");
+        assert!(key.starts_with("arauto-wc1-") && key.len() == KEY_LEN);
+        assert_eq!(key, whatsapp_order_key("+15555550100", "+15555550123"));
+        // Same two telephones as the contact key, never the same session.
+        assert_ne!(
+            key[11..],
+            whatsapp_contact_key("15555550100", "15555550123")[11..]
+        );
+        assert_eq!(
+            whatsapp_order_key("15555550100", "551199999999"),
+            whatsapp_order_key("15555550100", "5511999999999")
+        );
+        assert_ne!(key, whatsapp_order_key("15555550101", "15555550123"));
+        assert_ne!(key, whatsapp_order_key("15555550100", "15555550124"));
+        let parsed = SessionKey::parse(&key).unwrap();
+        assert!(parsed.is_order());
+        assert!(!SessionKey::parse(VECTOR).unwrap().is_order());
+        assert_eq!(key, ORDER_VECTOR);
     }
 
     #[test]

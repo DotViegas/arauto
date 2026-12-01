@@ -353,7 +353,7 @@ mod tests {
     }
 
     /// The code of the panel that writes sentences, as text: this test reads it.
-    const SOURCES: [(&str, &str); 15] = [
+    const SOURCES: [(&str, &str); 16] = [
         ("official.rs", include_str!("../official.rs")),
         ("view.rs", include_str!("../view.rs")),
         ("guide.rs", include_str!("../guide.rs")),
@@ -369,6 +369,7 @@ mod tests {
         ("pairing.rs", include_str!("../pairing.rs")),
         ("orders.rs", include_str!("../orders.rs")),
         ("actions.rs", include_str!("../actions.rs")),
+        ("role.rs", include_str!("../role.rs")),
     ];
 
     /// Every sentence the code marks with `k("...")`, outside the tests of each file.

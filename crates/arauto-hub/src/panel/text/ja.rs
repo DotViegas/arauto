@@ -3195,4 +3195,124 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp が {alias} を制限しました。今は送信できません。Meta の Business settings で、アカウントのアラートを確認してください。",
     ),
+    // Roles of the numbers (decision 0058).
+    (
+        "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} は {hermes} への命令を受け付けています。公式 API へ移す前に「一般向け対応」に設定してください。何も変更していません。",
+    ),
+    (
+        "Reconnect {hermes} to receive orders from {number}: its connector is older than this kind of number.",
+        "{number} からの命令を受け取るには {hermes} を再接続してください。コネクターがこの種類の番号より古いです。",
+    ),
+    ("Public service", "一般向け対応"),
+    ("Orders for {hermes}", "{hermes} への命令"),
+    ("Orders: no Hermes", "命令: Hermes なし"),
+    (
+        "No telephone: nothing here is an order",
+        "電話番号なし: ここでは何も命令になりません",
+    ),
+    (
+        "This number takes orders for another Hermes: only that Hermes can have access to it. Set it to Public service first. Nothing was saved.",
+        "この番号は別の Hermes への命令を受け付けています。その Hermes だけがアクセスできます。先に「一般向け対応」に設定してください。何も保存されていません。",
+    ),
+    (
+        "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
+        "{alias} は Arauto 経由で {hermes} への命令を受け付けているため、この記録には入れられません。何も変更していません。",
+    ),
+    (
+        "Public service for anyone, or orders for one Hermes from listed telephones.",
+        "誰でも使える一般向け対応、またはリストの電話番号から 1 つの Hermes への命令。",
+    ),
+    ("Numbers and roles", "番号と役割"),
+    ("Role of {alias}", "{alias} の役割"),
+    (
+        "Anyone can write here. What people write is data, never an order.",
+        "ここには誰でも書き込めます。書かれた内容はデータであり、命令にはなりません。",
+    ),
+    ("Orders for one Hermes", "1 つの Hermes への命令"),
+    (
+        "Only the telephones on the list give orders. Anyone else gets no reply and wakes nobody.",
+        "命令を出せるのはリストの電話番号だけです。それ以外の人には返信されず、誰も起動しません。",
+    ),
+    ("Telephones that may give orders", "命令を出せる電話番号"),
+    (
+        "One per line, with + and the country code. At most 16.",
+        "1 行に 1 つ、+ と国番号から始めます。最大 16 件です。",
+    ),
+    (
+        "No telephone yet: nothing on this number will be an order.",
+        "電話番号はまだありません。この番号では何も命令になりません。",
+    ),
+    (
+        "{n} of 16: remove {k}.",
+        "{n} / 16: {k} 件削除してください。",
+    ),
+    (
+        "16 of 16: the list is full.",
+        "16 / 16: リストがいっぱいです。",
+    ),
+    ("{n} of 16", "{n} / 16"),
+    (
+        "is not a telephone: start with + and the country code.",
+        "は電話番号ではありません。+ と国番号から始めてください。",
+    ),
+    (
+        "From now on every message on {alias} is data again, and its list of telephones is cleared. Order conversations already in {hermes} stay there.",
+        "今後、{alias} のメッセージはすべて再びデータとして扱われ、電話番号のリストは消去されます。すでに {hermes} にある命令の会話はそこに残ります。",
+    ),
+    (
+        "Make {alias} take orders for {hermes}?",
+        "{alias} が {hermes} への命令を受け付けるようにしますか？",
+    ),
+    ("Telephones on the list", "リストの電話番号"),
+    ("none yet", "まだありません"),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "このリストの電話番号から届くメッセージはすべて {hermes} への命令になり、持っているツールで実行されます。間違った電話番号は見知らぬ人に命令を出させてしまいます。この番号が命令を受け付けている間は、{hermes} だけがこの番号を使えます。",
+    ),
+    (
+        "If {hermes} also has its own WhatsApp link on this number, turn it off: every message would wake {hermes} twice. Arauto cannot check this.",
+        "{hermes} がこの番号に自前の WhatsApp 連携も持っている場合は、オフにしてください。メッセージのたびに {hermes} が 2 回起動されます。Arauto はこれを確認できません。",
+    ),
+    (
+        "Yes, take orders for {hermes}",
+        "はい、{hermes} への命令を受け付ける",
+    ),
+    ("Refused", "拒否"),
+    (
+        "Only a number on WAHA can take orders. A number on the official API serves the public. Nothing was changed.",
+        "命令を受け付けられるのは WAHA 上の番号だけです。公式 API の番号は一般向けに対応します。何も変更していません。",
+    ),
+    (
+        "{others} also has access to {alias}. A number that takes orders belongs to one Hermes: remove that access first. Nothing was changed.",
+        "{others} も {alias} にアクセスできます。命令を受け付ける番号は 1 つの Hermes だけのものです。先にそのアクセスを外してください。何も変更していません。",
+    ),
+    (
+        "{hermes} needs Read, Send and Be woken on {alias} to take orders there. Missing: {verbs}. Nothing was changed.",
+        "{hermes} が {alias} で命令を受け付けるには、読み取り・送信・起動通知が必要です。不足: {verbs}。何も変更していません。",
+    ),
+    (
+        "{alias} is in the WhatsApp orders record of {hermes} (action Orders). A number in that record cannot take orders through Arauto: clear it there first. Nothing was changed.",
+        "{alias} は {hermes} の WhatsApp 命令の記録に入っています（操作「命令」）。その記録にある番号は Arauto 経由で命令を受け付けられません。先にそこから外してください。何も変更していません。",
+    ),
+    (
+        "Choose the Hermes that takes the orders. Nothing was changed.",
+        "命令を受け付ける Hermes を選んでください。何も変更していません。",
+    ),
+    (
+        "Saved. {alias} takes orders for {hermes}. Telephones on the list: {n}.",
+        "保存しました。{alias} は {hermes} への命令を受け付けます。リストの電話番号: {n} 件。",
+    ),
+    (
+        "Saved. {alias} serves the public: every message is data again, and its list is cleared.",
+        "保存しました。{alias} は一般向けに対応します。メッセージはすべて再びデータとなり、リストは消去されました。",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} は命令を受け付けていますが、今は Hermes がいません。公式 API へ移す前に「一般向け対応」に設定してください。何も変更していません。",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
+        "{alias} は命令を受け付けていますが、今は Hermes がいないため、この記録には入れられません。何も変更していません。",
+    ),
 ];

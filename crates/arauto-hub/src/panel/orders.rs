@@ -90,7 +90,7 @@ const CHOSEN_AS_BRIDGE: &str =
     k("{alias} is chosen as its WhatsApp, in place of {before}. Nothing is saved until you save.");
 
 const TAKES_UNCHOSEN: &str = k("Choose an option for its WhatsApp. Nothing was saved.");
-const GONE_NUMBER: &str = k("{alias} is not a number of Arauto now. Nothing was saved.");
+pub(super) const GONE_NUMBER: &str = k("{alias} is not a number of Arauto now. Nothing was saved.");
 const NEEDS_OTHER: &str = k(
     "Type the other telephone its WhatsApp runs on, or choose another option. Nothing was saved.",
 );
@@ -111,10 +111,18 @@ const TOO_MANY: &str =
 const CHECK_ONE: &str = k("1 typed telephone needs a look. Nothing was saved.");
 const CHECK_MANY: &str = k("{n} typed telephones need a look. Nothing was saved.");
 const TAKEN: &str = k("{other} already takes orders on this telephone.");
-const RESTORED: &str = k(
+/// The mirror for a number whose Hermes was removed: there is no name to say.
+const ORDER_NUMBER_NO_HERMES: &str = k(
+    "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
+);
+/// The mirror of the refusal of the role window (decision 0058), word for word as approved.
+const ORDER_NUMBER: &str = k(
+    "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
+);
+pub(super) const RESTORED: &str = k(
     "The database came back from an older backup and the hub has not handled it yet. Nothing was written. Restart the hub.",
 );
-const FAILED: &str =
+pub(super) const FAILED: &str =
     k("Something failed in the hub. See the hub's log and check the record of the Hermes.");
 
 const LINE_N: &str = k("Line {n}");
@@ -342,6 +350,14 @@ pub enum Problem {
     TooMany(usize),
     /// Another Hermes takes orders on that telephone.
     Taken(String),
+    /// A telephone of the record is the telephone of a number that takes orders through Arauto
+    /// (decision 0058): its alias and the Hermes that takes the orders there.
+    OrderNumber {
+        /// The alias of the number.
+        alias: String,
+        /// The Hermes that takes the orders there.
+        hermes: String,
+    },
     /// Outside WhatsApp with a telephone, self-chat or a list.
     OutsideWithATelephone,
     /// Typed telephones that need a look: how many.
@@ -355,7 +371,7 @@ pub enum Problem {
 impl Problem {
     const fn status(&self) -> StatusCode {
         match self {
-            Problem::Restored => StatusCode::CONFLICT,
+            Problem::Restored | Problem::OrderNumber { .. } => StatusCode::CONFLICT,
             Problem::Failed => StatusCode::INTERNAL_SERVER_ERROR,
             _ => StatusCode::OK,
         }
@@ -366,6 +382,10 @@ impl Problem {
         match error {
             AdminError::OrdersRule(rule) => Self::of_rule(*rule, after, analysis),
             AdminError::OrdersTelephoneTaken(other) => Problem::Taken(other.clone()),
+            AdminError::RecordNamesOrderNumber { alias, hermes } => Problem::OrderNumber {
+                alias: alias.clone(),
+                hermes: hermes.clone(),
+            },
             AdminError::Restored(_) => Problem::Restored,
             other => {
                 tracing::error!(error = %other, "the panel could not record who gives a Hermes orders");
@@ -906,6 +926,13 @@ fn say(html: &mut Html, hermes: &str, problem: &Problem) {
         Problem::OutsideWithATelephone => html.t(OUTSIDE_WITH_A_TELEPHONE),
         Problem::TooMany(n) => html.fill(TOO_MANY, &[("n", Arg::Number(*n))]),
         Problem::Taken(other) => html.fill(TAKEN, &[("other", Arg::Text(other))]),
+        Problem::OrderNumber { alias, hermes } if hermes.is_empty() => {
+            html.fill(ORDER_NUMBER_NO_HERMES, &[("alias", Arg::Text(alias))])
+        }
+        Problem::OrderNumber { alias, hermes } => html.fill(
+            ORDER_NUMBER,
+            &[("alias", Arg::Text(alias)), ("hermes", Arg::Text(hermes))],
+        ),
         Problem::Check(1) => html.t(CHECK_ONE),
         Problem::Check(n) => html.fill(CHECK_MANY, &[("n", Arg::Number(*n))]),
         Problem::Restored => html.t(RESTORED),
@@ -976,7 +1003,7 @@ fn marks(problem: Option<&Problem>, typed: &Typed, readback: Option<&Readback>) 
             marks.from = readback.is_some_and(Readback::warned_lines);
             marks.other = readback.is_some_and(Readback::warned_other);
         }
-        Some(Problem::Restored | Problem::Failed) | None => {}
+        Some(Problem::Restored | Problem::Failed | Problem::OrderNumber { .. }) | None => {}
     }
     marks
 }

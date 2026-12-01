@@ -50,3 +50,13 @@ The access editor of the panel shows two similar checkboxes: "Be woken", a verb 
 To be done together with the code: a dated note in [03](../03-arquitetura.md), [06](../06-modelo-de-dados.md), [07](../07-telas.md), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [10](../10-maquinas-de-estado.md), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md), the [glossary](../glossario.md) and decisions [0040](0040-painel-dentro-do-hub.md), [0043](0043-organograma-e-niveis.md) and [0045](0045-a-marca-da-ligacao-basta-para-acordar.md). [04](../04-seguranca-conexao.md) and the connection block of [02](../02-como-funciona.md) do not name the switch and do not change.
 
 A new test fails when the rule is removed: a WhatsApp notice that waits is discarded when "be woken" is turned off, on the access and on the line of the chat. A test of the migration starts from a database with the switch off and the verb on, in both places.
+
+## Change of 30/11/2026 (decision 0058)
+
+At the maintainer's request of 30/11/2026 (quoted in [0058](0058-numeros-que-recebem-ordens.md)).
+Wording approved by him on 30/11/2026.
+
+On a number the admin gave the role of orders, the verb "be woken" is not enough: a message wakes
+the Hermes of that number only when it comes from a contact chat whose telephone the admin listed
+for that number, judged when the notice leaves. Any other message there wakes nobody. On every
+other number, waking by WhatsApp is still decided by the verb alone, as above.

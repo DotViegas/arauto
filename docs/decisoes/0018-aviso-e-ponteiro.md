@@ -29,3 +29,17 @@ The notice of a note may carry one more field of strict format, the boolean `fol
 Changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir como implementar para que tudo funcione."). Wording by his assistant, not reviewed word for word by him.
 
 The notice of a WhatsApp chat may carry one more field of strict format, `session`: the key of the Hermes session of that contact, `arauto-wa1-`, `arauto-wg1-` or `arauto-wh1-` followed by 64 lowercase hexadecimal characters ([0054](0054-uma-sessao-do-hermes-por-contato.md)). It is not text and never enters the sentence. It carries no telephone, no name and no message text. The sentence that "the hub cannot change a text the LLM reads" still holds for the sentence and the tool descriptions, but the key chooses which earlier turns of the conversation the LLM reads: an invaded hub can make a run load the history of another contact of the same Hermes. Nothing else in this decision is reopened.
+
+## Change of 30/11/2026 (decision 0058)
+
+At the maintainer's request of 30/11/2026 (quoted in [0058](0058-numeros-que-recebem-ordens.md)).
+Wording approved by him on 30/11/2026.
+
+The notice of a WhatsApp chat may carry one more field of strict format, the boolean `order`, and
+the key of the Hermes session one more prefix, `arauto-wc1-`. Both are sent only on a number the
+admin gave the role of orders, only for a telephone the admin listed, and only on a channel of
+protocol 5 or more. The connector accepts `order` only together with a `wc1` key, and then wakes
+the Hermes with a third fixed sentence compiled into it. The hub still sends no text: with this
+boolean it chooses which fixed sentence the LLM reads, as `follow` does for notes. An invaded hub
+can make the connector use the order sentence, and load an order conversation, for any WhatsApp
+notice it sends to that Hermes. Nothing else in this decision is reopened.

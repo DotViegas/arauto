@@ -466,22 +466,36 @@ impl Serving<'_> {
             return None;
         }
         let now = self.hub.now_ms();
-        let due = match repo::peer::lease(
+        let leased = match repo::peer::lease_with(
             self.hub.pool(),
             self.organization,
             self.hermes,
+            self.record.proto,
             now,
             NOTICES_PER_ROUND,
         )
         .await
         {
-            Ok(due) => due,
+            Ok(leased) => leased,
             Err(error) => {
                 tracing::error!(%error, "the queue of notices of a Hermes could not be read");
                 return None;
             }
         };
-        for notice in due {
+        // Messages on order numbers that gave no order (decision 0058): said once an hour, with
+        // the reason and no content. Nobody is woken.
+        for refused in &leased.refused {
+            whatsapp::order::note_refusal(
+                &self.hub,
+                self.organization,
+                self.hermes,
+                refused.number_id,
+                refused.chat,
+                refused.reason,
+            )
+            .await;
+        }
+        for notice in leased.due {
             let Some(count) = NoticeCount::new(notice.count) else {
                 continue;
             };
@@ -495,11 +509,77 @@ impl Serving<'_> {
                     number,
                     number_id,
                     chat,
+                    orders,
                 } => {
                     // A UUID is always an opaque identifier of a chat.
                     let Ok(chat_id) = ChatId::parse(&chat.as_hyphenated().to_string()) else {
                         continue;
                     };
+                    // An order number (decision 0058): the list of telephones is judged now,
+                    // against the current list. An order carries the key of the conversation of
+                    // the person and the order mark; anything else is discarded, never sent as
+                    // data.
+                    if orders {
+                        if self.record.proto < repo::peer::ORDER_SINCE {
+                            continue;
+                        }
+                        let decided = whatsapp::order::decide(
+                            &self.hub,
+                            self.organization,
+                            self.hermes,
+                            &number,
+                            number_id,
+                            chat,
+                        )
+                        .await;
+                        match decided {
+                            Ok(whatsapp::order::Decided::Order(key)) => {
+                                let pointer = Notice::Whatsapp {
+                                    number,
+                                    chat: chat_id,
+                                    count,
+                                    session: Some(key),
+                                    order: true,
+                                };
+                                let message = Message::Notice(NoticeMsg::new(
+                                    NoticeId::new(notice.id),
+                                    &pointer,
+                                ));
+                                if self.link.send(&message).await.is_err() {
+                                    return Some(self.dropped());
+                                }
+                            }
+                            Ok(whatsapp::order::Decided::Refused(reason)) => {
+                                if let Err(error) = repo::peer::discard_sent(
+                                    self.hub.pool(),
+                                    self.organization,
+                                    self.hermes,
+                                    notice.id,
+                                    now,
+                                )
+                                .await
+                                {
+                                    tracing::error!(%error, "a refused order could not be discarded");
+                                }
+                                whatsapp::order::note_refusal(
+                                    &self.hub,
+                                    self.organization,
+                                    self.hermes,
+                                    number_id,
+                                    chat,
+                                    reason,
+                                )
+                                .await;
+                            }
+                            // Nothing to decide on, or the hub failed: the notice is left to
+                            // its lease, which puts it back in the queue and judges it again.
+                            Ok(whatsapp::order::Decided::Nothing) => {}
+                            Err(error) => {
+                                tracing::error!(%error, "an order notice could not be decided");
+                            }
+                        }
+                        continue;
+                    }
                     // The key of the Hermes session of the contact (decision 0054): only on a
                     // channel that agreed version 3 or more. On a lower one the bytes of the
                     // notice do not change, and the engine is not asked anything.
@@ -548,6 +628,7 @@ impl Serving<'_> {
                         chat: chat_id,
                         count,
                         session,
+                        order: false,
                     }
                 }
             };

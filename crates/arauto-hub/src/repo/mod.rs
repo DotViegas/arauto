@@ -76,6 +76,7 @@ pub mod media_link;
 pub mod meta;
 pub mod meta_template;
 pub mod number;
+pub mod order_number;
 pub mod orders;
 pub mod org;
 pub mod panel;
@@ -122,6 +123,16 @@ pub enum RepoError {
     /// A row does not say what the program wrote in it.
     #[error("a stored row is inconsistent: {0}")]
     Inconsistent(&'static str),
+
+    /// An access was asked on a number that takes orders for another Hermes (decision 0058):
+    /// one Hermes per order number. Nothing was written.
+    #[error("{alias} takes orders for {hermes}")]
+    OrderNumber {
+        /// The alias of the number.
+        alias: String,
+        /// The Hermes that takes the orders there.
+        hermes: String,
+    },
 }
 
 impl From<AuditError> for RepoError {

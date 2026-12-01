@@ -33,6 +33,7 @@ pub const WAKE_WAIT_MAX_MS: i64 = 60_000;
 /// The wait an access has when the admin set none.
 pub const WAKE_WAIT_DEFAULT_MS: i32 = 6_000;
 use super::{RepoError, chat, engine_event};
+use crate::audit::{self, Action, Actor, Details, Event, TargetKind};
 use crate::db::ResolvedOrg;
 use crate::engine::Author;
 use crate::engine::waha::parse_message;
@@ -96,14 +97,15 @@ async fn notify(
     // A number that is coming back (`reconnecting`, `failed`) still makes its notices: they
     // wait in the queue and leave when it is connected again. One the admin took out of use
     // (unpaired, disconnected, another telephone, removed) makes none.
-    let state: Option<String> = sqlx::query_scalar(
-        "SELECT state FROM number WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE",
+    let found: Option<(String, String, Option<Uuid>)> = sqlx::query_as(
+        "SELECT state, role, order_hermes_id FROM number \
+         WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE",
     )
     .bind(organization.id())
     .bind(number)
     .fetch_optional(&mut *connection)
     .await?;
-    let state = state.unwrap_or_default();
+    let (state, role, order_hermes) = found.unwrap_or_default();
     if !matches!(state.as_str(), "connected" | "reconnecting" | "failed") {
         tracing::info!(
             number = %number,
@@ -112,13 +114,54 @@ async fn notify(
         );
         return Ok(Vec::new());
     }
+    // A group on a number that takes orders gives no order and wakes nobody (decision 0058): no
+    // notice is made, and the refusal is said once an hour per Hermes, number and chat, with no
+    // telephone and no content.
+    if role == "orders"
+        && let Some(hermes) = order_hermes
+    {
+        let group: bool = sqlx::query_scalar(
+            "SELECT kind = 'group' FROM chat WHERE organization_id = $1 AND id = $2",
+        )
+        .bind(organization.id())
+        .bind(chat)
+        .fetch_optional(&mut *connection)
+        .await?
+        .unwrap_or(false);
+        if group && crate::whatsapp::order::first_in_the_hour(hermes, number, chat, now) {
+            let event = Event::new(Action::WhatsappOrderRefused, Actor::System)
+                .in_organization(organization)
+                .about(TargetKind::Hermes, hermes)
+                .with(
+                    Details::new()
+                        .id("number", number)
+                        .id("chat", chat)
+                        .word("reason", "group"),
+                );
+            // In a savepoint of the intake: a failed insert is undone alone, the intake goes on.
+            let mut savepoint = sqlx::Connection::begin(&mut *connection).await?;
+            match audit::record(&mut *savepoint, now, &event).await {
+                Ok(_) => savepoint.commit().await?,
+                Err(error) => {
+                    tracing::error!(%error, "a refusal of an order could not be audited");
+                    savepoint.rollback().await?;
+                }
+            }
+        }
+        if group {
+            return Ok(Vec::new());
+        }
+    }
     let woken: Vec<(Uuid, i32)> = sqlx::query_as(
         "SELECT a.hermes_id, a.wake_wait_ms FROM access a \
          JOIN hermes h ON h.organization_id = a.organization_id AND h.id = a.hermes_id \
          JOIN chat ch ON ch.organization_id = a.organization_id AND ch.id = $3 \
+         JOIN number nm ON nm.organization_id = a.organization_id AND nm.id = a.number_id \
          LEFT JOIN access_chat c ON c.access_id = a.id AND c.chat_id = $3 \
          WHERE a.organization_id = $1 AND a.number_id = $2 \
            AND h.deleted_at IS NULL \
+           AND (nm.role = 'public' \
+                OR (nm.order_hermes_id = a.hermes_id AND ch.kind = 'contact')) \
            AND COALESCE(c.can_wake, a.scope = 'all' AND a.can_wake AND ch.kind = 'contact' \
                         AND NOT (ch.hidden_id AND EXISTS (SELECT 1 FROM access_chat x \
                                                           WHERE x.access_id = a.id))) \

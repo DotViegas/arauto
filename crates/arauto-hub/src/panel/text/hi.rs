@@ -3102,4 +3102,115 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp ने {alias} पर प्रतिबंध लगा दिया: वह अभी भेज नहीं सकता। Meta की Business settings में अकाउंट के अलर्ट देखें।",
     ),
+    // Roles of the numbers (decision 0058).
+    (
+        "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} {hermes} के लिए आदेश लेता है। इसे आधिकारिक API पर ले जाने से पहले जनता के लिए सेवा पर सेट करें। कुछ नहीं बदला।",
+    ),
+    (
+        "Reconnect {hermes} to receive orders from {number}: its connector is older than this kind of number.",
+        "{number} से आदेश पाने के लिए {hermes} को फिर से जोड़ें: उसका कनेक्टर इस तरह के नंबर से पुराना है।",
+    ),
+    ("Public service", "जनता के लिए सेवा"),
+    ("Orders for {hermes}", "{hermes} के लिए आदेश"),
+    ("Orders: no Hermes", "आदेश: कोई Hermes नहीं"),
+    (
+        "No telephone: nothing here is an order",
+        "कोई फ़ोन नहीं: यहाँ कुछ भी आदेश नहीं है",
+    ),
+    (
+        "This number takes orders for another Hermes: only that Hermes can have access to it. Set it to Public service first. Nothing was saved.",
+        "यह नंबर किसी दूसरे Hermes के लिए आदेश लेता है: केवल वही Hermes इस तक पहुँच रख सकता है। पहले इसे जनता के लिए सेवा पर सेट करें। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
+        "{alias} Arauto के ज़रिए {hermes} के लिए आदेश लेता है, इसलिए यह इस रिकॉर्ड में नहीं हो सकता। कुछ नहीं बदला।",
+    ),
+    (
+        "Public service for anyone, or orders for one Hermes from listed telephones.",
+        "सभी के लिए जनता की सेवा, या सूची के फ़ोन से एक Hermes के लिए आदेश।",
+    ),
+    ("Numbers and roles", "नंबर और भूमिकाएँ"),
+    ("Role of {alias}", "{alias} की भूमिका"),
+    (
+        "Anyone can write here. What people write is data, never an order.",
+        "यहाँ कोई भी लिख सकता है। लोग जो लिखते हैं वह डेटा है, कभी आदेश नहीं।",
+    ),
+    ("Orders for one Hermes", "एक Hermes के लिए आदेश"),
+    (
+        "Only the telephones on the list give orders. Anyone else gets no reply and wakes nobody.",
+        "केवल सूची के फ़ोन आदेश देते हैं। बाकी किसी को जवाब नहीं मिलता और कोई नहीं जागता।",
+    ),
+    ("Telephones that may give orders", "जो फ़ोन आदेश दे सकते हैं"),
+    (
+        "One per line, with + and the country code. At most 16.",
+        "हर पंक्ति में एक, + और देश कोड के साथ। अधिकतम 16।",
+    ),
+    (
+        "No telephone yet: nothing on this number will be an order.",
+        "अभी कोई फ़ोन नहीं: इस नंबर पर कुछ भी आदेश नहीं होगा।",
+    ),
+    ("{n} of 16: remove {k}.", "16 में से {n}: {k} हटाएँ।"),
+    ("16 of 16: the list is full.", "16 में से 16: सूची भर गई है।"),
+    ("{n} of 16", "16 में से {n}"),
+    (
+        "is not a telephone: start with + and the country code.",
+        "फ़ोन नहीं है: + और देश कोड से शुरू करें।",
+    ),
+    (
+        "From now on every message on {alias} is data again, and its list of telephones is cleared. Order conversations already in {hermes} stay there.",
+        "अब से {alias} पर हर संदेश फिर से डेटा होगा, और उसकी फ़ोन सूची मिटा दी जाएगी। {hermes} में पहले से मौजूद आदेशों की बातचीत वहीं रहेगी।",
+    ),
+    (
+        "Make {alias} take orders for {hermes}?",
+        "क्या {alias} को {hermes} के लिए आदेश लेने वाला बनाएँ?",
+    ),
+    ("Telephones on the list", "सूची में फ़ोन"),
+    ("none yet", "अभी कोई नहीं"),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "इस सूची के किसी फ़ोन का हर संदेश {hermes} के लिए आदेश बन जाता है, जो अपने पास मौजूद औज़ारों से उस पर काम करता है। गलत फ़ोन किसी अजनबी को आदेश देने का अधिकार दे देता है। जब तक यह नंबर आदेश लेता है, केवल {hermes} इसका उपयोग कर सकता है।",
+    ),
+    (
+        "If {hermes} also has its own WhatsApp link on this number, turn it off: every message would wake {hermes} twice. Arauto cannot check this.",
+        "अगर {hermes} का इस नंबर पर अपना WhatsApp लिंक भी है, तो उसे बंद करें: हर संदेश {hermes} को दो बार जगाएगा। Arauto इसे जाँच नहीं सकता।",
+    ),
+    ("Yes, take orders for {hermes}", "हाँ, {hermes} के लिए आदेश लें"),
+    ("Refused", "अस्वीकृत"),
+    (
+        "Only a number on WAHA can take orders. A number on the official API serves the public. Nothing was changed.",
+        "केवल WAHA पर मौजूद नंबर आदेश ले सकता है। आधिकारिक API वाला नंबर जनता की सेवा करता है। कुछ नहीं बदला।",
+    ),
+    (
+        "{others} also has access to {alias}. A number that takes orders belongs to one Hermes: remove that access first. Nothing was changed.",
+        "{others} के पास भी {alias} तक पहुँच है। आदेश लेने वाला नंबर केवल एक Hermes का होता है: पहले वह पहुँच हटाएँ। कुछ नहीं बदला।",
+    ),
+    (
+        "{hermes} needs Read, Send and Be woken on {alias} to take orders there. Missing: {verbs}. Nothing was changed.",
+        "{alias} पर आदेश लेने के लिए {hermes} को पढ़ना, भेजना और जगाया जाना चाहिए। कमी: {verbs}। कुछ नहीं बदला।",
+    ),
+    (
+        "{alias} is in the WhatsApp orders record of {hermes} (action Orders). A number in that record cannot take orders through Arauto: clear it there first. Nothing was changed.",
+        "{alias} {hermes} के WhatsApp आदेश रिकॉर्ड में है (कार्रवाई आदेश)। उस रिकॉर्ड का नंबर Arauto के ज़रिए आदेश नहीं ले सकता: पहले उसे वहाँ से हटाएँ। कुछ नहीं बदला।",
+    ),
+    (
+        "Choose the Hermes that takes the orders. Nothing was changed.",
+        "वह Hermes चुनें जो आदेश लेता है। कुछ नहीं बदला।",
+    ),
+    (
+        "Saved. {alias} takes orders for {hermes}. Telephones on the list: {n}.",
+        "सहेजा गया। {alias} {hermes} के लिए आदेश लेता है। सूची में फ़ोन: {n}।",
+    ),
+    (
+        "Saved. {alias} serves the public: every message is data again, and its list is cleared.",
+        "सहेजा गया। {alias} जनता की सेवा करता है: हर संदेश फिर से डेटा है, और सूची मिटा दी गई।",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now. Set it to Public service before moving it to the official API. Nothing was changed.",
+        "{alias} आदेश लेता है, पर अभी उसका कोई Hermes नहीं है। इसे आधिकारिक API पर ले जाने से पहले जनता के लिए सेवा पर सेट करें। कुछ नहीं बदला।",
+    ),
+    (
+        "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
+        "{alias} आदेश लेता है, पर अभी उसका कोई Hermes नहीं है, इसलिए यह इस रिकॉर्ड में नहीं हो सकता। कुछ नहीं बदला।",
+    ),
 ];
