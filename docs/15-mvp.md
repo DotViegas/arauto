@@ -44,8 +44,9 @@ are in [0031](decisoes/0031-banco-postgresql.md),
 | Notices and waking, with the fixed sentence | List of versions of the program, with revocation and signature |
 | One Hermes session per WhatsApp contact: key in the notice, `session_id` in the wake, `sent_message` and the labels of `whatsapp_read_chat`, protocol 3 and connector 0.2.0 ([decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md), 24/11/2026, proposal, being built; not tried on a real Hermes) | The panel texts of that decision (A6, A7), not built now; seeding the history from another bridge (C10) |
 | Files by address, both ways: `whatsapp_media_link`, the route `/v1/media/{token}` (10 minutes, 10 MB), `whatsapp_send_file` by `url` with the hub's checks, AR-715, migration 0026 and the conversion of a voice message ([decision 0055](decisoes/0055-arquivos-por-endereco-nos-dois-sentidos.md), 24/11/2026, proposal, being built; not tried on a real Hermes or engine) | Files larger than 10 MB; what another system does with an address |
+| A number with both uses (public service and orders) and the steps of an order run: protocol 6, connector 0.5.0, migration 0030 ([decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), changed, and [decision 0059](decisoes/0059-passos-nas-conversas-de-ordens.md), 01/12/2026, proposal, built; not tried on a real Hermes) | The result of a tool or text of the run in the chat; steps of subagents and background tasks |
 | Audit that only grows, and alerts read by command | Adjustable ceilings |
-| Send ceiling (20 per minute, per Hermes and per number) and note ceilings | Private authority in the connector's TLS |
+| Send ceiling (20 per minute, per Hermes and per number) and note ceilings; steps of order runs hold at most 10 of the 20 places (01/12/2026, proposal) | Private authority in the connector's TLS |
 
 **Administration in the MVP.** Everything that changes something is
 done by `arauto-hub admin`, run by a person **on the hub's machine**, or by the panel, which calls

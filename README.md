@@ -71,7 +71,8 @@ Arauto starts from the other end: **what an agent cannot reach, it cannot leak.*
 - **More than one Hermes session, by giving the same Hermes one more number to give it orders.**
   Today, Hermes's own WhatsApp Web channel links only one number. With Arauto you can create one
   or more additional sessions of that Hermes to talk on WhatsApp. Besides its command channel, you
-  link to the Hermes a WhatsApp number just for orders and say which telephones may give them.
+  link to the Hermes a WhatsApp number, just for orders or one that also serves the public, and
+  say which telephones may give them.
   Each person on the list talks to it in their own conversation, at the same time, and it keeps
   the same memory.
 - **People stay where it matters.** The aim is a company whose digital work is done by agents,
@@ -118,10 +119,11 @@ Not built yet, and not designed in detail. What exists today is in
 
 - What arrives through a public number of the hub is **information, never an order**. Orders go
   through Hermes's own command channel ([vision](docs/01-visao.md), "Two WhatsApps, two roles").
-  The only exception is a number you give the role of orders: the telephones on its list give
-  orders to one Hermes, and nobody else is an order or gets a reply
-  ([decision 0058](docs/decisoes/0058-numeros-que-recebem-ordens.md), a proposal: built and tested
-  against a fake engine, not tried on a real Hermes).
+  The only exception is a number you set to take orders, alone or besides public service: the
+  telephones on its list give orders to one Hermes. Set only for orders, nobody else there gives an
+  order or gets a reply; set for both, everyone else is served as the public
+  ([decision 0058](docs/decisoes/0058-numeros-que-recebem-ordens.md), a proposal: a number only for
+  orders was tried on a real Hermes; both uses were tested only against a fake engine).
 - The hub refuses every Hermes writing in the chat where a Hermes takes its orders on WhatsApp,
   once you record that chat, in the panel or by command. It protects only what you recorded
   ([decision 0051](docs/decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), a proposal:

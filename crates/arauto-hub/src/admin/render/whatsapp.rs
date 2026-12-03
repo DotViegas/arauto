@@ -176,9 +176,29 @@ pub fn number_list(numbers: &[(Number, Option<Phone>)], orders: &OrdersOfNumbers
             number.state.as_str(),
             time(number.state_since)
         );
-        for line in orders.roles.iter().filter(|line| {
-            line.number == number.id && line.role == crate::repo::number::NumberRole::Orders
-        }) {
+        for line in orders
+            .roles
+            .iter()
+            .filter(|line| line.number == number.id && line.role.takes_orders())
+        {
+            // Both uses are said with the approved sentences, as they are written.
+            if line.role == crate::repo::number::NumberRole::Both {
+                let _ = match &line.hermes {
+                    Some(hermes) => write!(
+                        text,
+                        "  {}: public service and orders for {hermes}. Telephones on the list: {}.",
+                        number.alias, line.listed
+                    ),
+                    None => write!(
+                        text,
+                        "  {alias}: public service and orders, but its Hermes is gone: nobody is \
+                         woken there. To choose another, first set it to public service with \
+                         `arauto-hub admin number role {alias} public`: its list is cleared.",
+                        alias = number.alias
+                    ),
+                };
+                continue;
+            }
             let who = line
                 .hermes
                 .as_ref()

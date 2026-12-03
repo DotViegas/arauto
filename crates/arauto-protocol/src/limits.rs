@@ -387,6 +387,19 @@ pub const WAKES_PER_MINUTE: u32 = 30;
 /// Wake-ups the connector accepts per hour, of any kind.
 pub const WAKES_PER_HOUR: u32 = 300;
 
+/// `step` messages the hub accepts from one session in a second (decision 0059). Over it they
+/// are dropped before any query.
+pub const STEP_MESSAGES_PER_SECOND: u32 = 20;
+
+/// The longest name of a tool a `step` carries.
+pub const STEP_TOOL_MAX_LEN: usize = 64;
+
+/// Order runs one connector follows at once. Beyond it, orders work without steps.
+pub const STEP_RUNS_MAX: usize = 8;
+
+/// How long one run is followed, in minutes.
+pub const STEP_RUN_MINUTES_MAX: u64 = 60;
+
 /// Hub: wait before sending again a notice the connector answered with `throttled`.
 pub const THROTTLED_RETRY_MS: i64 = 5 * MINUTE_MS;
 

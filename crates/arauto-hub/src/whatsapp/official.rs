@@ -92,6 +92,19 @@ impl Call<'_> {
                 let meta = self.meta().await?;
                 let to = self.to_of_chat(archived.chat).await?;
                 self.spend(op)?;
+                let engine_chat = self
+                    .engine_ids(archived.chat)
+                    .await?
+                    .first()
+                    .cloned()
+                    .ok_or(ErrorCode::Ar712)?;
+                self.hold_before_write(
+                    Some(archived.chat),
+                    &engine_chat,
+                    Verb::Send,
+                    ErrorCode::Ar712,
+                )
+                .await?;
                 let sent = cloud::send(
                     &*self.hub.graph(),
                     &meta.key,
@@ -598,6 +611,14 @@ impl Call<'_> {
         message: &Outgoing,
         kept: (Kind, Value),
     ) -> Result<Value, Refusal> {
+        // After the last wait (the template, the upload, the reply), before Meta hears of it.
+        self.hold_before_write(
+            destination.chat,
+            &destination.engine_chat,
+            Verb::Send,
+            ErrorCode::Ar705,
+        )
+        .await?;
         let sent = cloud::send(&*self.hub.graph(), &meta.key, &meta.phone, to, message).await;
         let meta_id = self.on_meta(sent).await?;
         let chat = self

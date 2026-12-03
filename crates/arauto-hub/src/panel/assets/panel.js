@@ -347,10 +347,13 @@
     });
   });
 
-  // The window of the role of a number (decision 0058): the radios show or hide the Hermes and the
-  // list of telephones, the list is counted as it is typed, and Save follows what is chosen. It
-  // has no sentence of its own: the count line carries the four sentences it says, in the language
-  // of the page, in the attributes `data-say-*`. The hub checks everything again on the save.
+  // The window of the role of a number (decision 0058): the radios show or hide the Hermes, the
+  // list of telephones and "Show steps", the list is counted as it is typed, and Save stays off
+  // while the window says what is already saved (`data-cur*`). Choosing both uses on a number whose list is empty offers the telephones the Hermes
+  // tab has for that Hermes (decision 0058, P1): they are only typed into the field, and nothing
+  // is written before the window that asks. It has no sentence of its own: the count line and the
+  // hints carry the sentences they say, in the language of the page, in the attributes
+  // `data-say*`. The hub checks everything again on the save.
   ready(function () {
     var form = document.getElementById('r-form');
     var save = document.getElementById('r-save');
@@ -361,10 +364,29 @@
     var current = save.getAttribute('data-cur');
     var official = save.getAttribute('data-official') === '1';
     var max = 16;
+    var herm = document.getElementById('r-herm');
+    var note = document.getElementById('r-prefill');
+    var flag = document.getElementById('r-prefilled');
+    var stepsHint = document.getElementById('r-steps-hint');
+    var steps = document.getElementById('r-steps');
+    var savedHermes = save.getAttribute('data-cur-hermes');
+    var savedSteps = save.getAttribute('data-cur-steps') === '1';
+    var savedList = telephones(save.getAttribute('data-cur-list'));
+    // The list was typed (or saved): it is never replaced.
+    var touched = !!area && area.value.trim() !== '' && !(flag && flag.value === '1');
+    var filled = !!flag && flag.value === '1';
 
     function lines() {
       if (!area) return 0;
       return area.value.split('\n').filter(function (line) { return line.trim() !== ''; }).length;
+    }
+    // The list as a set: neither the order nor the way a telephone is spaced changes it.
+    function telephones(text) {
+      return (text || '').split('\n')
+        .map(function (line) { return line.replace(/[\s().-]/g, ''); })
+        .filter(function (line, at, all) { return line !== '' && all.indexOf(line) === at; })
+        .sort()
+        .join('\n');
     }
     function say(template, values) {
       return (template || '').replace(/\{(\w+)\}/g, function (whole, key) {
@@ -387,17 +409,64 @@
       count.textContent = text;
       if (area) area.setAttribute('aria-invalid', kind === 'over' ? 'true' : 'false');
     }
+    function name() {
+      return herm ? herm.value : '';
+    }
+    function hint() {
+      if (!stepsHint) return;
+      var template = stepsHint.getAttribute('data-say');
+      if (template) stepsHint.textContent = say(template, { hermes: name() });
+    }
+    function offer() {
+      // Only an empty list that nobody typed in, and only for both uses.
+      if (!area || !herm || touched) return;
+      var option = herm.options[herm.selectedIndex];
+      var start = option ? option.getAttribute('data-prefill') : null;
+      if (picked() === 'both' && start && (area.value.trim() === '' || filled)) {
+        area.value = start;
+        filled = true;
+        if (flag) flag.value = '1';
+        if (note) {
+          note.textContent = say(note.getAttribute('data-say'), { hermes: name() });
+          note.hidden = false;
+        }
+        describe(lines());
+      } else if (filled && picked() !== 'both') {
+        area.value = '';
+        filled = false;
+        if (flag) flag.value = '';
+        if (note) note.hidden = true;
+        describe(lines());
+      }
+    }
     function update() {
       var pick = picked();
       var n = lines();
-      if (sub) sub.hidden = pick !== 'orders';
-      save.disabled = official || (pick === 'public' && current === 'public') || (pick === 'orders' && n > max);
+      var takes = pick === 'orders' || pick === 'both';
+      if (sub) sub.hidden = !takes;
+      var dirty = pick !== current || (takes && (
+        name() !== savedHermes ||
+        (!!steps && steps.checked) !== savedSteps ||
+        telephones(area ? area.value : '') !== savedList));
+      save.disabled = official || !dirty || (takes && n > max);
     }
     Array.prototype.forEach.call(form.querySelectorAll('input[name="role"]'), function (radio) {
-      radio.addEventListener('change', update);
+      radio.addEventListener('change', function () { offer(); update(); });
     });
+    if (herm) {
+      herm.addEventListener('change', function () { hint(); offer(); update(); });
+    }
+    if (steps) steps.addEventListener('change', update);
     if (area) {
-      area.addEventListener('input', function () { describe(lines()); update(); });
+      area.addEventListener('input', function () {
+        // Typing by hand makes the list the admin's: the note goes, and it is never refilled.
+        touched = true;
+        filled = false;
+        if (flag) flag.value = '';
+        if (note) note.hidden = true;
+        describe(lines());
+        update();
+      });
     }
     update();
   });

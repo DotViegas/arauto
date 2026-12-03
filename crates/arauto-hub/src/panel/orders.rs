@@ -1402,7 +1402,21 @@ pub(super) fn window_page(frame: &Frame, under: &Under, window: &Window<'_>) -> 
             k("Arauto refuses every Hermes, {hermes} included, writing in the chat where {hermes} takes these orders. Who reads it follows the accesses."),
             &who,
         )
-        .raw("</p><p class=\"sentence\">")
+        .raw("</p>");
+    // A record that names a chat of a number of the hub: Arauto wakes the Hermes nowhere in it
+    // (rule of decision 0049), but for a message whose telephone is not known.
+    let names_a_chat = window.picks.iter().any(|pick| {
+        pick.takes_for.as_deref() == Some(hermes) || pick.gives_to.iter().any(|name| name == hermes)
+    });
+    if names_a_chat {
+        html.raw("<p class=\"hint\" id=\"o-nowake\">")
+            .fill(
+                k("Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data."),
+                &who,
+            )
+            .raw("</p>");
+    }
+    html.raw("<p class=\"sentence\">")
         .fill(
             k("If nothing is recorded here, Arauto blocks nothing: a Hermes that can write in the chat where {hermes} takes orders could pass for you, or for whoever gives them."),
             &who,

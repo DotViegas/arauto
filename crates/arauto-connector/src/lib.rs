@@ -47,6 +47,7 @@ mod session;
 mod settings;
 mod short;
 mod status;
+mod steps;
 mod store;
 #[cfg(feature = "testing")]
 pub mod testing;

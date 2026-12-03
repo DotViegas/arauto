@@ -273,7 +273,10 @@ table: quarantine, and the way out is to reconnect.
 
 ### C8. Use
 
-Through the channel pass tool calls (Hermes → hub) and notices (hub → Hermes).
+Through the channel pass tool calls (Hermes → hub), notices (hub → Hermes) and, for an order run,
+its steps (connector → hub).
+
+*Changed at the maintainer's request of 01/12/2026: wording approved by him on 01/12/2026.*
 
 - **Authorization on every call.** The hub checks the state of the device and the access (Hermes,
   number, verb, chat) on every call and on every notice. Taking an access away applies on the next
@@ -289,12 +292,21 @@ Through the channel pass tool calls (Hermes → hub) and notices (hub → Hermes
   *Changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir
   como implementar para que tudo funcione."): wording by his assistant, approved by him on
   24/11/2026.*
-  On a number the admin gave the role of orders, and only for a telephone the admin listed there,
+  On a number the admin set to take orders, alone or besides public service, and only for a
+  telephone the admin listed there,
   the notice also carries the boolean `order`, and the key the prefix `arauto-wc1-`; the connector
   accepts each only with the other and then wakes the Hermes with the fixed order sentence
   compiled into it (decision 0058). The hub still sends no text.
 
   *Changed at the maintainer's request of 30/11/2026: wording approved by him on 30/11/2026.*
+
+  *Changed at the maintainer's request of 01/12/2026: wording approved by him on 01/12/2026.*
+- **A step of an order run is a tool name and nothing else.** The connector names the notice, a
+  sequence and the tool, in a strict format; the hub chooses the chat and judges the order again
+  before each message or edit. A compromised connector or Hermes can put any name of that format in
+  the chat of a person whose order it received, and nowhere else by this path.
+
+  *Changed at the maintainer's request of 01/12/2026: wording approved by him on 01/12/2026.*
 - **The descriptions of the tools stay in the connector.** The hub only says which names are
   allowed.
 - **The connector does not execute a command from the hub.** There is no message from the hub that
@@ -621,8 +633,8 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     ([decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md)).
 22. **A leaked media address gives its file to whoever has it for 10 minutes.** The address is not single-use (a read request does not change state), so it cannot be taken back before its end. A Hermes induced by a text it read can pass it to a tool or a person it should not; it could already send the file through WhatsApp. The checks of the download by address trust the system's resolver and the moment of the check; what a tool of another system does with a file is not seen. Nothing of this was tried on a real Hermes ([decision 0055](decisoes/0055-arquivos-por-endereco-nos-dois-sentidos.md), proposal; changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir como implementar para que tudo funcione."); wording by his assistant, approved by him on 24/11/2026.)
 23. **Replacing the keys of an official engine relies on the panel session.** The write-only fields accept a new access key and a new app secret from an authenticated panel session. The re-confirmation with the passkey for sensitive actions ([decision 0019](decisoes/0019-painel-com-passkey.md)) is not built yet, so whoever takes over an admin's open panel session can replace these keys, draw a new webhook verify value or subscribe the app to the WhatsApp account, until it is. The keys are never read back, so the same takeover does not reveal them. A secret that went through a person's clipboard or browser while being pasted is outside what Arauto can protect. The same session can also ask the platform for a verification code and register the number, or register it again, with a PIN it types; when the number has no PIN yet, the platform takes that PIN as the number's own (Meta's reference, not tried).
-24. **A message on an order number, from a listed telephone, is presented to the Hermes as an
-    order from that person.** For the run its notice starts, the connector tells the Hermes to do
+24. **A message from a listed telephone, on a number set to take orders (alone or besides public
+    service), is presented to the Hermes as an order from that person.** For the run its notice starts, the connector tells the Hermes to do
     what those new messages ask, unless its operator's instructions forbid it. Whoever controls
     the WhatsApp of a listed person gives orders; whoever writes to the hub's database, holds a
     panel session, or invades the hub or the engine can list a telephone, change the role of a
@@ -635,6 +647,15 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     and the hub cannot see it (decision 0058).
 
     *Changed at the maintainer's request of 30/11/2026: wording approved by him on 30/11/2026.*
+
+    *Changed at the maintainer's request of 01/12/2026: wording approved by him on 01/12/2026.*
+
+    On a number that also serves the public, one Hermes receives the orders of the listed people and the messages of everyone else, with the same tools and one memory: a text from the public can reach what an order run remembers, and the content of an order can be recalled in a conversation with the public. Arauto keeps their Hermes sessions apart and nothing more. A listed person whose telephone the engine does not tell is served as the public. In a chat recorded as a Hermes's own command channel, Arauto does not wake that Hermes; if its own channel is down, the message does not wake it at all. The exception is a message whose telephone is not known: it still wakes that Hermes, as data. An order comes from a person, never from a Hermes: while a number of the hub is on the list of a number that takes orders, Arauto refuses every Hermes writing from the first in the chat with the second, and does not present as an order a message it knows a Hermes sent, nor one from the telephone of a number of the hub, in any form Arauto matches, up to two minutes after that telephone was listed. Such a message wakes nobody there, and neither does one that waits in the same notice. It does not cover another link on that WhatsApp outside Arauto, nor a message sent before the telephone was listed that Arauto has no record of and that arrives late.
+
+    *Changed at the maintainer's request of 01/12/2026: wording approved by him on 01/12/2026.*
+25. **The steps of an order run show that tools started, and nothing more.** A step may be missing: its absence does not say that the run ended, failed or did nothing, and what a subagent or a background task does makes no step. The name of a tool is chosen by whoever installed it: a compromised or misled Hermes can put a text of that format, up to 64 characters, in the chat of a person whose order it received, where it can already write. The local API of the Hermes gives the connector more than the name (pieces of arguments and the text of the answer, where a secret may appear in clear); an intact connector takes only the name, and a compromised one can read all of it. A person removed from the list keeps the steps already received, and one that had already gone to the engine is not taken back. A reading of the chat may show a step as sent outside Arauto, after the record of sent messages ends or when the engine gave no identifier (decision 0059).
+
+    *Changed at the maintainer's request of 01/12/2026: wording approved by him on 01/12/2026.*
 
 ## 7. To be proven before implementing
 

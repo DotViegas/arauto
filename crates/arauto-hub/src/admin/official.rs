@@ -272,7 +272,7 @@ impl Session {
         // Decision 0058, R2: a number that takes orders stays on WAHA until the admin sets it to
         // public service. Refused here, before Meta is called by the move that asks again under
         // the lock of the number (and once more inside the write of the move).
-        if found.role == crate::repo::number::NumberRole::Orders {
+        if found.role.takes_orders() {
             let hermes = match found.order_hermes {
                 Some(id) => {
                     crate::repo::order_number::hermes_name(&self.pool, self.organization, id)

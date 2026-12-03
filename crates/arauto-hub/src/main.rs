@@ -481,6 +481,15 @@ enum EngineCommand {
     Version,
 }
 
+/// Whether the steps are shown.
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+enum StepsWord {
+    /// Shown.
+    On,
+    /// Not shown.
+    Off,
+}
+
 /// The roles a number can be given.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
 enum RoleWord {
@@ -488,6 +497,9 @@ enum RoleWord {
     Public,
     /// Orders for one Hermes, from a list of telephones.
     Orders,
+    /// Both: the listed telephones give orders to one Hermes, everyone else is served as the
+    /// public.
+    Both,
 }
 
 impl From<RoleWord> for arauto_hub::repo::number::NumberRole {
@@ -495,6 +507,7 @@ impl From<RoleWord> for arauto_hub::repo::number::NumberRole {
         match word {
             RoleWord::Public => Self::Public,
             RoleWord::Orders => Self::Orders,
+            RoleWord::Both => Self::Both,
         }
     }
 }
@@ -514,23 +527,34 @@ enum NumberCommand {
         #[arg(long)]
         all: bool,
     },
-    /// What a number is for: public service (the default), or orders for one Hermes from a list
-    /// of telephones. Without a role it only shows. The list is replaced whole; `public` clears
-    /// the list and the Hermes. Orders only on a number of WAHA.
+    /// What a number is for: public service (the default), orders for one Hermes from a list of
+    /// telephones, or both. Without a role it only shows. The list is replaced whole; `public`
+    /// clears the list and the Hermes. Orders and both only on a number of WAHA.
     Role {
         /// The alias of the number.
         alias: String,
-        /// `public` or `orders`. Left out, the command only shows what the number is for.
+        /// `public`, `orders` or `both`. Left out, the command only shows what the number is for.
         #[arg(value_enum)]
         role: Option<RoleWord>,
-        /// For `orders`: the Hermes that takes the orders. It needs read, send and be woken on the
-        /// number, and no other Hermes may have access there.
+        /// For `orders` and `both`: the Hermes that takes the orders. It needs read, send and be
+        /// woken on the number, and no other Hermes may have access there.
         #[arg(long, value_name = "NAME")]
         hermes: Option<String>,
-        /// For `orders`: a telephone that gives orders, with the code of the country. Repeat it;
+        /// For `orders` and `both`: a telephone that gives orders, with the code of the country.
+        /// Repeat it;
         /// at most 16. A telephone typed here is never printed back.
         #[arg(long = "telephone", value_name = "PHONE")]
         telephones: Vec<String>,
+    },
+    /// The steps of the order runs: while a Hermes works on an order, the person who gave it sees
+    /// in that chat the name of each tool it starts. Without `on` or `off` it only shows. Only a
+    /// number that takes orders can show steps.
+    Steps {
+        /// The alias of the number.
+        alias: String,
+        /// `on` or `off`. Left out, the command only shows.
+        #[arg(value_enum)]
+        state: Option<StepsWord>,
     },
     /// Pairs a number: shows a QR (or, with --code, a code to type on the telephone).
     Pair {
@@ -957,6 +981,12 @@ async fn run_number(
                 None => session.number_role_show(&vault, &alias).await?,
             };
             role::role(&outcome, asked)
+        }
+        NumberCommand::Steps { alias, state } => {
+            let result = session
+                .number_steps_set(&alias, state.map(|word| matches!(word, StepsWord::On)), now)
+                .await?;
+            role::steps(&result)
         }
         NumberCommand::Pair { alias, code } => {
             let method = if code {

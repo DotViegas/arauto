@@ -258,6 +258,27 @@ pub async fn find_by_phone(
     Ok(None)
 }
 
+/// The chat of `number` the hub has for the person of `phone`: the telephone itself and, for a
+/// Brazilian mobile only, its other form ([`Phone::person_forms`]). It is what links a hidden
+/// identifier to a chat.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn find_by_person(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    number: Uuid,
+    phone: &Phone,
+) -> Result<Option<Uuid>, RepoError> {
+    for form in phone.person_forms() {
+        if let Some(chat) = find(pool, organization, key, number, &form.chat_id()).await? {
+            return Ok(Some(chat));
+        }
+    }
+    Ok(None)
+}
+
 /// Records `engine_chat` as one more identifier of the contact chat `chat` of `number`, inside
 /// the write of a signed event of Meta (criteria R11, point 3): a BSUID in the chat of its
 /// telephone, or a telephone in the chat of a BSUID, when both came in one `contacts[]` entry.

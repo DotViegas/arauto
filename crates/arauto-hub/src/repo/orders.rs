@@ -480,7 +480,7 @@ async fn order_number_named(
         .map(|digest| digest.to_vec())
         .collect();
     let found: Option<(String, Option<String>)> = sqlx::query_as(
-        "SELECT n.alias, h.name FROM number n          LEFT JOIN hermes h ON h.organization_id = n.organization_id                            AND h.id = n.order_hermes_id AND h.deleted_at IS NULL          WHERE n.organization_id = $1 AND n.removed_at IS NULL AND n.role = 'orders'            AND n.phone_digest = ANY($2) ORDER BY n.alias LIMIT 1",
+        "SELECT n.alias, h.name FROM number n          LEFT JOIN hermes h ON h.organization_id = n.organization_id                            AND h.id = n.order_hermes_id AND h.deleted_at IS NULL          WHERE n.organization_id = $1 AND n.removed_at IS NULL AND n.role IN ('orders', 'both')            AND n.phone_digest = ANY($2) ORDER BY n.alias LIMIT 1",
     )
     .bind(organization.id())
     .bind(&digests)

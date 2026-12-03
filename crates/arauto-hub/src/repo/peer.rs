@@ -1511,7 +1511,7 @@ pub async fn lease_with(
          LEFT JOIN access a ON a.hermes_id = n.hermes_id AND a.number_id = n.number_id
          LEFT JOIN access_chat c ON c.access_id = a.id AND c.chat_id = n.chat_id
          WHERE n.organization_id = $1 AND n.hermes_id = $2 AND n.kind = 'whatsapp'
-           AND n.state = 'pending' AND n.not_before <= $3
+           AND n.state = 'pending' AND (n.not_before <= $3 OR (n.held AND $6 >= $7))
            AND m.state NOT IN ('reconnecting', 'failed', 'pairing')
            AND NOT (m.role = 'orders' AND $6 < $7)
            AND NOT EXISTS (SELECT 1 FROM notice s
@@ -1537,7 +1537,7 @@ pub async fn lease_with(
         if let Some(target) = target {
             sqlx::query(
                 "UPDATE notice SET state = 'sent', leased_until = $2, sent_at = $3, \
-                        attempts = attempts + 1 WHERE id = $1",
+                        attempts = attempts + 1, held = FALSE WHERE id = $1",
             )
             .bind(id)
             .bind(now.saturating_add(NOTICE_LEASE_MS))
@@ -1704,6 +1704,93 @@ pub async fn release_for_engine(
     Ok(())
 }
 
+/// How long a notice held for an old connector waits before it is judged again.
+pub const HELD_RECHECK_MS: i64 = 10 * 60 * SECOND_MS;
+
+/// Puts a notice of `hermes` that is out (leased) back in the queue because its connector cannot
+/// take an order (protocol below 5): it is held, never sent as data, and judged again at the
+/// next recheck, or at once when a session at protocol 5 or more asks for it.
+///
+/// In one transaction, on a row in `sent`: the try the lease counted is given back and nothing is
+/// left of the sending (`sent_at`), so the gap between the notices of a chat does not delay the
+/// next one. A message that arrived while the notice was out made a second pending notice: the
+/// two become one, that row held, with the 10 minutes, the earlier `created_at` and the earlier
+/// `expires_at` (the 24 hours never start again) and every flag kept; the merged-away row ends
+/// discarded. A notice that is not out changes nothing.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn release_for_connector(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    hermes: Uuid,
+    id: Uuid,
+    now: i64,
+) -> Result<(), RepoError> {
+    let mut tx = pool.begin().await?;
+    let found: Option<(i32, Uuid, i64, i64, bool, i32)> = sqlx::query_as(
+        "SELECT count, chat_id, created_at, expires_at, sent_by_hub, engine_failures \
+         FROM notice \
+         WHERE organization_id = $1 AND hermes_id = $2 AND id = $3 AND state = 'sent' \
+         FOR UPDATE",
+    )
+    .bind(organization.id())
+    .bind(hermes)
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some((count, chat, created_at, expires_at, by_the_hub, failures)) = found else {
+        return Ok(());
+    };
+    let not_before = now.saturating_add(HELD_RECHECK_MS);
+    let merged: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE notice p SET count = LEAST(p.count + $4, $5), held = TRUE, not_before = $6, \
+                created_at = LEAST(p.created_at, $7), expires_at = LEAST(p.expires_at, $8), \
+                sent_by_hub = p.sent_by_hub OR $9, \
+                engine_failures = GREATEST(p.engine_failures, $10) \
+         WHERE p.organization_id = $1 AND p.hermes_id = $2 AND p.kind = 'whatsapp' \
+           AND p.chat_id = $3 AND p.state = 'pending' \
+         RETURNING p.id",
+    )
+    .bind(organization.id())
+    .bind(hermes)
+    .bind(chat)
+    .bind(count)
+    .bind(i32::from(NOTICE_COUNT_MAX))
+    .bind(not_before)
+    .bind(created_at)
+    .bind(expires_at)
+    .bind(by_the_hub)
+    .bind(failures)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if merged.is_some() {
+        sqlx::query(
+            "UPDATE notice SET state = 'discarded', resolved_at = $3, leased_until = NULL, \
+                    sent_at = NULL \
+             WHERE organization_id = $1 AND id = $2",
+        )
+        .bind(organization.id())
+        .bind(id)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    } else {
+        sqlx::query(
+            "UPDATE notice SET state = 'pending', leased_until = NULL, sent_at = NULL, \
+                    held = TRUE, not_before = $3, attempts = GREATEST(attempts - 1, 0) \
+             WHERE organization_id = $1 AND id = $2",
+        )
+        .bind(organization.id())
+        .bind(id)
+        .bind(not_before)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// The engine answered while the key of the notice `id` was built: the failures in a row start
 /// again from zero.
 ///
@@ -1736,7 +1823,8 @@ async fn back_to_pending(
 ) -> Result<(), RepoError> {
     let merged: Option<Uuid> = sqlx::query_scalar(
         "UPDATE notice p SET count = LEAST(p.count + s.count, $2), \
-                engine_failures = GREATEST(p.engine_failures, s.engine_failures) \
+                engine_failures = GREATEST(p.engine_failures, s.engine_failures), \
+                sent_by_hub = p.sent_by_hub OR s.sent_by_hub \
          FROM notice s \
          WHERE s.id = $1 AND s.organization_id = $3 AND p.organization_id = $3 \
            AND p.kind = s.kind AND p.state = 'pending' AND p.hermes_id = s.hermes_id \

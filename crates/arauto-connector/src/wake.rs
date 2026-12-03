@@ -53,6 +53,7 @@ use zeroize::Zeroizing;
 
 use crate::home::Home;
 use crate::settings::Settings;
+use crate::steps::{Started, Steps};
 use crate::store;
 use crate::waiters::Lister;
 
@@ -167,6 +168,27 @@ impl WakeTarget {
     }
 }
 
+impl WakeTarget {
+    /// Where the local API is.
+    pub(crate) const fn address(&self) -> SocketAddr {
+        self.address
+    }
+
+    /// The request that reads the events of a run: the same address, the same key. A run that
+    /// was read up to `last` is read again from there (`Last-Event-ID`), never from the start.
+    pub(crate) fn events_request(&self, run_id: &str, last: Option<u64>) -> Vec<u8> {
+        let path = self.path.trim_end_matches('/');
+        let resume = last.map_or_else(String::new, |seq| format!("Last-Event-ID: {seq}\r\n"));
+        format!(
+            "GET {path}/{run_id}/events HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {}\r\n\
+             Accept: text/event-stream\r\n{resume}Connection: close\r\n\r\n",
+            self.host,
+            self.key.as_str()
+        )
+        .into_bytes()
+    }
+}
+
 /// The request that starts a run of Hermes with `phrase`, for the notice `id`. `session` is the
 /// key of the Hermes session of a WhatsApp contact (decision 0054), sent as the body field
 /// `session_id`; the header `X-Hermes-Session-Key` is never sent.
@@ -222,8 +244,17 @@ enum Called {
     NoAnswer,
 }
 
-/// Calls the local API: an answer with a status from 200 to 299 is an acceptance.
-async fn call(target: &WakeTarget, id: Uuid, phrase: &str, session: Option<&str>) -> Called {
+/// Calls the local API: an answer with a status from 200 to 299 is an acceptance. Only the
+/// status line decides it. For an order notice whose run is followed (decision 0059), the connection is
+/// kept open after the status line: what the answer says about the run is read by
+/// [`crate::steps`], never here, and never before the acknowledgement has left.
+async fn call_keeping(
+    target: &WakeTarget,
+    id: Uuid,
+    phrase: &str,
+    session: Option<&str>,
+    keep: bool,
+) -> (Called, Option<Started>) {
     let exchange = async {
         let mut stream = TcpStream::connect(target.address).await.ok()?;
         stream
@@ -232,7 +263,7 @@ async fn call(target: &WakeTarget, id: Uuid, phrase: &str, session: Option<&str>
             .ok()?;
         let mut answer = Vec::with_capacity(256);
         let mut chunk = [0u8; 512];
-        // The status line is all that is read: the body of the answer is never used.
+        // The status line is all that decides.
         while !answer.contains(&b'\n') && answer.len() < ANSWER_MAX {
             match stream.read(&mut chunk).await.ok()? {
                 0 => break,
@@ -242,12 +273,18 @@ async fn call(target: &WakeTarget, id: Uuid, phrase: &str, session: Option<&str>
         let line = answer.split(|byte| *byte == b'\n').next()?;
         let status = std::str::from_utf8(line).ok()?.split(' ').nth(1)?;
         let status: u16 = status.trim().parse().ok()?;
-        Some(status)
+        Some((status, stream, answer))
     };
     match tokio::time::timeout(API_PATIENCE, exchange).await {
-        Ok(Some(status)) if (200..300).contains(&status) => Called::Accepted,
-        Ok(Some(status)) => Called::Refused(status),
-        Ok(None) | Err(_) => Called::NoAnswer,
+        Ok(Some((status, stream, answer))) if (200..300).contains(&status) => (
+            Called::Accepted,
+            keep.then_some(Started {
+                stream,
+                read: answer,
+            }),
+        ),
+        Ok(Some((status, _, _))) => (Called::Refused(status), None),
+        Ok(None) | Err(_) => (Called::NoAnswer, None),
     }
 }
 
@@ -337,7 +374,9 @@ impl Waker {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Handles one notice of the hub, and says what goes back in `notice_ack`.
+    /// Handles one notice of the hub, and says what goes back in `notice_ack`. No run is
+    /// followed.
+    #[cfg(test)]
     pub(crate) async fn handle<L: Lister>(
         &self,
         home: &Home,
@@ -345,6 +384,22 @@ impl Waker {
         settings: &Settings,
         lister: &L,
         agreed: u32,
+    ) -> AckOutcome {
+        self.handle_with_steps(home, notice, settings, lister, agreed, &Steps::disabled())
+            .await
+    }
+
+    /// [`Self::handle`], and the run of an order notice that the local API accepted is followed
+    /// by `steps` when the channel agreed protocol 6 or more (decision 0059). The answer to the
+    /// hub does not wait for it.
+    pub(crate) async fn handle_with_steps<L: Lister>(
+        &self,
+        home: &Home,
+        notice: &NoticeMsg,
+        settings: &Settings,
+        lister: &L,
+        agreed: u32,
+        steps: &Steps,
     ) -> AckOutcome {
         let Ok(mut checked) = notice.validate() else {
             return AckOutcome::Rejected;
@@ -409,10 +464,13 @@ impl Waker {
             Notice::Whatsapp { session, .. } => session.as_ref().map(SessionKey::as_str),
             Notice::Peer { .. } => None,
         };
-        if !self
-            .call_and_record(target, id, &phrase(&checked), session)
-            .await
-        {
+        // Only the run of an order notice that this wake started is followed.
+        let follow = matches!(checked, Notice::Whatsapp { order: true, .. })
+            && agreed >= crate::steps::STEP_PROTOCOL;
+        let (accepted, started) = self
+            .call_and_record_keeping(target, id, &phrase(&checked), session, follow)
+            .await;
+        if !accepted {
             return AckOutcome::Failed;
         }
         if without_key {
@@ -423,6 +481,9 @@ impl Waker {
             );
         }
         self.remember(home, id).await;
+        if let Some(started) = started {
+            steps.follow(target.clone(), notice.id, started);
+        }
         AckOutcome::Accepted
     }
 
@@ -434,24 +495,38 @@ impl Waker {
         phrase: &str,
         session: Option<&str>,
     ) -> bool {
-        let called = call(target, id, phrase, session).await;
+        self.call_and_record_keeping(target, id, phrase, session, false)
+            .await
+            .0
+    }
+
+    /// [`Self::call_and_record`], keeping the connection open when `keep` is set.
+    async fn call_and_record_keeping(
+        &self,
+        target: &WakeTarget,
+        id: Uuid,
+        phrase: &str,
+        session: Option<&str>,
+        keep: bool,
+    ) -> (bool, Option<Started>) {
+        let (called, started) = call_keeping(target, id, phrase, session, keep).await;
         self.memory().last = Some(match called {
             Called::Accepted => LastWake::Accepted,
             Called::Refused(_) => LastWake::Refused,
             Called::NoAnswer => LastWake::NoAnswer,
         });
         match called {
-            Called::Accepted => true,
+            Called::Accepted => (true, started),
             Called::Refused(status) => {
                 tracing::warn!(
                     status,
                     "a wake was refused by the local API of Hermes (AR-602)"
                 );
-                false
+                (false, None)
             }
             Called::NoAnswer => {
                 tracing::warn!("the local API of Hermes did not answer a wake (AR-602)");
-                false
+                (false, None)
             }
         }
     }

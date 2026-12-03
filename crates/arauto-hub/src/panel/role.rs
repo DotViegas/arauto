@@ -1,23 +1,30 @@
-//! The role of a number: public service, or orders for one Hermes (decision 0058, a proposal).
+//! The role of a number: public service, orders for one Hermes, or both (decision 0058, a
+//! proposal).
 //!
 //! | Address | What it does |
 //! |---|---|
 //! | `GET /whatsapps/role?alias=` | the window of the role of that number, from what the hub has |
 //! | `POST /whatsapps/role` | checks what was chosen and, for orders, asks first; writes only through `admin::Session::number_role_set`, the one function the command `arauto-hub admin number role` calls too |
 //!
-//! The window asks the way the prototype the user approved does: Public service is saved at
-//! once (it closes the door); "Orders for one Hermes" asks first, in a second window over the
-//! first, with the risk sentence S2 word for word. A refusal of a rule (an official number,
+//! The window asks the way the prototype the user approved does: every change of the role asks
+//! first, in a second window over the first, with the risk sentence S2 (orders) or S4 (both uses)
+//! word for word; only "Show steps" alone is saved at once. A refusal of a rule (an official number,
 //! another Hermes with an access, a Hermes without read, send or be woken, a number in a record
 //! of 0051) is said before that window, so nobody confirms what the hub refuses; the write
 //! checks them all again. A telephone is shown only inside the field where the admin edits the
 //! list; the lines of the panel show how many there are.
 
 use arauto_protocol::names::{HermesName, NumberAlias};
+use arauto_protocol::secret::Secret;
 use axum::body::Body;
 use axum::http::request::Parts;
 use axum::http::{Method, Response, StatusCode};
+use data_encoding::HEXLOWER;
+use hkdf::hmac::{Hmac, KeyInit, Mac};
 use hyper::body::Incoming;
+use sha2::Sha256;
+use subtle::ConstantTimeEq;
+use uuid::Uuid;
 
 use super::html::{Arg, Html};
 use super::text::{Lang, k};
@@ -28,7 +35,7 @@ use crate::channel::Hub;
 use crate::db::ResolvedOrg;
 use crate::engine::Phone;
 use crate::repo::number::NumberRole;
-use crate::repo::order_number::{MAX_LISTED, OrderState};
+use crate::repo::order_number::{MAX_LISTED, OrderState, Snapshot};
 use crate::repo::{self, RepoError};
 
 const CLOSE: &str =
@@ -67,6 +74,29 @@ const BRIDGE_HINT: &str = k(
     "If {hermes} also has its own WhatsApp link on this number, turn it off: every message would wake {hermes} twice. Arauto cannot check this.",
 );
 const YES_ORDERS: &str = k("Yes, take orders for {hermes}");
+const BOTH_ONE: &str = k("Public service and orders for one Hermes");
+const BOTH_HINT: &str = k(
+    "Listed telephones give orders, each in their own chat. Everyone else is served as the public, and so is a listed person whose telephone WhatsApp does not tell.",
+);
+const PREFILL_NOTE: &str = k(
+    "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
+);
+const STEPS_LABEL: &str = k("Show steps in the order chats");
+const STEPS_HINT: &str = k(
+    "While {hermes} works on an order, the person who gave it sees in that chat the name of each tool it starts. A step may be missing. The public never sees them.",
+);
+const CONFIRM_TITLE_BOTH: &str = k("Make {alias} serve the public and take orders for {hermes}?");
+const YES_BOTH: &str = k("Yes, serve the public and take orders for {hermes}");
+const TO_ORDERS: &str = k(
+    "From now on only the telephones on the list are answered on {alias}. Anyone else gets no reply and wakes nobody.",
+);
+/// S4, the risk sentence of a number with both uses, word for word as the user approved it.
+const S4: &str = k(
+    "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+);
+const SAVED_BOTH: &str = k(
+    "Saved. {alias} serves the public and takes orders for {hermes}. Telephones on the list: {n}.",
+);
 const REFUSED: &str = k("Refused");
 /// R1: the role on an official number (panel and command).
 const R1: &str = k(
@@ -82,6 +112,13 @@ const R_RECORD: &str = k(
     "{alias} is in the WhatsApp orders record of {hermes} (action Orders). A number in that record cannot take orders through Arauto: clear it there first. Nothing was changed.",
 );
 const R_NO_HERMES: &str = k("Choose the Hermes that takes the orders. Nothing was changed.");
+/// T1: a confirm window was drawn from a state the number no longer has.
+const T1: &str = k(
+    "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
+);
+/// E30: the steps asked for a number that does not take orders.
+const STEPS_REFUSED: &str =
+    k("Only a number that takes orders can show steps. Nothing was changed.");
 const SAVED_ORDERS: &str =
     k("Saved. {alias} takes orders for {hermes}. Telephones on the list: {n}.");
 const SAVED_PUBLIC: &str =
@@ -106,6 +143,101 @@ struct Typed {
     hermes: String,
     /// The text of the field of the telephones, as typed.
     telephones: String,
+    /// "Show steps", as it was left.
+    steps: bool,
+    /// The list was filled in from the Hermes tab and is still what it filled in.
+    prefilled: bool,
+}
+
+// ---------------------------------------------------------------------------- the bound
+
+/// What a confirm window of the role carries, so that it is valid only for the state it was drawn
+/// from (decision 0058): HMAC-SHA-256 under the key the hub drew at start, with a word of
+/// its own, over the panel session, the number, the state it showed and the choice it asks for.
+/// The fields are length-prefixed. Neither a telephone, an identifier nor the state is in the
+/// answer in the clear: the check recomputes it from the state read now, and equal means that
+/// nothing it covers changed.
+fn bound_of(
+    key: &Secret<32>,
+    session: Uuid,
+    number: Uuid,
+    state: &Snapshot,
+    role: NumberRole,
+    phones: &[String],
+    steps: bool,
+) -> Vec<u8> {
+    let Ok(mut mac) = <Hmac<Sha256> as KeyInit>::new_from_slice(key.expose()) else {
+        return Vec::new();
+    };
+    fn field(mac: &mut Hmac<Sha256>, bytes: &[u8]) {
+        mac.update(&u32::try_from(bytes.len()).unwrap_or(u32::MAX).to_be_bytes());
+        mac.update(bytes);
+    }
+    fn list(mac: &mut Hmac<Sha256>, phones: &[String]) {
+        mac.update(
+            &u32::try_from(phones.len())
+                .unwrap_or(u32::MAX)
+                .to_be_bytes(),
+        );
+        for phone in phones {
+            field(mac, phone.as_bytes());
+        }
+    }
+    fn id(mac: &mut Hmac<Sha256>, id: Option<Uuid>) {
+        field(mac, id.unwrap_or_else(Uuid::nil).as_bytes());
+    }
+    field(&mut mac, b"arauto panel role confirm");
+    field(&mut mac, session.as_bytes());
+    field(&mut mac, number.as_bytes());
+    // The state it showed.
+    field(&mut mac, state.role.as_str().as_bytes());
+    id(&mut mac, state.order_hermes);
+    field(&mut mac, &[u8::from(state.hermes_removed)]);
+    list(&mut mac, &state.phones);
+    field(&mut mac, &[u8::from(state.show_steps)]);
+    // The choice.
+    field(&mut mac, role.as_str().as_bytes());
+    id(&mut mac, state.chosen_hermes);
+    list(&mut mac, phones);
+    field(&mut mac, &[u8::from(steps)]);
+    mac.finalize().into_bytes().to_vec()
+}
+
+/// The canonical form of a list of telephones, sorted: what the choice of the window is.
+fn canonical_list(phones: &[Phone]) -> Vec<String> {
+    let mut list: Vec<String> = phones.iter().map(Phone::canonical).collect();
+    list.sort();
+    list
+}
+
+/// Whether `given` (64 lowercase hexadecimal characters) is the bound of exactly this state and
+/// choice. Anything else is no.
+#[allow(clippy::too_many_arguments)]
+fn is_bound(
+    key: &Secret<32>,
+    session: Uuid,
+    number: Uuid,
+    state: &Snapshot,
+    role: NumberRole,
+    phones: &[String],
+    steps: bool,
+    given: &[u8],
+) -> bool {
+    let expected = bound_of(key, session, number, state, role, phones, steps);
+    given.len() == 32 && !expected.is_empty() && bool::from(given.ct_eq(expected.as_slice()))
+}
+
+/// What a request carries as the bound: valid only as 64 lowercase hexadecimal characters.
+fn bound_given(form: &http::Form) -> Option<Vec<u8>> {
+    let text = form.field("bound")?;
+    if text.len() != 64
+        || !text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return None;
+    }
+    HEXLOWER.decode(text.as_bytes()).ok()
 }
 
 /// The text with every line break written as a line feed. A browser sends the breaks of a
@@ -146,10 +278,21 @@ impl Typed {
 #[derive(Debug, Clone)]
 enum Refusal {
     Official,
-    Others { others: String },
-    Verbs { hermes: String, missing: String },
-    Record { hermes: String },
+    Others {
+        others: String,
+    },
+    Verbs {
+        hermes: String,
+        missing: String,
+    },
+    Record {
+        hermes: String,
+    },
     NoHermes,
+    /// The confirm window was drawn from another state of the number (T1).
+    Stale,
+    /// The steps were asked for a number that does not take orders (E30).
+    StepsNeedOrders,
     Restored,
     Gone,
     Failed,
@@ -180,6 +323,8 @@ impl Refusal {
                 hermes: hermes.clone(),
             },
             AdminError::OrderNumberNoHermes | AdminError::NoSuchHermes => Refusal::NoHermes,
+            AdminError::RoleStale => Refusal::Stale,
+            AdminError::StepsNeedOrders => Refusal::StepsNeedOrders,
             AdminError::NoSuchNumber => Refusal::Gone,
             AdminError::Restored(_) => Refusal::Restored,
             other => {
@@ -195,6 +340,7 @@ impl Refusal {
             R::Official => Refusal::Official,
             R::NoHermes => Refusal::NoHermes,
             R::TooMany => Refusal::Failed,
+            R::StepsNeedOrders => Refusal::StepsNeedOrders,
             R::OthersHaveAccess(others) => Refusal::Others {
                 others: others
                     .iter()
@@ -249,6 +395,12 @@ impl Refusal {
             Refusal::NoHermes => {
                 html.t(R_NO_HERMES);
             }
+            Refusal::Stale => {
+                html.fill(T1, &[("alias", Arg::Text(alias))]);
+            }
+            Refusal::StepsNeedOrders => {
+                html.t(STEPS_REFUSED);
+            }
             Refusal::Restored => {
                 html.t(super::orders::RESTORED);
             }
@@ -269,6 +421,9 @@ struct Window<'a> {
     current: &'a OrderState,
     typed: &'a Typed,
     hermes_names: &'a [String],
+    /// For each Hermes that has telephones that give it orders in the Hermes tab, those
+    /// telephones, one per line: the start of an empty list (a saved list is never refilled).
+    prefill: &'a [(String, String)],
     refusal: Option<&'a Refusal>,
     /// The window that asks is open over this one.
     asking: bool,
@@ -313,10 +468,12 @@ fn draw_window(html: &mut Html, frame: &Frame, under: &NumbersPage, window: &Win
     let n = typed.count();
     let (cls, ctext) = count_line(lang, n);
     let bad = typed.bad_line();
-    let to_public = window.current.role == NumberRole::Orders && typed.role == NumberRole::Public;
+    // Public chosen over a number that takes orders: the sentence of what Public does, with the
+    // Hermes the number has.
+    let to_public = window.current.role.takes_orders() && typed.role == NumberRole::Public;
     let no_change = official
-        || (window.current.role == NumberRole::Public && typed.role == NumberRole::Public)
-        || n > MAX_LISTED;
+        || n > MAX_LISTED
+        || (window.current.role == NumberRole::Public && typed.role == NumberRole::Public);
     html.raw(if window.asking {
         "<dialog open inert class=\"modal wide\" id=\"guide\" aria-labelledby=\"r-title\">"
     } else {
@@ -347,41 +504,52 @@ fn draw_window(html: &mut Html, frame: &Frame, under: &NumbersPage, window: &Win
     }
     html.raw("</span></div><form class=\"orders-form\" id=\"r-form\" method=\"post\" action=\"/whatsapps/role\" autocomplete=\"off\">");
     hidden(html, "alias", alias);
-    html.raw("<fieldset><legend>").t(ROW_ROLE).raw(
-        "</legend><label class=\"option\"><input type=\"radio\" name=\"role\" value=\"public\"",
-    );
-    // An official number is public service whatever was typed: Orders is not available there.
-    if typed.role == NumberRole::Public || official {
-        html.raw(" checked");
+    html.raw("<fieldset><legend>").t(ROW_ROLE).raw("</legend>");
+    // The three roles. An official number is public service whatever was typed: the two that take
+    // orders are not available there.
+    let choices: [(NumberRole, &'static str, &'static str); 3] = [
+        (NumberRole::Public, k("Public service"), PUBLIC_HINT),
+        (NumberRole::Orders, ORDERS_ONE, ORDERS_HINT),
+        (NumberRole::Both, BOTH_ONE, BOTH_HINT),
+    ];
+    for (role, label, hint) in choices {
+        let off = official && role != NumberRole::Public;
+        html.raw(if off {
+            "<label class=\"option off\">"
+        } else {
+            "<label class=\"option\">"
+        })
+        .raw("<input type=\"radio\" name=\"role\" value=\"")
+        .raw(role.as_str())
+        .raw("\"");
+        let chosen = if official {
+            role == NumberRole::Public
+        } else {
+            typed.role == role
+        };
+        if chosen {
+            html.raw(" checked");
+        }
+        if off {
+            html.raw(" disabled aria-describedby=\"r-r1\"");
+        }
+        html.raw("><span><b>")
+            .t(label)
+            .raw("</b><span class=\"opt-hint\">")
+            .t(hint)
+            .raw("</span>");
+        // R1 once, under the third option.
+        if official && role == NumberRole::Both && window.refusal.is_none() {
+            html.raw(
+                "<span class=\"opt-hint\" id=\"r-r1\" style=\"color:var(--strong);margin-top:6px\">",
+            )
+            .t(R1)
+            .raw("</span>");
+        }
+        html.raw("</span></label>");
     }
-    html.raw("><span><b>")
-        .t(k("Public service"))
-        .raw("</b><span class=\"opt-hint\">")
-        .t(PUBLIC_HINT)
-        .raw("</span></span></label><label class=\"");
-    html.raw(if official { "option off" } else { "option" })
-        .raw("\"><input type=\"radio\" name=\"role\" value=\"orders\"");
-    if typed.role == NumberRole::Orders && !official {
-        html.raw(" checked");
-    }
-    if official {
-        html.raw(" disabled aria-describedby=\"r-r1\"");
-    }
-    html.raw("><span><b>")
-        .t(ORDERS_ONE)
-        .raw("</b><span class=\"opt-hint\">")
-        .t(ORDERS_HINT)
-        .raw("</span>");
-    if official && window.refusal.is_none() {
-        html.raw(
-            "<span class=\"opt-hint\" id=\"r-r1\" style=\"color:var(--strong);margin-top:6px\">",
-        )
-        .t(R1)
-        .raw("</span>");
-    }
-    html.raw("</span></label>");
     if !official {
-        html.raw(if typed.role == NumberRole::Orders {
+        html.raw(if typed.role.takes_orders() {
             "<div class=\"orders-sub\" id=\"r-sub\">"
         } else {
             "<div class=\"orders-sub\" id=\"r-sub\" hidden>"
@@ -389,14 +557,30 @@ fn draw_window(html: &mut Html, frame: &Frame, under: &NumbersPage, window: &Win
         .raw("<div class=\"field\"><label for=\"r-herm\">Hermes</label><select id=\"r-herm\" name=\"hermes\">");
         for name in window.hermes_names {
             html.raw(if *name == typed.hermes {
-                "<option selected>"
+                "<option selected"
             } else {
-                "<option>"
-            })
-            .text(name)
-            .raw("</option>");
+                "<option"
+            });
+            // What the Hermes tab has for this Hermes, offered as the start of an empty list
+            // (decision 0058, P1): written nowhere before the confirm.
+            if let Some((_, phones)) = window.prefill.iter().find(|(hermes, _)| hermes == name) {
+                html.raw(" data-prefill=\"").text(phones).raw("\"");
+            }
+            html.raw(">").text(name).raw("</option>");
         }
-        html.raw("</select></div><div class=\"field\"><label for=\"r-tels\">")
+        html.raw("</select></div>");
+        if typed.prefilled && n > 0 {
+            html.raw("<p class=\"change-hint\" id=\"r-prefill\" data-say=\"")
+                .text(super::text::tr(lang, PREFILL_NOTE))
+                .raw("\">")
+                .fill(PREFILL_NOTE, &[("hermes", Arg::Text(&typed.hermes))])
+                .raw("</p>");
+        } else {
+            html.raw("<p class=\"change-hint\" id=\"r-prefill\" hidden data-say=\"")
+                .text(super::text::tr(lang, PREFILL_NOTE))
+                .raw("\"></p>");
+        }
+        html.raw("<div class=\"field\"><label for=\"r-tels\">")
             .t(TELEPHONES_LABEL)
             .raw("</label><textarea id=\"r-tels\" name=\"telephones\" rows=\"")
             .number(n.saturating_add(1).clamp(3, 12))
@@ -428,7 +612,24 @@ fn draw_window(html: &mut Html, frame: &Frame, under: &NumbersPage, window: &Win
                 .t(NOT_A_TELEPHONE)
                 .raw("</span></li></ul>");
         }
-        html.raw("</div></div>");
+        html.raw("</div>");
+        // "Show steps": a field of this window, off by default; alone it asks nothing.
+        html.raw("<label class=\"option\"><input type=\"checkbox\" id=\"r-steps\" name=\"steps\" value=\"1\"");
+        if typed.steps {
+            html.raw(" checked");
+        }
+        html.raw(" aria-describedby=\"r-steps-hint\"><span><b>")
+            .t(STEPS_LABEL)
+            .raw("</b><span class=\"opt-hint\" id=\"r-steps-hint\" data-say=\"")
+            .text(super::text::tr(lang, STEPS_HINT))
+            .raw("\">")
+            .fill(STEPS_HINT, &[("hermes", Arg::Text(&typed.hermes))])
+            .raw("</span></span></label></div>");
+        if typed.prefilled && n > 0 {
+            hidden(html, "prefilled", "1");
+        } else {
+            html.raw("<input type=\"hidden\" name=\"prefilled\" id=\"r-prefilled\" value=\"\">");
+        }
     }
     html.raw("</fieldset>");
     if to_public && let Some(hermes) = window.current.hermes.as_ref().map(HermesName::as_str) {
@@ -446,6 +647,15 @@ fn draw_window(html: &mut Html, frame: &Frame, under: &NumbersPage, window: &Win
         .raw("\" data-official=\"")
         .raw(if official { "1" } else { "0" })
         .raw("\"");
+    // What is saved, so that the script keeps Save off until the window differs from it.
+    let saved = typed_of(window.current, &[]);
+    html.raw(" data-cur-hermes=\"")
+        .text(&saved.hermes)
+        .raw("\" data-cur-steps=\"")
+        .raw(if saved.steps { "1" } else { "0" })
+        .raw("\" data-cur-list=\"")
+        .text(&saved.telephones)
+        .raw("\"");
     if no_change {
         html.raw(" disabled");
     }
@@ -460,14 +670,16 @@ fn window_page(frame: &Frame, under: &NumbersPage, window: &Window<'_>) -> Strin
     html.finish()
 }
 
-/// The window that asks, over the window of the role (decision 0058): the risk sentence S2 word
-/// for word, and what changes. Nothing is saved yet: its two buttons are two forms that carry
-/// what was typed, and its X goes back too.
+/// The window that asks, over the window of the role (decision 0058): what changes, and for a
+/// number that takes orders the risk sentence word for word (S2 for orders, S4 for both uses).
+/// Nothing is saved yet: its two buttons are two forms that carry what was typed and the bound
+/// of the state the window was drawn from, and its X goes back too.
 fn confirm_page(
     frame: &Frame,
     under: &NumbersPage,
     window: &Window<'_>,
     after_listed: usize,
+    bound: &str,
 ) -> String {
     let lang = frame.lang;
     let mut html = Html::new(lang);
@@ -478,70 +690,142 @@ fn confirm_page(
         current: window.current,
         typed: window.typed,
         hermes_names: window.hermes_names,
+        prefill: window.prefill,
         refusal: None,
         asking: true,
     };
     draw_window(&mut html, frame, under, &asking);
     let alias = window.row.alias.as_str();
     let typed = window.typed;
-    let hermes = typed.hermes.as_str();
     let before = window.current;
-    let was_orders = before.role == NumberRole::Orders;
+    let to = typed.role;
+    // The Hermes the number has (to Public) or is given (to orders or both).
+    let hermes = if to == NumberRole::Public {
+        before
+            .hermes
+            .as_ref()
+            .map(HermesName::as_str)
+            .unwrap_or_default()
+    } else {
+        typed.hermes.as_str()
+    };
+    // `of` is the Hermes the cell names: none for a saved one that was removed.
+    let role_cell = |role: NumberRole, of: Option<&str>, html: &mut Html| {
+        let of = of.map(str::to_owned);
+        let cell = match role {
+            NumberRole::Public => view::RoleCell::Public,
+            NumberRole::Orders => view::RoleCell::Orders {
+                hermes: of,
+                listed: 0,
+                steps: false,
+            },
+            NumberRole::Both => view::RoleCell::Both {
+                hermes: of,
+                listed: 0,
+                steps: false,
+            },
+        };
+        view::role_label(html, &cell);
+    };
     // A second veil over the page and the role window, as the prototype draws it.
-    html.raw("<div class=\"veil-2\"></div><div class=\"modal over-2\" role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"c-title\" open><div class=\"modal-head\"><h2 id=\"c-title\" tabindex=\"-1\">")
-        .fill(
+    html.raw("<div class=\"veil-2\"></div><div class=\"modal over-2\" role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"c-title\" open><div class=\"modal-head\"><h2 id=\"c-title\" tabindex=\"-1\">");
+    match to {
+        NumberRole::Public => html.fill(TITLE, &[("alias", Arg::Text(alias))]),
+        NumberRole::Orders => html.fill(
             CONFIRM_TITLE,
             &[("alias", Arg::Text(alias)), ("hermes", Arg::Text(hermes))],
-        )
-        .raw("</h2><button class=\"close\" type=\"submit\" form=\"role-back\" aria-label=\"")
+        ),
+        NumberRole::Both => html.fill(
+            CONFIRM_TITLE_BOTH,
+            &[("alias", Arg::Text(alias)), ("hermes", Arg::Text(hermes))],
+        ),
+    };
+    html.raw("</h2><button class=\"close\" type=\"submit\" form=\"role-back\" aria-label=\"")
         .t(k("Go back"))
         .raw("\">")
         .raw(CLOSE)
         .raw("</button></div><div class=\"modal-body short\"><dl class=\"confirm-facts\">");
     // What changes: the role, the Hermes, the telephones on the list.
     html.raw("<dt>").t(ROW_ROLE).raw("</dt><dd>");
-    if !was_orders {
-        view::role_label(&mut html, &view::RoleCell::Public);
+    if before.role != to {
+        let was = before.hermes.as_ref().map(HermesName::as_str);
+        role_cell(before.role, was, &mut html);
         html.raw("<span class=\"arrow\">→</span>");
     }
-    html.raw("<b>")
-        .fill(k("Orders for {hermes}"), &[("hermes", Arg::Text(hermes))])
-        .raw("</b></dd><dt>Hermes</dt><dd>");
-    if let Some(was) = &before.hermes
-        && was_orders
-        && was.as_str() != hermes
-    {
-        html.text(was.as_str())
-            .raw("<span class=\"arrow\">→</span>");
+    html.raw("<b>");
+    role_cell(to, Some(hermes), &mut html);
+    html.raw("</b></dd>");
+    if to != NumberRole::Public {
+        html.raw("<dt>Hermes</dt><dd>");
+        if let Some(was) = &before.hermes
+            && before.role.takes_orders()
+            && was.as_str() != hermes
+        {
+            html.text(was.as_str())
+                .raw("<span class=\"arrow\">→</span>");
+        }
+        html.raw("<b>").text(hermes).raw("</b></dd>");
     }
-    html.raw("<b>")
-        .text(hermes)
-        .raw("</b></dd><dt>")
-        .t(ROW_LIST)
-        .raw("</dt><dd>");
-    if was_orders && before.phones.len() != after_listed {
-        html.number(before.phones.len())
+    html.raw("<dt>").t(ROW_LIST).raw("</dt><dd>");
+    let was_listed = before.phones.len();
+    let now_listed = if to == NumberRole::Public {
+        0
+    } else {
+        after_listed
+    };
+    if before.role.takes_orders() && was_listed != now_listed && was_listed > 0 {
+        html.number(was_listed)
             .raw("<span class=\"arrow\">→</span>");
     }
     html.raw("<b>");
-    if after_listed == 0 {
+    if now_listed == 0 {
         html.t(NONE_YET);
     } else {
-        html.number(after_listed);
+        html.number(now_listed);
     }
-    html.raw("</b></dd></dl><div class=\"warnings risk\"><p id=\"c-s2\">")
-        .fill(S2, &[("hermes", Arg::Text(hermes))])
-        .raw("</p></div><p class=\"hint\">")
-        .fill(BRIDGE_HINT, &[("hermes", Arg::Text(hermes))])
-        .raw("</p></div><div class=\"modal-foot\"><form id=\"role-back\" method=\"post\" action=\"/whatsapps/role\">");
+    html.raw("</b></dd></dl>");
+    match to {
+        // The facts only when its Hermes is gone: the panel has no sentence for it.
+        NumberRole::Public => {
+            if !hermes.is_empty() {
+                html.raw("<p class=\"change-hint\" id=\"c-body\">")
+                    .fill(
+                        TO_PUBLIC,
+                        &[("alias", Arg::Text(alias)), ("hermes", Arg::Text(hermes))],
+                    )
+                    .raw("</p>");
+            }
+        }
+        NumberRole::Orders | NumberRole::Both => {
+            if before.role == NumberRole::Both && to == NumberRole::Orders {
+                html.raw("<p class=\"change-hint\" id=\"c-body\">")
+                    .fill(TO_ORDERS, &[("alias", Arg::Text(alias))])
+                    .raw("</p>");
+            }
+            html.raw("<div class=\"warnings risk\"><p id=\"c-s2\">")
+                .fill(
+                    if to == NumberRole::Both { S4 } else { S2 },
+                    &[("hermes", Arg::Text(hermes))],
+                )
+                .raw("</p></div><p class=\"hint\">")
+                .fill(BRIDGE_HINT, &[("hermes", Arg::Text(hermes))])
+                .raw("</p>");
+        }
+    }
+    html.raw("</div><div class=\"modal-foot\"><form id=\"role-back\" method=\"post\" action=\"/whatsapps/role\">");
     carry(&mut html, alias, typed);
     html.raw("<input type=\"hidden\" name=\"back\" value=\"1\"><button class=\"button primary\" type=\"submit\">")
         .t(k("Go back"))
         .raw("</button></form><span class=\"spacer\"></span><form method=\"post\" action=\"/whatsapps/role\">");
     carry(&mut html, alias, typed);
-    html.raw("<input type=\"hidden\" name=\"confirmed\" value=\"1\"><button class=\"button danger\" id=\"c-go\" type=\"submit\">")
-        .fill(YES_ORDERS, &[("hermes", Arg::Text(hermes))])
-        .raw("</button></form></div></div>");
+    hidden(&mut html, "bound", bound);
+    html.raw("<input type=\"hidden\" name=\"confirmed\" value=\"1\"><button class=\"button danger\" id=\"c-go\" type=\"submit\">");
+    match to {
+        NumberRole::Public => html.t(k("Save")),
+        NumberRole::Orders => html.fill(YES_ORDERS, &[("hermes", Arg::Text(hermes))]),
+        NumberRole::Both => html.fill(YES_BOTH, &[("hermes", Arg::Text(hermes))]),
+    };
+    html.raw("</button></form></div></div>");
     html.raw(view::TAIL);
     html.finish()
 }
@@ -552,6 +836,12 @@ fn carry(html: &mut Html, alias: &str, typed: &Typed) {
     hidden(html, "role", typed.role.as_str());
     hidden(html, "hermes", &typed.hermes);
     hidden(html, "telephones", &typed.telephones);
+    if typed.steps {
+        hidden(html, "steps", "1");
+    }
+    if typed.prefilled {
+        hidden(html, "prefilled", "1");
+    }
 }
 
 // ---------------------------------------------------------------------------- the handlers
@@ -594,6 +884,88 @@ impl Cx<'_> {
         )
     }
 
+    /// The telephones the Hermes tab has for each Hermes, as the start of an empty list. Nothing
+    /// when the list of the number is not empty: it is never refilled.
+    async fn prefill(&self, current: &OrderState) -> Result<Vec<(String, String)>, RepoError> {
+        if !current.phones.is_empty() {
+            return Ok(Vec::new());
+        }
+        let key = self.hub.organization_key(self.organization).await?;
+        let mut found = Vec::new();
+        for line in repo::hermes::list(self.hub.pool(), self.organization, false).await? {
+            let record =
+                repo::orders::get(self.hub.pool(), self.organization, &key, line.hermes.id).await?;
+            if !record.orders_from.is_empty() {
+                found.push((
+                    line.hermes.name.as_str().to_owned(),
+                    record
+                        .orders_from
+                        .iter()
+                        .map(|phone| format!("+{}", phone.digits()))
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                ));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The window that asks: what changes, with the bound of the state it was drawn from.
+    async fn ask(
+        &self,
+        alias: &str,
+        current: &OrderState,
+        typed: &Typed,
+        after_listed: usize,
+        bound: &str,
+    ) -> Result<Response<Body>, RepoError> {
+        let (frame, page) = self.page().await?;
+        let Some(row) = page.rows.iter().find(|row| row.alias == alias) else {
+            return Ok(http::see_other("/whatsapps"));
+        };
+        let names = self.hermes_names().await?;
+        let prefill = self.prefill(current).await?;
+        Ok(http::page(
+            StatusCode::OK,
+            confirm_page(
+                &frame,
+                &page,
+                &Window {
+                    row,
+                    current,
+                    typed,
+                    hermes_names: &names,
+                    prefill: &prefill,
+                    refusal: None,
+                    asking: true,
+                },
+                after_listed,
+                bound,
+            ),
+        ))
+    }
+
+    /// The window of the role drawn from what is saved, with T1 in its refusal block and nothing
+    /// that was typed (decision 0058). A number that is gone goes back to the list.
+    async fn stale(&self, alias: &str) -> Result<Response<Body>, RepoError> {
+        let Ok(alias_parsed) = NumberAlias::parse(alias) else {
+            return Ok(http::see_other("/whatsapps"));
+        };
+        let Some(number) = self.number(&alias_parsed).await? else {
+            return Ok(http::see_other("/whatsapps"));
+        };
+        let state = self.state(number.id).await?;
+        let typed = typed_of(&state, &self.hermes_names().await?);
+        self.show(
+            Refusal::Stale.status(),
+            alias,
+            &state,
+            &typed,
+            Some(&Refusal::Stale),
+        )
+        .await
+    }
+
     /// The window of the role, with what was typed and, when a rule refused, its sentence.
     async fn show(
         &self,
@@ -608,6 +980,7 @@ impl Cx<'_> {
             return Ok(http::see_other("/whatsapps"));
         };
         let names = self.hermes_names().await?;
+        let prefill = self.prefill(current).await?;
         Ok(http::page(
             status,
             window_page(
@@ -618,6 +991,7 @@ impl Cx<'_> {
                     current,
                     typed,
                     hermes_names: &names,
+                    prefill: &prefill,
                     refusal,
                     asking: false,
                 },
@@ -642,6 +1016,8 @@ fn typed_of(state: &OrderState, names: &[String]) -> Typed {
             .map(|phone| format!("+{}", phone.digits()))
             .collect::<Vec<_>>()
             .join("\n"),
+        steps: state.show_steps,
+        prefilled: false,
     }
 }
 
@@ -662,6 +1038,10 @@ async fn open(cx: &Cx<'_>, query: Option<&str>) -> Result<Response<Body>, RepoEr
 }
 
 /// `POST /whatsapps/role`.
+///
+/// Every change of the role asks first, in a window that carries the bound of the state it was
+/// drawn from; only "Show steps" alone is saved at once. The write checks that state again
+/// inside itself.
 async fn save(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoError> {
     let Some(alias) = form
         .field("alias")
@@ -693,6 +1073,12 @@ async fn save(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoErro
             .field("telephones")
             .map(|text| lf_breaks(&text))
             .unwrap_or_default(),
+        steps: form
+            .field("steps")
+            .is_some_and(|value| value.as_str() == "1"),
+        prefilled: form
+            .field("prefilled")
+            .is_some_and(|value| value.as_str() == "1"),
     };
     // "Go back", and the X of the window that asks: the window again, with what was typed.
     if form.field("back").is_some() {
@@ -701,25 +1087,86 @@ async fn save(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoErro
             .await;
     }
     let now = cx.hub.now_ms();
+    let confirmed = form.field("confirmed").is_some();
+    let Some(panel_key) = cx.hub.panel().and_then(|panel| panel.orders_ack()) else {
+        return cx.stale(alias_text).await;
+    };
+    let key = cx.hub.organization_key(cx.organization).await?;
+
+    // Public service: only a number that takes orders has anything to ask about.
     if role == NumberRole::Public {
-        // Public service closes the door: saved at once, and the list goes with it.
         if state.role == NumberRole::Public {
-            return Ok(http::see_other("/whatsapps"));
+            if !typed.steps {
+                return Ok(http::see_other("/whatsapps"));
+            }
+            // "Show steps" on a number that takes no orders: the write refuses it (E30).
+            let written = cx
+                .admin
+                .number_role_set_bound(
+                    cx.hub.vault(),
+                    alias_text,
+                    NumberRole::Public,
+                    None,
+                    &[],
+                    Some(true),
+                    None,
+                    now,
+                )
+                .await;
+            return finish(cx, written, alias_text, &state, &typed).await;
         }
+        let Some(snapshot) =
+            repo::order_number::snapshot(cx.hub.pool(), cx.organization, &key, &alias, None)
+                .await?
+        else {
+            return Ok(http::see_other("/whatsapps"));
+        };
+        let choice: Vec<String> = Vec::new();
+        if !confirmed {
+            let bound = HEXLOWER.encode(&bound_of(
+                panel_key,
+                cx.session,
+                number.id,
+                &snapshot,
+                NumberRole::Public,
+                &choice,
+                false,
+            ));
+            return cx.ask(alias_text, &state, &typed, 0, &bound).await;
+        }
+        let Some(given) = bound_given(form) else {
+            return cx.stale(alias_text).await;
+        };
+        let (session, number_id) = (cx.session, number.id);
+        let basis = move |snapshot: &Snapshot| {
+            is_bound(
+                panel_key,
+                session,
+                number_id,
+                snapshot,
+                NumberRole::Public,
+                &choice,
+                false,
+                &given,
+            )
+        };
         let written = cx
             .admin
-            .number_role_set(
+            .number_role_set_bound(
                 cx.hub.vault(),
                 alias_text,
                 NumberRole::Public,
                 None,
                 &[],
+                None,
+                Some(&basis),
                 now,
             )
             .await;
         return finish(cx, written, alias_text, &state, &typed).await;
     }
-    // Orders: the Hermes, the telephones, then what the hub refuses, then the question.
+
+    // Orders, or both: the Hermes, the telephones, then what the hub refuses, then the question.
     let Some(hermes) = HermesName::parse(&typed.hermes).ok() else {
         return cx
             .show(
@@ -764,48 +1211,100 @@ async fn save(cx: &Cx<'_>, form: &http::Form) -> Result<Response<Body>, RepoErro
     let phones = crate::admin::role::parse_phones(&lines)
         .map(repo::order_number::normalized)
         .unwrap_or_default();
-    let unchanged = state.role == NumberRole::Orders
-        && state.hermes.as_ref() == Some(&hermes)
-        && state.phones.len() == phones.len()
+    let same_list = state.phones.len() == phones.len()
         && state
             .phones
             .iter()
             .zip(&phones)
             .all(|(a, b)| a.digits() == b.digits());
-    if unchanged {
+    let same_but_steps = state.role == role && state.hermes.as_ref() == Some(&hermes) && same_list;
+    // Nothing changed: nothing to do. A confirm of a state that is already the saved one is not
+    // "nothing to do": it was drawn from another state, and the write says so.
+    if same_but_steps && state.show_steps == typed.steps && !confirmed {
         return Ok(http::see_other("/whatsapps"));
     }
-    if form.field("confirmed").is_none() {
-        let (frame, page) = cx.page().await?;
-        let Some(row) = page.rows.iter().find(|row| row.alias == alias_text) else {
-            return Ok(http::see_other("/whatsapps"));
+    let choice = canonical_list(&phones);
+    let Some(snapshot) =
+        repo::order_number::snapshot(cx.hub.pool(), cx.organization, &key, &alias, Some(&hermes))
+            .await?
+    else {
+        return Ok(http::see_other("/whatsapps"));
+    };
+    let fresh_bound = bound_of(
+        panel_key,
+        cx.session,
+        number.id,
+        &snapshot,
+        role,
+        &choice,
+        typed.steps,
+    );
+    // "Show steps" alone asks nothing. It is written only while the state it is bound to is
+    // still the one the form asks for, so that nothing else of the number is written back.
+    if same_but_steps && !confirmed {
+        let unchanged = snapshot.role == role
+            && !snapshot.hermes_removed
+            && snapshot.order_hermes == snapshot.chosen_hermes
+            && snapshot.phones == choice;
+        if !unchanged {
+            return cx.stale(alias_text).await;
+        }
+        let (session, number_id) = (cx.session, number.id);
+        let basis = move |snapshot: &Snapshot| {
+            is_bound(
+                panel_key,
+                session,
+                number_id,
+                snapshot,
+                role,
+                &choice,
+                typed.steps,
+                &fresh_bound,
+            )
         };
-        let names = cx.hermes_names().await?;
-        return Ok(http::page(
-            StatusCode::OK,
-            confirm_page(
-                &frame,
-                &page,
-                &Window {
-                    row,
-                    current: &state,
-                    typed: &typed,
-                    hermes_names: &names,
-                    refusal: None,
-                    asking: true,
-                },
-                phones.len(),
-            ),
-        ));
+        let written = cx
+            .admin
+            .number_role_set_bound(
+                cx.hub.vault(),
+                alias_text,
+                role,
+                Some(hermes.as_str()),
+                &lines,
+                Some(typed.steps),
+                Some(&basis),
+                now,
+            )
+            .await;
+        return finish(cx, written, alias_text, &state, &typed).await;
     }
+    if !confirmed {
+        let bound = HEXLOWER.encode(&fresh_bound);
+        return cx
+            .ask(alias_text, &state, &typed, phones.len(), &bound)
+            .await;
+    }
+    // The confirm is valid only for the state it was drawn from: a missing or malformed bound is
+    // as stale as a different state, and the comparison is made inside the write.
+    let Some(given) = bound_given(form) else {
+        return cx.stale(alias_text).await;
+    };
+    let (session, number_id) = (cx.session, number.id);
+    let steps = typed.steps;
+    let basis = move |snapshot: &Snapshot| {
+        is_bound(
+            panel_key, session, number_id, snapshot, role, &choice, steps, &given,
+        )
+    };
     let written = cx
         .admin
-        .number_role_set(
+        .number_role_set_bound(
             cx.hub.vault(),
             alias_text,
-            NumberRole::Orders,
+            role,
             Some(hermes.as_str()),
             &lines,
+            Some(typed.steps),
+            Some(&basis),
             now,
         )
         .await;
@@ -826,6 +1325,7 @@ async fn finish(
         Ok(_) => Ok(http::see_other_to(&format!(
             "/whatsapps?role_saved={alias}"
         ))),
+        Err(AdminError::RoleStale) => cx.stale(alias).await,
         Err(error) => {
             let refusal = Refusal::of_error(&error);
             cx.show(refusal.status(), alias, state, typed, Some(&refusal))
@@ -857,6 +1357,16 @@ pub(super) async fn saved(
         (NumberRole::Orders, Some(hermes)) => StatusLine {
             kind: StatusKind::Done(Tone::Ok),
             sentence: SAVED_ORDERS,
+            texts: vec![
+                ("alias", alias_text),
+                ("hermes", hermes.as_str().to_owned()),
+                ("n", line.listed.to_string()),
+            ],
+            codes: Vec::new(),
+        },
+        (NumberRole::Both, Some(hermes)) => StatusLine {
+            kind: StatusKind::Done(Tone::Ok),
+            sentence: SAVED_BOTH,
             texts: vec![
                 ("alias", alias_text),
                 ("hermes", hermes.as_str().to_owned()),

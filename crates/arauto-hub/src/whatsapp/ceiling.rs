@@ -27,12 +27,31 @@ use uuid::Uuid;
 /// How many pairs are kept before the ones that are idle are dropped.
 const PAIRS_BEFORE_PRUNE: usize = 4_096;
 
+/// How many of the places of the window the steps of an order run may hold: the answers of the
+/// Hermes keep the rest (decision 0059).
+pub const STEP_PLACES: usize = 10;
+
+/// How many edits of the messages of steps a Hermes may make on a number in any window. An edit
+/// is not a sending: it has a limit of its own.
+pub const EDITS_PER_WINDOW: usize = 20;
+
+/// What each Hermes used on each number.
+#[derive(Debug, Default)]
+struct Used {
+    /// The sendings of every kind, the steps among them.
+    sends: HashMap<(Uuid, Uuid), VecDeque<i64>>,
+    /// The sendings that were the first line of a message of steps.
+    steps: HashMap<(Uuid, Uuid), VecDeque<i64>>,
+    /// The edits of messages of steps.
+    edits: HashMap<(Uuid, Uuid), VecDeque<i64>>,
+}
+
 /// The count of sendings of each Hermes on each number.
 #[derive(Debug)]
 pub struct SendCeiling {
     per_window: usize,
     window_ms: i64,
-    used: Mutex<HashMap<(Uuid, Uuid), VecDeque<i64>>>,
+    used: Mutex<Used>,
 }
 
 impl SendCeiling {
@@ -42,8 +61,59 @@ impl SendCeiling {
         Self {
             per_window: usize::try_from(per_window).unwrap_or(usize::MAX),
             window_ms: window_ms.max(1),
-            used: Mutex::new(HashMap::new()),
+            used: Mutex::new(Used::default()),
         }
+    }
+
+    /// Takes a place for the first line of a message of steps: one of the 20 of the window, and
+    /// one of the [`STEP_PLACES`] the steps may hold, both in one operation under the lock. No
+    /// place: the line is dropped. The answers of the Hermes keep 10 places.
+    pub fn take_step(&self, hermes: Uuid, number: Uuid, now: i64) -> bool {
+        let mut used = self.used.lock().unwrap_or_else(PoisonError::into_inner);
+        let window = self.window_ms;
+        let used = &mut *used;
+        for times in [
+            used.sends.entry((hermes, number)).or_default(),
+            used.steps.entry((hermes, number)).or_default(),
+        ] {
+            while times
+                .front()
+                .is_some_and(|first| now.saturating_sub(*first) >= window)
+            {
+                times.pop_front();
+            }
+        }
+        let all = used.sends.get(&(hermes, number)).map_or(0, VecDeque::len);
+        let steps = used.steps.get(&(hermes, number)).map_or(0, VecDeque::len);
+        if all >= self.per_window || steps >= STEP_PLACES {
+            return false;
+        }
+        used.sends
+            .entry((hermes, number))
+            .or_default()
+            .push_back(now);
+        used.steps
+            .entry((hermes, number))
+            .or_default()
+            .push_back(now);
+        true
+    }
+
+    /// Takes a place for one edit of a message of steps, in the window of the edits.
+    pub fn take_edit(&self, hermes: Uuid, number: Uuid, now: i64) -> bool {
+        let mut used = self.used.lock().unwrap_or_else(PoisonError::into_inner);
+        let times = used.edits.entry((hermes, number)).or_default();
+        while times
+            .front()
+            .is_some_and(|first| now.saturating_sub(*first) >= self.window_ms)
+        {
+            times.pop_front();
+        }
+        if times.len() >= EDITS_PER_WINDOW {
+            return false;
+        }
+        times.push_back(now);
+        true
     }
 
     /// Takes a place for one sending of `hermes` on `number` at `now`.
@@ -53,15 +123,26 @@ impl SendCeiling {
     pub fn take(&self, hermes: Uuid, number: Uuid, now: i64) -> Result<(), RetryAfter> {
         // Plain numbers: a panic elsewhere leaves them usable.
         let mut used = self.used.lock().unwrap_or_else(PoisonError::into_inner);
-        if used.len() > PAIRS_BEFORE_PRUNE {
+        if used.sends.len() > PAIRS_BEFORE_PRUNE {
             let window = self.window_ms;
-            used.retain(|_, times| {
+            used.sends.retain(|_, times| {
+                times
+                    .back()
+                    .is_some_and(|last| now.saturating_sub(*last) < window)
+            });
+            let Used {
+                sends,
+                steps,
+                edits,
+            } = &mut *used;
+            steps.retain(|pair, _| sends.contains_key(pair));
+            edits.retain(|_, times| {
                 times
                     .back()
                     .is_some_and(|last| now.saturating_sub(*last) < window)
             });
         }
-        let times = used.entry((hermes, number)).or_default();
+        let times = used.sends.entry((hermes, number)).or_default();
         // A sending leaves the window `window_ms` after it was made. A clock that went back
         // keeps them in: the limit never opens because of it.
         while times
@@ -109,6 +190,52 @@ mod tests {
         // Refusals do not count: at 61 s the second one left, and there is one place.
         assert!(ceiling.take(hermes, number, 61_000).is_ok());
         assert!(ceiling.take(hermes, number, 61_000).is_err());
+    }
+
+    #[test]
+    fn steps_hold_ten_of_the_twenty_places_and_edits_have_a_limit_of_their_own() {
+        let ceiling = SendCeiling::new(20, MINUTE);
+        let (hermes, number) = (Uuid::new_v4(), Uuid::new_v4());
+        for second in 0..10 {
+            assert!(
+                ceiling.take_step(hermes, number, second * 1_000),
+                "{second}"
+            );
+        }
+        // The eleventh is refused by the steps' own ceiling, though 10 places of the 20 are free.
+        assert!(!ceiling.take_step(hermes, number, 11_000));
+        // The answers keep their 10 places, and then the 11th meets the send limit.
+        for _ in 0..10 {
+            assert!(ceiling.take(hermes, number, 12_000).is_ok());
+        }
+        assert!(ceiling.take(hermes, number, 12_000).is_err());
+        // The first step leaves the window at 60 s.
+        assert!(!ceiling.take_step(hermes, number, 59_999));
+        // Edits: 20 in a window, never counted in the 20 sendings.
+        for n in 0..20 {
+            assert!(ceiling.take_edit(hermes, number, 100_000 + n), "{n}");
+        }
+        assert!(!ceiling.take_edit(hermes, number, 100_100));
+        assert!(ceiling.take_edit(hermes, number, 160_000));
+        assert!(ceiling.take(hermes, number, 100_000).is_ok());
+    }
+
+    #[test]
+    fn of_many_steps_at_the_same_time_exactly_ten_go_through() {
+        let ceiling = Arc::new(SendCeiling::new(20, MINUTE));
+        let (hermes, number) = (Uuid::new_v4(), Uuid::new_v4());
+        let threads: Vec<_> = (0..64)
+            .map(|_| {
+                let ceiling = Arc::clone(&ceiling);
+                std::thread::spawn(move || ceiling.take_step(hermes, number, 5_000))
+            })
+            .collect();
+        let passed = threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .filter(|passed| *passed)
+            .count();
+        assert_eq!(passed, 10);
     }
 
     #[test]
@@ -164,7 +291,30 @@ mod tests {
         let busy = Uuid::new_v4();
         assert!(ceiling.take(busy, number, MINUTE).is_ok());
         assert!(ceiling.take(Uuid::new_v4(), number, 2 * MINUTE).is_ok());
-        let kept = ceiling.used.lock().unwrap().len();
+        let kept = ceiling.used.lock().unwrap().sends.len();
         assert!(kept <= 3, "{kept}");
+    }
+
+    #[test]
+    fn of_many_edits_at_the_same_time_twenty_go_through_for_each_hermes_and_number() {
+        let ceiling = Arc::new(SendCeiling::new(20, MINUTE));
+        let pairs = [
+            (Uuid::new_v4(), Uuid::new_v4()),
+            (Uuid::new_v4(), Uuid::new_v4()),
+        ];
+        for (hermes, number) in pairs {
+            let threads: Vec<_> = (0..64)
+                .map(|_| {
+                    let ceiling = Arc::clone(&ceiling);
+                    std::thread::spawn(move || ceiling.take_edit(hermes, number, 5_000))
+                })
+                .collect();
+            let passed = threads
+                .into_iter()
+                .map(|thread| thread.join().unwrap())
+                .filter(|passed| *passed)
+                .count();
+            assert_eq!(passed, EDITS_PER_WINDOW);
+        }
     }
 }

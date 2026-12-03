@@ -185,6 +185,9 @@ pub(crate) async fn serve(mut link: Link, session: Session, around: Around<'_>) 
         flight: Arc::clone(&flight),
     };
     let notice_calls = calls.clone();
+    // The runs of the order notices of this session that are followed (decision 0059): they end
+    // with the session.
+    let steps = Arc::new(crate::steps::Steps::new(link.handle()));
     let _ = around.news.send(News::Session(Live {
         calls,
         session: session.clone(),
@@ -234,10 +237,11 @@ pub(crate) async fn serve(mut link: Link, session: Session, around: Around<'_>) 
                     let settings = Arc::clone(&around.saving.settings);
                     let calls = notice_calls.clone();
                     let agreed = around.agreed;
+                    let steps = Arc::clone(&steps);
                     tokio::spawn(async move {
                         let outcome = settings
                             .waker
-                            .handle(&home, &notice, &settings, &calls, agreed)
+                            .handle_with_steps(&home, &notice, &settings, &calls, agreed, &steps)
                             .await;
                         let ack = Message::NoticeAck(NoticeAck {
                             id: notice.id,
@@ -274,6 +278,7 @@ pub(crate) async fn serve(mut link: Link, session: Session, around: Around<'_>) 
         }
     };
     flight.close();
+    steps.cancel_all();
     if let Some(asker) = leaving.take() {
         let _ = asker.send(None);
     }

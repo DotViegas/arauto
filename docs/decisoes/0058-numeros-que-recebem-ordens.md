@@ -7,8 +7,9 @@ para comandos e para atendimento ao público. Precisa ter um desenho bem definid
 team's architect; the fixed sentences S1 to S3, R1 and R2 approved by him word for word on 30/11/2026.
 **Built on 01/12/2026** and covered by automatic tests against a fake engine and a fake Hermes (section
 "What exists today"). One rehearsal on a throwaway Hermes v0.22.5 with a scripted model and a fake
-engine (01/12/2026, [referencia/hermes-fatos.md](../../referencia/hermes-fatos.md)); **not tried on a
-real model, a real Hermes in use or a real WhatsApp**.
+engine (01/12/2026, [referencia/hermes-fatos.md](../../referencia/hermes-fatos.md)). **Orders alone
+was tried on 01/12/2026, in real use, on one real Hermes and a real WhatsApp; both uses, only against
+a fake engine** (change of 01/12/2026, at the end).
 
 ## Why it exists
 
@@ -107,9 +108,9 @@ conversation of their own, with the Hermes's own memory.
 
 ## What exists today (fact, code of 01/12/2026)
 
-Built in one update, covered by automatic tests against a fake engine and a fake Hermes. **Not tried
-on a real Hermes or a real WhatsApp**, and the panel was not tried by the maintainer on a real
-installation.
+Built in one update, covered by automatic tests against a fake engine and a fake Hermes. Orders
+alone was tried on 01/12/2026, in real use, on one real Hermes and a real WhatsApp; what that test
+did not run (the removal of a number among it) stays tried only against the fakes.
 
 - **Data.** Migration 0029: `number.role` (`public` or `orders`, default `public`: every number that
   exists keeps today's behaviour), `number.order_hermes_id` (set to nothing when the Hermes is
@@ -154,6 +155,15 @@ installation.
   command that the design does not list ("Orders: no Hermes" and its own R2 and 0051 sentences, the
   grant refusal, "Choose the Hermes", "At most 16").
 
+**Both uses and the three rules of this update (fact, code; automatic tests against a
+fake engine, a fake Meta and a fake Hermes; not tried on a real Hermes or a real WhatsApp).**
+Migration 0030 adds the role `both` and the columns `notice.held`, `notice.sent_by_hub` and, for the
+steps of [0059](0059-passos-nas-conversas-de-ordens.md), `number.show_steps` and `sent_message.kind`;
+no existing row is rewritten. The command takes `public|orders|both`. The panel has the third choice,
+the prefill from the Hermes tab, sentence S4, a confirm for every change of role and the refusal of a
+confirm that is out of date. The new sentences of the panel are in 9 languages
+([07](../07-telas.md)).
+
 ## What is not guaranteed
 
 - S1 is a reminder to an AI, not a control: the Hermes may obey text a listed person forwards or
@@ -171,9 +181,9 @@ installation.
 - A person removed from the list stays in the Hermes's memory and history.
 - Orders depend on WAHA: WhatsApp may restrict or log out an unofficial client, and then no order
   arrives until the number is paired again.
-- Only one rehearsal was made, on a throwaway Hermes v0.22.5 with a scripted model and a fake engine
-  (S1 reached the model byte for byte; see `referencia/hermes-fatos.md`, N52 to N55). Nothing was
-  tried with a real model, a Hermes in use or a real WhatsApp.
+- One rehearsal was made on a throwaway Hermes v0.22.5 with a scripted model and a fake engine (S1
+  reached the model byte for byte; see `referencia/hermes-fatos.md`, N52 to N55), and orders alone
+  was tried in real use on one real Hermes and a real WhatsApp (01/12/2026). Both uses were not.
 
 ## Alternatives considered
 
@@ -198,3 +208,17 @@ Dated changes of [0005](0005-comando-e-dado-sao-separados.md),
 (decided, at the maintainer's request), a dated note on 0051, and docs [04](../04-seguranca-conexao.md)
 (C8 and section 6 item 24; his approval), 03, 05, 06, 07, 08, 09, 10, 11, 14 and the glossary. Protocol 5;
 a minor bump of the connector build ([0053](0053-a-reconexao-diz-o-motivo.md)).
+
+## Change of 01/12/2026 (both uses)
+
+Asked by the maintainer on 01/12/2026 ("Um mesmo numero pode atender ao publico e receber comandos. Poderia refazer o desenho para suprir essa demanda?"). Both uses are his request; the details (the list filled in once from the record, one Hermes per number, a telephone not known is data) were proposed by the team and accepted by him. **Orders alone was tried on 01/12/2026, in real use, on one real Hermes and a real WhatsApp; both uses, only against a fake engine.** This replaces "not tried on a real model, a real Hermes in use or a real WhatsApp" in the status line, which stays "proposal". Item 1: a number of WAHA has one of three roles: `public`, `orders` or `both`. Items 2, 3 and 5 to 10 hold for `both` as for `orders`, with S4 in place of S2. Item 4: on `both`, a message that is not from a listed telephone, or whose telephone is not known, is data, as on a public number; a listed person whose telephone is known is an order, waits (older connector) or wakes nobody (the Hermes lacks read, send or be woken), and is never data. If the engine fails, the notice is tried again five times and is then data. A group follows the line of its chat and is never an order. With its Hermes removed, the number wakes nobody. `orders` does not change.
+
+When the admin first sets `both` and the list is empty, the panel fills the window with the telephones of the Hermes's record ([0051](0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)); nothing is written before the confirm, and the two lists are separate from then on. Item 8 gains the reasons `record` and `hidden_data`, and the ordinary event `whatsapp.order_chat_not_woken` (`matched`, `hidden_data`), each under its own once-an-hour limit.
+
+The alternatives "One number, two roles" and "A data wake for unlisted people", recorded as rejected, are now accepted on `both`, as the maintainer asked; the risk of a wrong entry is said in S4, approved by him word for word on 01/12/2026:
+
+> Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.
+
+Three rules, asked by the maintainer ("Corrigir junto da T32 e T33"), proposed by the team and accepted by him on 01/12/2026. (a) Item 3: two telephones are one person only when their canonical form ([0054](0054-uma-sessao-do-hermes-por-contato.md)) is the same, on saving and on delivery; a list already saved is judged by this rule, with no new save. The list keeps one digest per telephone, and the telephone found is opened and compared at delivery. When a chat has identifiers that may be of different people, its messages are not orders. (b) An order comes from a person, never from a Hermes: while a number of the hub is on the list of a number that takes orders, every Hermes is refused writing from it in the chat with that number, with the answers of [0051](0051-quem-da-ordens-a-um-hermes-no-whatsapp.md) (AR-705, AR-712); between two numbers that take orders and list each other, on both sides. A message Arauto knows a Hermes sent is never an order, nor is a message from the telephone of a number of the hub, in any form Arauto matches, up to two minutes after that telephone was listed. On both roles it wakes nobody, and neither does a notice that also holds such a message (`not_listed`); the messages stay readable. After that, the person who writes by hand from that WhatsApp gives orders. (c) The confirm window is valid only for the state it was drawn from: the number, its role, its Hermes, its list and "Show steps". If one of them changed, nothing is written. It is checked inside the write.
+
+Not guaranteed: one Hermes has one memory and the same tools for the public and for the orders; a listed person whose telephone WhatsApp does not tell is served as public.

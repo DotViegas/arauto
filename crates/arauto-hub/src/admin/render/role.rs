@@ -20,6 +20,17 @@ pub fn risk_sentence(hermes: &str) -> String {
     )
 }
 
+/// S4, the risk sentence of a number with both uses, word for word as the user approved it.
+#[must_use]
+pub fn risk_sentence_both(hermes: &str) -> String {
+    format!(
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts \
+         on it with the tools it has. Everyone else who writes to this number is served by the \
+         same Hermes, as the public. A wrong telephone gives orders to a stranger. Only \
+         {hermes} can use this number while it takes orders."
+    )
+}
+
 /// One line that says what the number is for, and how many telephones give orders.
 fn summary(alias: &str, state: &OrderState) -> String {
     match (state.role, &state.hermes) {
@@ -38,11 +49,46 @@ fn summary(alias: &str, state: &OrderState) -> String {
                 }
             )
         }
+        (NumberRole::Both, Some(hermes)) => {
+            let listed = state.phones.len();
+            format!(
+                "{alias}: public service and orders for {hermes}. Telephones on the list: \
+                 {listed}.{}\n",
+                if listed == 0 {
+                    " With an empty list nothing on this number is an order."
+                } else {
+                    ""
+                }
+            )
+        }
+        (NumberRole::Both, None) => format!(
+            "{alias}: public service and orders, but its Hermes is gone: nobody is woken there. \
+             To choose another, first set it to public service with `arauto-hub admin number \
+             role {alias} public`: its list is cleared.\n"
+        ),
         (NumberRole::Orders, None) => format!(
             "{alias}: takes orders, but its Hermes is gone: nothing on this number is an order. \
              Choose a Hermes with `arauto-hub admin number role {alias} orders --hermes NAME`.\n"
         ),
     }
+}
+
+/// `admin number steps ALIAS [on|off]`, shown or changed.
+#[must_use]
+pub fn steps(result: &crate::admin::role::StepsResult) -> Report {
+    let mut text = String::new();
+    if result.asked && !result.written {
+        text.push_str("Nothing changed: the number was already so.\n");
+    } else if result.written {
+        text.push_str("Recorded.\n");
+    }
+    let alias = &result.alias;
+    if result.on {
+        text.push_str(&format!("{alias}: steps are shown in the order chats.\n"));
+    } else {
+        text.push_str(&format!("{alias}: steps are not shown.\n"));
+    }
+    Report::done(text)
 }
 
 /// `admin number role ALIAS ...`, shown or changed. `asked` says that a role was given.
@@ -56,10 +102,14 @@ pub fn role(outcome: &RoleOutcome, asked: bool) -> Report {
     }
     text.push_str(&summary(&outcome.alias, &outcome.after));
     if outcome.written
-        && outcome.after.role == NumberRole::Orders
+        && outcome.after.role.takes_orders()
         && let Some(hermes) = &outcome.after.hermes
     {
-        text.push_str(&risk_sentence(hermes.as_str()));
+        if outcome.after.role == NumberRole::Both {
+            text.push_str(&risk_sentence_both(hermes.as_str()));
+        } else {
+            text.push_str(&risk_sentence(hermes.as_str()));
+        }
         text.push('\n');
         text.push_str(&format!(
             "If {hermes} also has its own WhatsApp link on this number, turn it off: every \
@@ -67,7 +117,17 @@ pub fn role(outcome: &RoleOutcome, asked: bool) -> Report {
         ));
     }
     if outcome.written
-        && outcome.before.role == NumberRole::Orders
+        && outcome.before.role == NumberRole::Both
+        && outcome.after.role == NumberRole::Orders
+    {
+        let alias = &outcome.alias;
+        text.push_str(&format!(
+            "From now on only the telephones on the list are answered on {alias}. Anyone else \
+             gets no reply and wakes nobody.\n"
+        ));
+    }
+    if outcome.written
+        && outcome.before.role.takes_orders()
         && outcome.after.role == NumberRole::Public
     {
         let alias = &outcome.alias;
@@ -96,6 +156,7 @@ mod tests {
             role,
             hermes: hermes.map(|name| HermesName::parse(name).unwrap()),
             phones: phones.iter().map(|p| Phone::parse(p).unwrap()).collect(),
+            show_steps: false,
         }
     }
 

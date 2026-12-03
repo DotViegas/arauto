@@ -63,3 +63,9 @@ instructions come first. Arauto does not check what the Hermes did. Not tried on
 
 The consequence "Arauto is never a command channel" now reads: "Arauto is a command channel only on
 a number the admin gave the role of orders, and only for the telephones listed there."
+
+## Change of 01/12/2026 (decision 0058, changed)
+
+At the maintainer's request of 01/12/2026 (quoted in [0058](0058-numeros-que-recebem-ordens.md)). Wording approved by him on 01/12/2026.
+
+A number of the hub on WAHA may also have the role "public service and orders for {hermes}". On it, a message from a telephone the admin listed for that number, in that person's own chat, is an order, as on an order number; everything else that comes in through it is data, as on a public number. A message whose telephone is not known is data, never an order. On a number that takes orders, alone or besides public service, a message Arauto knows a Hermes sent, or one from the telephone of a number of the hub, in any form Arauto matches, up to two minutes after that telephone was listed, is not an order and wakes nobody, and neither does a message that waits with it in the same notice; they stay readable as data (rule proposed by the team for the maintainer's request "Corrigir junto da T32 e T33"; this sentence approved by him on 01/12/2026). A number that is the own WhatsApp of a Hermes, or that gives orders to one, can never have this role. The consequence now reads: "Arauto is a command channel only on a number the admin set to take orders, and only for the telephones listed there." Nothing else in this decision is reopened.

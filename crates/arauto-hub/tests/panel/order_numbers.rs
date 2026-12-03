@@ -101,11 +101,9 @@ async fn every_number_shows_public_service_and_the_actions_window_offers_the_rol
         .find("/whatsapps/orders?alias=line-2")
         .expect("the Orders action");
     assert!(role < orders, "Role comes first: {actions}");
-    assert!(
-        actions.contains(
-            "Public service for anyone, or orders for one Hermes from listed telephones."
-        )
-    );
+    assert!(actions.contains(
+        "Public service for anyone, orders for one Hermes from listed telephones, or both."
+    ));
 }
 
 #[tokio::test]
@@ -149,7 +147,7 @@ async fn orders_ask_first_with_the_risk_sentence_then_save_and_the_line_says_how
     let saved = rig
         .post(
             "/whatsapps/role",
-            &form("line-2", "orders", &hermes, &list, "&confirmed=1"),
+            &form("line-2", "orders", &hermes, &list, &confirmation(&text)),
         )
         .await;
     assert_eq!(saved.status, 303, "{}", saved.text());
@@ -179,6 +177,16 @@ async fn orders_ask_first_with_the_risk_sentence_then_save_and_the_line_says_how
         "{actions}"
     );
     assert!(!actions.contains("m=14"), "{actions}");
+}
+
+/// The fields that confirm what the window that asks showed: the confirmation and its bound.
+fn confirmation(page: &str) -> String {
+    let start = page
+        .find("name=\"bound\" value=\"")
+        .map(|at| at + "name=\"bound\" value=\"".len())
+        .expect("the window that asks carries its bound");
+    let length = page[start..].find('"').expect("the end of the value");
+    format!("&confirmed=1&bound={}", &page[start..start + length])
 }
 
 /// The value of the hidden field `telephones` of the window that asks, as the browser sends it
@@ -217,7 +225,10 @@ async fn a_list_typed_one_per_line_survives_the_window_that_asks_whatever_the_li
 
         // The answer: what the page carried goes back, and the whole list is written.
         let saved = rig
-            .post("/whatsapps/role", &body(&carried, "&confirmed=1"))
+            .post(
+                "/whatsapps/role",
+                &body(&carried, &confirmation(&asked.text())),
+            )
             .await;
         assert_eq!(saved.status, 303, "{name}: {}", saved.text());
         assert_eq!(
@@ -408,10 +419,17 @@ async fn the_move_chooser_shows_an_order_number_with_r2_and_the_move_check_refus
 async fn orders_to_public_clears_the_list_at_once_and_says_so() {
     let (rig, hermes) = ready().await;
     let list = [plus(101), plus(102)];
+    let asked = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "orders", &hermes, &list, ""),
+        )
+        .await
+        .text();
     let saved = rig
         .post(
             "/whatsapps/role",
-            &form("line-2", "orders", &hermes, &list, "&confirmed=1"),
+            &form("line-2", "orders", &hermes, &list, &confirmation(&asked)),
         )
         .await;
     assert_eq!(saved.status, 303);
@@ -429,11 +447,29 @@ async fn orders_to_public_clears_the_list_at_once_and_says_so() {
         )),
         "{window}"
     );
-    // Public service is saved at once, with no question.
-    let done = rig
+    // Public service asks first: the number, what changes and the sentence of what Public does.
+    // Nothing is written before the answer.
+    let asked = rig
         .post(
             "/whatsapps/role",
             &form("line-2", "public", &hermes, &list, ""),
+        )
+        .await;
+    assert_eq!(asked.status, 200, "{}", asked.text());
+    let asked_text = asked.text();
+    assert!(asked_text.contains("none yet"), "{asked_text}");
+    assert!(asked_text.contains("id=\"c-body\""), "{asked_text}");
+    assert_eq!(role_of(&rig, "line-2").await, ("orders".to_owned(), 2));
+    let done = rig
+        .post(
+            "/whatsapps/role",
+            &form(
+                "line-2",
+                "public",
+                &hermes,
+                &list,
+                &confirmation(&asked_text),
+            ),
         )
         .await;
     assert_eq!(done.status, 303, "{}", done.text());
@@ -466,8 +502,17 @@ async fn the_role_window_and_the_question_speak_the_nine_languages() {
             .await;
         assert_eq!(asked.status, 200, "{tag}: {}", asked.text());
         let text = asked.text();
+        // The hints the script of the window rewrites carry their template in an attribute.
+        let mut shown = String::new();
+        let mut rest = text.as_str();
+        while let Some(at) = rest.find("data-say=\"") {
+            shown.push_str(&rest[..at]);
+            let after = &rest[at + "data-say=\"".len()..];
+            rest = after.find('"').map_or("", |end| &after[end + 1..]);
+        }
+        shown.push_str(rest);
         assert!(
-            !text.contains("{hermes}") && !text.contains("{alias}"),
+            !shown.contains("{hermes}") && !shown.contains("{alias}"),
             "{tag}: a placeholder is left"
         );
         assert!(text.contains(&hermes), "{tag}");
@@ -492,4 +537,371 @@ async fn the_role_window_and_the_question_speak_the_nine_languages() {
     let _ = NumberAlias::parse("line-2").unwrap();
     let _ = NumberRole::Public;
     let _ = R1;
+}
+
+// ------------------------------------------------------------------------------ both uses
+
+async fn steps_of(rig: &Rig) -> bool {
+    sqlx::query_scalar("SELECT show_steps FROM number WHERE alias = 'line-2'")
+        .fetch_one(rig.world.hub().pool())
+        .await
+        .unwrap()
+}
+
+/// Sets `line-2` to both uses with `list`, through the window and its question.
+async fn make_both(rig: &Rig, hermes: &str, list: &[String]) {
+    let asked = rig
+        .post("/whatsapps/role", &form("line-2", "both", hermes, list, ""))
+        .await
+        .text();
+    let saved = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "both", hermes, list, &confirmation(&asked)),
+        )
+        .await;
+    assert_eq!(saved.status, 303, "{}", saved.text());
+}
+
+#[tokio::test]
+async fn both_uses_ask_with_the_risk_sentence_s4_and_the_saved_line_says_it() {
+    let (rig, hermes) = ready().await;
+    let list = [plus(101), plus(102)];
+    let asked = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "both", &hermes, &list, "&steps=1"),
+        )
+        .await;
+    assert_eq!(asked.status, 200, "{}", asked.text());
+    let text = asked.text();
+    assert!(
+        text.contains(&format!(
+            "Make line-2 serve the public and take orders for {hermes}?"
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "Yes, serve the public and take orders for {hermes}"
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders."
+        )),
+        "{text}"
+    );
+    assert_eq!(role_of(&rig, "line-2").await, ("public".to_owned(), 0));
+    let saved = rig
+        .post(
+            "/whatsapps/role",
+            &form(
+                "line-2",
+                "both",
+                &hermes,
+                &list,
+                &format!("&steps=1{}", confirmation(&text)),
+            ),
+        )
+        .await;
+    assert_eq!(saved.status, 303, "{}", saved.text());
+    assert_eq!(role_of(&rig, "line-2").await, ("both".to_owned(), 2));
+    assert!(steps_of(&rig).await, "the steps were saved with the role");
+    let after = rig.get(saved.header("location").unwrap()).await.text();
+    assert!(
+        after.contains(&format!(
+            "Saved. line-2 serves the public and takes orders for {hermes}. Telephones on the list: 2."
+        )),
+        "{after}"
+    );
+    assert!(after.contains("Shows steps"), "{after}");
+    // "Show steps" alone asks nothing: it is saved at once and audited.
+    let off = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "both", &hermes, &list, ""),
+        )
+        .await;
+    assert_eq!(off.status, 303, "{}", off.text());
+    assert!(!steps_of(&rig).await);
+    let audited: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM audit WHERE action = 'number.steps_changed'")
+            .fetch_one(rig.world.hub().pool())
+            .await
+            .unwrap();
+    assert_eq!(audited, 2);
+}
+
+#[tokio::test]
+async fn both_to_orders_and_both_to_public_ask_with_what_changes() {
+    let (rig, hermes) = ready().await;
+    let list = [plus(101), plus(102)];
+    make_both(&rig, &hermes, &list).await;
+    // Both to orders only.
+    let asked = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "orders", &hermes, &list, ""),
+        )
+        .await;
+    let text = asked.text();
+    assert_eq!(asked.status, 200, "{text}");
+    assert!(
+        text.contains("From now on only the telephones on the list are answered on line-2. Anyone else gets no reply and wakes nobody."),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("Yes, take orders for {hermes}")),
+        "{text}"
+    );
+    // Both to public: the facts and the sentence, then "Save".
+    let asked = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "public", &hermes, &list, ""),
+        )
+        .await;
+    let text = asked.text();
+    assert_eq!(asked.status, 200, "{text}");
+    assert!(text.contains("Role of line-2"), "{text}");
+    assert!(text.contains("none yet"), "{text}");
+    assert_eq!(role_of(&rig, "line-2").await, ("both".to_owned(), 2));
+}
+
+#[tokio::test]
+async fn steps_on_a_number_that_takes_no_orders_are_refused_and_nothing_is_written() {
+    let (rig, hermes) = ready().await;
+    let refused = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "public", &hermes, &[], "&steps=1"),
+        )
+        .await;
+    assert_eq!(refused.status, 409, "{}", refused.text());
+    assert!(
+        refused
+            .text()
+            .contains("Only a number that takes orders can show steps. Nothing was changed."),
+        "{}",
+        refused.text()
+    );
+    assert_eq!(role_of(&rig, "line-2").await, ("public".to_owned(), 0));
+}
+
+#[tokio::test]
+async fn another_hermes_on_a_number_that_takes_orders_is_refused_before_any_confirm() {
+    let (rig, hermes) = ready().await;
+    let list = [plus(101)];
+    make_both(&rig, &hermes, &list).await;
+    let other = rig.world.fixture.approved().await.0;
+    for role in ["both", "orders"] {
+        let refused = rig
+            .post("/whatsapps/role", &form("line-2", role, &other, &list, ""))
+            .await;
+        assert_eq!(refused.status, 409, "{}", refused.text());
+        let text = refused.text();
+        assert!(text.contains("Refused"), "{text}");
+        // What the chosen Hermes lacks, not that the Hermes of the number has access.
+        assert!(
+            text.contains(&format!(
+                "{other} needs Read, Send and Be woken on line-2 to take orders there. Missing: Read, Send, Be woken. Nothing was changed."
+            )),
+            "{text}"
+        );
+        assert!(!text.contains("also has access"), "{text}");
+        assert!(!text.contains("name=\"confirmed\""), "no confirm: {text}");
+        assert_eq!(role_of(&rig, "line-2").await, ("both".to_owned(), 1));
+    }
+}
+
+#[tokio::test]
+async fn the_question_to_public_names_no_hermes_when_the_one_of_the_number_is_gone() {
+    for (role, said) in [
+        ("orders", "Orders: no Hermes"),
+        ("both", "Public service and orders: no Hermes"),
+    ] {
+        let (rig, hermes) = ready().await;
+        let list = [plus(101)];
+        let asked = rig
+            .post("/whatsapps/role", &form("line-2", role, &hermes, &list, ""))
+            .await
+            .text();
+        let saved = rig
+            .post(
+                "/whatsapps/role",
+                &form("line-2", role, &hermes, &list, &confirmation(&asked)),
+            )
+            .await;
+        assert_eq!(saved.status, 303, "{}", saved.text());
+        rig.world
+            .fixture
+            .admin
+            .hermes_remove(&hermes, rig.world.now())
+            .await
+            .unwrap();
+        let text = rig
+            .post(
+                "/whatsapps/role",
+                &form("line-2", "public", &hermes, &list, ""),
+            )
+            .await
+            .text();
+        assert!(
+            text.contains(&format!("<dd>{said}<span class=\"arrow\">")),
+            "{text}"
+        );
+    }
+}
+
+/// Save stays off while the window says what is saved: the script is given what that is, and
+/// reads it.
+#[tokio::test]
+async fn the_role_window_gives_the_script_what_is_saved() {
+    let (rig, hermes) = ready().await;
+    let list = [plus(101), plus(102)];
+    make_both(&rig, &hermes, &list).await;
+    let window = rig.get("/whatsapps/role?alias=line-2").await.text();
+    assert!(
+        window.contains(&format!(
+            "data-cur=\"both\" data-official=\"0\" data-cur-hermes=\"{hermes}\" data-cur-steps=\"0\" data-cur-list=\"{}\n{}\"",
+            plus(101),
+            plus(102)
+        )),
+        "{window}"
+    );
+    let script = rig.get("/assets/panel.js").await.text();
+    for name in ["data-cur-hermes", "data-cur-steps", "data-cur-list"] {
+        assert!(script.contains(name), "{name}");
+    }
+    assert!(script.contains("steps.addEventListener('change', update)"));
+}
+
+#[tokio::test]
+async fn the_window_offers_the_telephones_of_the_hermes_tab_only_on_an_empty_list() {
+    use arauto_hub::admin::orders::OrdersEdit;
+    let (rig, hermes) = ready().await;
+    // The record of the Hermes names two telephones that give it orders.
+    let edit = OrdersEdit {
+        takes_orders_on: Some(Some(plus(900))),
+        self_chat: false,
+        orders_from: Some(vec![plus(111), plus(112)]),
+        outside_whatsapp: false,
+    };
+    rig.world
+        .fixture
+        .admin
+        .hermes_orders_set(&rig.world.vault, &hermes, &edit, rig.world.now())
+        .await
+        .unwrap();
+    let window = rig.get("/whatsapps/role?alias=line-2").await.text();
+    assert!(
+        window.contains(&format!("data-prefill=\"{}", plus(111))),
+        "{window}"
+    );
+    // Opening the window writes nothing.
+    assert_eq!(role_of(&rig, "line-2").await, ("public".to_owned(), 0));
+    // A saved list is never refilled: once the number has one, the offer is gone.
+    make_both(&rig, &hermes, &[plus(101)]).await;
+    let again = rig.get("/whatsapps/role?alias=line-2").await.text();
+    assert!(!again.contains("data-prefill"), "{again}");
+}
+
+#[tokio::test]
+async fn a_waha_number_offers_the_three_roles() {
+    let (rig, _hermes) = ready().await;
+    let page = rig.get("/whatsapps/role?alias=line-2").await.text();
+    for value in ["public", "orders", "both"] {
+        assert!(
+            page.contains(&format!("name=\"role\" value=\"{value}\"")),
+            "{page}"
+        );
+    }
+    assert!(
+        !page.contains("disabled aria-describedby=\"r-r1\""),
+        "{page}"
+    );
+}
+
+/// A connector older than the option "Show steps" is told so on the page of the Hermes, with
+/// the approved sentence; orders go on as before.
+#[tokio::test]
+async fn a_connector_older_than_the_steps_gets_the_hint_to_reconnect() {
+    use arauto_testkit::device::Faults;
+    let rig = rig().await;
+    rig.world.connected("line-2", &phone(1)).await;
+    let (name, device) = rig.world.fixture.approved().await;
+    let session = device
+        .speaking((1, 5))
+        .channel(Faults::default())
+        .await
+        .unwrap()
+        .session()
+        .unwrap();
+    rig.world
+        .fixture
+        .admin
+        .access_grant(&name, "line-2", all_verbs(), rig.world.now())
+        .await
+        .unwrap();
+    make_both(&rig, &name, &[plus(101)]).await;
+    let sentence = format!(
+        "Reconnect {name} to show steps on line-2: its connector is older than this option."
+    );
+    let before = rig.get("/").await.text();
+    assert!(!before.contains(&sentence), "the steps are off: {before}");
+    rig.world
+        .fixture
+        .admin
+        .number_steps_set("line-2", Some(true), rig.world.now())
+        .await
+        .unwrap();
+    let page = rig.get("/").await.text();
+    assert!(page.contains(&sentence), "{page}");
+    drop(session);
+}
+
+/// The two ways of saying who gives orders never name the same number, from the screens too.
+#[tokio::test]
+async fn the_panel_refuses_both_directions_of_the_exclusion() {
+    async fn named(rig: &Rig) -> i64 {
+        sqlx::query_scalar("SELECT count(*) FROM hermes_whatsapp_phone")
+            .fetch_one(rig.world.hub().pool())
+            .await
+            .unwrap()
+    }
+    let record = |hermes: &str| {
+        format!("name={hermes}&source=list&takes_other=&from=&takes=number%3Aline-2")
+    };
+    // A number with a role: no record names it.
+    let (rig, hermes) = ready().await;
+    make_both(&rig, &hermes, &[plus(101)]).await;
+    for extra in ["", "&confirmed=1"] {
+        let answer = rig
+            .post("/hermes/whatsapp", &format!("{}{extra}", record(&hermes)))
+            .await;
+        assert_ne!(answer.status, 303, "{}", answer.text());
+        assert_eq!(named(&rig).await, 0);
+    }
+    // A number a record names: it takes no orders.
+    let (rig, hermes) = ready().await;
+    for extra in ["", "&confirmed=1"] {
+        rig.post("/hermes/whatsapp", &format!("{}{extra}", record(&hermes)))
+            .await;
+    }
+    assert!(named(&rig).await > 0, "the record was written");
+    let list = [plus(101)];
+    let asked = rig
+        .post(
+            "/whatsapps/role",
+            &form("line-2", "both", &hermes, &list, ""),
+        )
+        .await;
+    let page = asked.text();
+    assert!(
+        !page.contains("name=\"bound\""),
+        "a confirm was drawn: {page}"
+    );
+    assert_eq!(role_of(&rig, "line-2").await, ("public".to_owned(), 0));
 }

@@ -91,7 +91,8 @@ They hold for all code and every document.
    folder of an old device goes away by decision of the connector, after another one takes over and
    after the hub answers.
 8. **The hub only isolates.** No business rule: no content filter, no automatic reply, no choosing
-   which Hermes acts.
+   which Hermes acts. The only message the hub sends on its own is the step message of an order run,
+   on a number where the admin turned it on (decision 0004).
 9. **Authorization on every call,** in the hub, against the current state.
 10. **Every text coming from a device or from WhatsApp is hostile:** validate on input, escape on
     output.

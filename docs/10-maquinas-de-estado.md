@@ -144,7 +144,7 @@ The label of the device expired by inactivity is "Expired" since decision 0053 (
   finds something different from what is expected (for example, an event destination that is not
   the hub), it corrects it and alerts.
 
-- **The role of a number** is not a state of the number but a second mark, written only by an admin (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal; fact, code, tested against a fake engine, not tried on a real Hermes).
+- **The role of a number** is not a state of the number but a second mark, written only by an admin (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal; fact, code, tested against a fake engine, not tried on a real Hermes). Orders alone was tried on 01/12/2026, in real use, on one real Hermes and a real WhatsApp; both uses and the steps were tested only against fakes. Change of 01/12/2026 (proposal; built, tested against fakes, not tried on a real Hermes): the role has a third value, public service and orders.
 
 | From | To | Who triggers it |
 |---|---|---|
@@ -166,18 +166,18 @@ The label of the device expired by inactivity is "Expired" since decision 0053 (
 | pending | **sent** | The hub delivered it to the connector. |
 | sent | **confirmed** | The connector confirmed after Hermes's local API accepted. |
 | sent | **pending** | The connector did not confirm in time, or answered that it failed or that it reached its ceiling; the hub tries again. |
-| sent | **pending** (24/11/2026, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md), proposal, being built) | The hub could not compute the key of the Hermes session because the engine failed (the question of the telephone of a hidden identifier). The lease is released and the notice goes back to pending **without counting a try** against the Hermes. After 5 consecutive engine errors for that notice, the hub uses the hidden key (`arauto-wh1-`) and sends it. A short failure of the engine therefore does not split a conversation. |
+| sent | **pending** (24/11/2026, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md), proposal, being built) | The hub could not compute the key of the Hermes session because the engine failed (the question of the telephone of a hidden identifier). The lease is released and the notice goes back to pending **without counting a try** against the Hermes. After 5 consecutive engine errors for that notice, the hub uses the hidden key (`arauto-wh1-`) and sends it. A short failure of the engine therefore does not split a conversation. Change of 01/12/2026 (proposal; built, tested against fakes, not tried on a real Hermes): the same return holds for a number with both uses and for a chat of a record of 0051; after the fifth failure the telephone is unknown and the notice is data. |
 | pending, sent | **expired** | 24 hours in the queue, or the queue of the Hermes went past 1,000 and this was the oldest. |
 | pending, sent | **discarded** | The access or the link left before the confirmation, or the connector refused the notice for being out of format. For a WhatsApp notice (16/11/2026, [decision 0049](decisoes/0049-acordar-pelo-whatsapp-so-pelo-verbo.md)): the verb "be woken" is gone, on the access or on the line of the chat, or the number is not connected. Nothing about a switch of the Hermes discards it any more. |
-| pending, sent | **discarded** (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal, built) | On an order number, when the notice is judged at delivery: the number is no longer on WAHA or no longer takes orders, the notice is not for the number's Hermes, the telephone of the chat is not on the list (or is a hidden identifier the engine does not answer), or the Hermes lost read, send or be woken. Each writes `whatsapp.order_refused` with its reason and no telephone. A notice that leaves carries `order: true` and the `wc1` key. |
-| pending | **pending** (01/12/2026, decision 0058) | The channel of the Hermes agreed a protocol below 5 and the notice is an order: it is not sent, not even as a data notice. It waits until the Hermes reconnects with a newer connector or the notice expires (24 hours); the panel shows the hint S3 and the event reason is `old_connector`. |
+| pending, sent | **discarded** (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal, built) | On an order number, when the notice is judged at delivery: the number is no longer on WAHA or no longer takes orders, the notice is not for the number's Hermes, the telephone of the chat is not on the list (or is a hidden identifier the engine does not answer), or the Hermes lost read, send or be woken. Each writes `whatsapp.order_refused` with its reason and no telephone. A notice that leaves carries `order: true` and the `wc1` key. Change of 01/12/2026 (proposal; built, tested against fakes, not tried on a real Hermes): also, for the Hermes of a record of [0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), a notice of the chat of that record; on a number with both uses, a listed telephone whose Hermes lacks read, send or be woken (an unlisted or unknown one is data); on both roles, a notice with a message a Hermes sent, or from a number of the hub within two minutes of being listed; and, on a number with a role that takes orders, a chat whose identifiers may be of different people is not an order. A message that a number showing steps sends to a listed number of the hub is discarded there. All is judged on one reading after the last answer of the engine. |
+| pending | **pending** (01/12/2026, decision 0058) | The channel of the Hermes agreed a protocol below 5 and the notice is an order: it is not sent, not even as a data notice. It waits until the Hermes reconnects with a newer connector or the notice expires (24 hours); the panel shows the hint S3 and the event reason is `old_connector`. Change of 01/12/2026 (proposal; built, tested against fakes, not tried on a real Hermes): on a number with both uses the listed notice is **held** (`held`, retried after 10 minutes or on reconnect, with its expiry kept), never sent as data. |
 
 - Delivery is at least once. The connector discards a repeated notice by its identifier.
 - There is only one pending notice per target (the chat, or the sender Hermes): what arrives later
   adds to the count. After a delivered notice, the next one for the same target only leaves in 10
   seconds.
 - A message sent by the number itself wakes no one.
-- On an order number there is no wake for a message that is not an order: intake creates a notice only for the number's Hermes and for a contact chat (a group makes none and is audited at intake with the reason `group`, once an hour per Hermes, number and chat, with no notice created), and the delivery judges the rest ([08](08-permissoes.md), section 4).
+- On an order number there is no wake for a message that is not an order: intake creates a notice only for the number's Hermes and for a contact chat (a group makes none and is audited at intake with the reason `group`, once an hour per Hermes, number and chat, with no notice created), and the delivery judges the rest ([08](08-permissoes.md), section 4). Change of 01/12/2026 (proposal; built, tested against fakes, not tried on a real Hermes): this holds for the role `orders`; with both uses, what is not an order wakes as data.
 
 ## 6. Connection and channel session
 
@@ -231,6 +231,10 @@ and keeps serving `join` and `leave` through the local socket.
 | Revocation: time until the channel drops | Under 5 seconds |
 | Inactivity that requires reconnecting | 30 days |
 | Send ceiling per Hermes and per number | 20 per minute |
+| Step messages of order runs (01/12/2026, proposal) | At most 10 of the 20 places in any 60 seconds |
+| Edits of step messages | 1 each 3 seconds per message; 20 in any 60 seconds per Hermes and number |
+| Order notices a channel session remembers for their steps | 64, for up to 60 minutes |
+| Runs a connector follows at once | 8, each for up to 60 minutes |
 
 The limits of the channel, per phase and per origin, are in [14-protocolo-do-canal.md](14-protocolo-do-canal.md),
 section 4. The note ceilings, in [13-conversa-entre-hermes.md](13-conversa-entre-hermes.md), section 6. The

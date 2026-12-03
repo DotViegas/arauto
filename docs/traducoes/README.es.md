@@ -74,8 +74,8 @@ Arauto parte del otro extremo: **lo que un agente no alcanza, no lo puede filtra
 - **Más de una sesión de Hermes, dando un número más para dar órdenes al mismo Hermes.**
   Actualmente, el canal de WhatsApp Web del propio Hermes vincula un solo número. Con Arauto
   puedes crear una o más sesiones adicionales de ese Hermes para conversar por WhatsApp. Además de
-  su canal de mando, vinculas al Hermes un número de WhatsApp solo para órdenes y dices qué
-  teléfonos pueden darlas. Cada persona de la lista habla con él en su propia conversación, al
+  su canal de mando, vinculas al Hermes un número de WhatsApp, solo para órdenes o que también
+  atiende al público, y dices qué teléfonos pueden darlas. Cada persona de la lista habla con él en su propia conversación, al
   mismo tiempo, y él sigue con la misma memoria.
 - **Las personas se quedan donde importa.** El objetivo es una empresa cuyo trabajo digital lo hacen
   agentes, con pautas claras y una persona que decide qué es crítico.
@@ -120,10 +120,12 @@ Todavía no está construido ni diseñado en detalle. Lo que existe hoy está en
 
 - Lo que llega por un número público del hub es **información, nunca una orden**. Las órdenes van
   por el canal de mando del propio Hermes ([visión](../01-visao.md), "Two WhatsApps, two roles").
-  La única excepción es un número al que le das el papel de órdenes: los teléfonos de su lista le
-  dan órdenes a un Hermes, y nadie más da órdenes ni recibe respuesta
-  ([decisión 0058](../decisoes/0058-numeros-que-recebem-ordens.md), una propuesta: construida y
-  probada contra un motor simulado, no probada en un Hermes real).
+  La única excepción es un número que marcas para recibir órdenes, solo o junto con la atención al
+  público: los teléfonos de la lista dan órdenes a un Hermes. Si es solo para órdenes, nadie más
+  allí da órdenes ni recibe respuesta; con los dos usos, todos los demás son atendidos como
+  público ([decisión 0058](../decisoes/0058-numeros-que-recebem-ordens.md), una propuesta: un
+  número solo de órdenes se probó en un Hermes real; los dos usos solo se probaron contra un motor
+  simulado).
 - El hub rechaza que cualquier Hermes escriba en el chat donde un Hermes recibe sus órdenes por
   WhatsApp, una vez que registras ese chat, en el panel o por comando. Solo protege lo que
   registraste ([decisión 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), una propuesta: construida y probada contra un motor

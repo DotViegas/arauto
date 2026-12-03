@@ -81,7 +81,7 @@ use crate::repo::swap::{
 };
 use crate::repo::{self, RepoError};
 use crate::whatsapp;
-use crate::whatsapp::hermes_session::Keyed;
+use crate::whatsapp::order::Judged;
 
 /// The names of the tools `grants` release in the protocol version `proto`, as `session` and
 /// `tools` carry them: a tool newer than the version agreed is not listed.
@@ -181,12 +181,11 @@ pub(crate) async fn leave(
     CloseReason::DeviceEnded
 }
 
+/// The first version of the channel that has the message `step` (decision 0059).
+const STEP_SINCE: u32 = 6;
+
 /// The most notices a session sends in one look at its queue.
 const NOTICES_PER_ROUND: u32 = 16;
-
-/// The version of the channel from which a WhatsApp notice carries the key of the Hermes
-/// session of its contact (decision 0054).
-const SESSION_KEY_SINCE: u32 = 3;
 
 /// The identifiers of the calls in progress of one session.
 type InFlight = Arc<Mutex<HashSet<u64>>>;
@@ -247,6 +246,14 @@ pub(crate) async fn serve(
     }
     entry.set_status(Status::Session);
     let swapped_at = hub.now_ms();
+    // The steps of the order runs this session sent: its own worker, which ends with it.
+    let steps = crate::whatsapp::steps::Steps::start(
+        Arc::clone(&hub),
+        organization,
+        start.hermes,
+        device,
+        record.proto,
+    );
     let mut serving = Serving {
         hub,
         link,
@@ -261,6 +268,8 @@ pub(crate) async fn serve(
         rotation: None,
         swapped_at,
         draining: false,
+        steps,
+        step_window: (0, 0),
     };
     let reason = serving.run().await;
     // The calls still running end with the connection.
@@ -291,6 +300,10 @@ struct Serving<'a> {
     /// The hub is stopping: no new call, and the session closes once the calls in progress
     /// answered.
     draining: bool,
+    /// The steps of the order runs this session sent.
+    steps: crate::whatsapp::steps::Steps,
+    /// The second the `step` messages are counted in, and how many came in it.
+    step_window: (i64, u32),
 }
 
 impl Serving<'_> {
@@ -313,6 +326,11 @@ impl Serving<'_> {
         let mut tick = tokio::time::interval(every);
         tick.set_missed_tick_behavior(MissedTickBehavior::Delay);
         let mut stopping = self.hub.stopping();
+        // An order held for an older connector leaves as soon as a session that can take it
+        // starts (decision 0058): this session looks at its queue once, at the start.
+        if self.record.proto >= repo::peer::ORDER_SINCE {
+            self.entry.poke();
+        }
         loop {
             // The calls that ended are let go of before anything else.
             while self.calls.try_join_next().is_some() {}
@@ -384,6 +402,30 @@ impl Serving<'_> {
                 {
                     // Its lease ends and it leaves again.
                     tracing::error!(%error, "the answer to a notice could not be recorded");
+                }
+                // The steps of an order are taken only while the notice stands (decision 0059).
+                if ack.outcome != arauto_protocol::notice::AckOutcome::Accepted {
+                    self.steps.done(ack.id.get());
+                }
+                None
+            }
+            // The name of a tool an order run started (decision 0059). Below version 6 it is not
+            // a message of the channel: it is dropped, and so is what comes over 20 a second,
+            // before any query.
+            Message::Step(step) => {
+                if self.record.proto < STEP_SINCE {
+                    return None;
+                }
+                let now = self.hub.now_ms();
+                if now.saturating_sub(self.step_window.0) >= arauto_protocol::limits::SECOND_MS {
+                    self.step_window = (now, 0);
+                }
+                self.step_window.1 = self.step_window.1.saturating_add(1);
+                if self.step_window.1 > arauto_protocol::limits::STEP_MESSAGES_PER_SECOND {
+                    return None;
+                }
+                if let Some(step) = step.validate() {
+                    self.steps.step(step, now);
                 }
                 None
             }
@@ -491,7 +533,7 @@ impl Serving<'_> {
                 self.hermes,
                 refused.number_id,
                 refused.chat,
-                refused.reason,
+                whatsapp::order::Note::Refused(refused.reason),
             )
             .await;
         }
@@ -515,120 +557,118 @@ impl Serving<'_> {
                     let Ok(chat_id) = ChatId::parse(&chat.as_hyphenated().to_string()) else {
                         continue;
                     };
-                    // An order number (decision 0058): the list of telephones is judged now,
-                    // against the current list. An order carries the key of the conversation of
-                    // the person and the order mark; anything else is discarded, never sent as
-                    // data.
-                    if orders {
-                        if self.record.proto < repo::peer::ORDER_SINCE {
+                    // Every WhatsApp notice is judged now, on the current state (decision
+                    // 0058): the person of the chat, the role of the number, the list, the
+                    // record of 0051 and the access. An order carries the key of the
+                    // conversation of the person and the order mark; what is not one is data,
+                    // discarded or held, never an order by accident.
+                    if orders && self.record.proto < repo::peer::ORDER_SINCE {
+                        continue;
+                    }
+                    let judged = whatsapp::order::judge(
+                        &self.hub,
+                        self.organization,
+                        self.hermes,
+                        self.record.proto,
+                        notice.id,
+                        &number,
+                        number_id,
+                        chat,
+                        notice.engine_failures,
+                    )
+                    .await;
+                    let verdict = match judged {
+                        Ok(verdict) => verdict,
+                        // The hub failed: the notice is left to its lease, which puts it back
+                        // in the queue and judges it again.
+                        Err(error) => {
+                            tracing::error!(%error, "a notice could not be judged");
                             continue;
                         }
-                        let decided = whatsapp::order::decide(
+                    };
+                    if let Some(note) = verdict.note {
+                        whatsapp::order::note_refusal(
                             &self.hub,
                             self.organization,
                             self.hermes,
-                            &number,
                             number_id,
                             chat,
+                            note,
                         )
                         .await;
-                        match decided {
-                            Ok(whatsapp::order::Decided::Order(key)) => {
-                                let pointer = Notice::Whatsapp {
-                                    number,
-                                    chat: chat_id,
-                                    count,
-                                    session: Some(key),
-                                    order: true,
-                                };
-                                let message = Message::Notice(NoticeMsg::new(
-                                    NoticeId::new(notice.id),
-                                    &pointer,
-                                ));
-                                if self.link.send(&message).await.is_err() {
-                                    return Some(self.dropped());
-                                }
-                            }
-                            Ok(whatsapp::order::Decided::Refused(reason)) => {
-                                if let Err(error) = repo::peer::discard_sent(
-                                    self.hub.pool(),
-                                    self.organization,
-                                    self.hermes,
-                                    notice.id,
-                                    now,
-                                )
-                                .await
-                                {
-                                    tracing::error!(%error, "a refused order could not be discarded");
-                                }
-                                whatsapp::order::note_refusal(
-                                    &self.hub,
-                                    self.organization,
-                                    self.hermes,
-                                    number_id,
-                                    chat,
-                                    reason,
-                                )
-                                .await;
-                            }
-                            // Nothing to decide on, or the hub failed: the notice is left to
-                            // its lease, which puts it back in the queue and judges it again.
-                            Ok(whatsapp::order::Decided::Nothing) => {}
-                            Err(error) => {
-                                tracing::error!(%error, "an order notice could not be decided");
-                            }
-                        }
-                        continue;
                     }
-                    // The key of the Hermes session of the contact (decision 0054): only on a
-                    // channel that agreed version 3 or more. On a lower one the bytes of the
-                    // notice do not change, and the engine is not asked anything.
-                    let session = if self.record.proto >= SESSION_KEY_SINCE {
-                        let keyed = whatsapp::hermes_session::key_of(
-                            &self.hub,
-                            self.organization,
-                            notice.id,
-                            &number,
-                            number_id,
-                            chat,
-                            notice.engine_failures,
-                        )
-                        .await;
-                        match keyed {
-                            Ok(Keyed::Key(key)) => Some(key),
-                            // The engine failed: back to the queue, without a try counted
-                            // against the Hermes. The next sending judges it again.
-                            Ok(Keyed::EngineFailed) => {
-                                if let Err(error) = repo::peer::release_for_engine(
-                                    self.hub.pool(),
-                                    self.organization,
-                                    self.hermes,
-                                    notice.id,
-                                    now,
-                                )
-                                .await
-                                {
-                                    tracing::error!(%error, "a notice could not be put back in the queue");
-                                }
-                                continue;
-                            }
-                            // Nothing to build it from, or the hub failed: the notice is left
-                            // to its lease, which puts it back in the queue.
-                            Ok(Keyed::Nothing) => continue,
-                            Err(error) => {
-                                tracing::error!(%error, "the key of a Hermes session could not be built");
-                                continue;
+                    match verdict.judged {
+                        Judged::Order(key) => {
+                            // Its steps may come, and only these.
+                            self.steps.left(notice.id, number.clone(), number_id, chat);
+                            Notice::Whatsapp {
+                                number,
+                                chat: chat_id,
+                                count,
+                                session: Some(key),
+                                order: true,
                             }
                         }
-                    } else {
-                        None
-                    };
-                    Notice::Whatsapp {
-                        number,
-                        chat: chat_id,
-                        count,
-                        session,
-                        order: false,
+                        Judged::Data(session) => Notice::Whatsapp {
+                            number,
+                            chat: chat_id,
+                            count,
+                            session,
+                            order: false,
+                        },
+                        Judged::Nobody => {
+                            if let Err(error) = repo::peer::discard_sent(
+                                self.hub.pool(),
+                                self.organization,
+                                self.hermes,
+                                notice.id,
+                                now,
+                            )
+                            .await
+                            {
+                                tracing::error!(%error, "a refused order could not be discarded");
+                            }
+                            continue;
+                        }
+                        Judged::Held => {
+                            if let Err(error) = repo::peer::release_for_connector(
+                                self.hub.pool(),
+                                self.organization,
+                                self.hermes,
+                                notice.id,
+                                now,
+                            )
+                            .await
+                            {
+                                tracing::error!(%error, "a held order could not be put back");
+                            }
+                            // A session of this Hermes at protocol 5 or more, if there is one,
+                            // takes the held order at once; one below finds nothing due.
+                            for other in self.hub.registry().of(self.hermes) {
+                                if other.serial() != self.entry.serial() {
+                                    other.poke();
+                                }
+                            }
+                            continue;
+                        }
+                        // The engine failed: back to the queue, without a try counted against
+                        // the Hermes. The next sending judges it again.
+                        Judged::EngineFailed => {
+                            if let Err(error) = repo::peer::release_for_engine(
+                                self.hub.pool(),
+                                self.organization,
+                                self.hermes,
+                                notice.id,
+                                now,
+                            )
+                            .await
+                            {
+                                tracing::error!(%error, "a notice could not be put back in the queue");
+                            }
+                            continue;
+                        }
+                        // Nothing to decide on: the notice is left to its lease.
+                        Judged::Nothing => continue,
                     }
                 }
             };

@@ -111,19 +111,19 @@ fn golden() -> Vec<(Message, String)> {
     vec![
         (
             hello(Purpose::Channel),
-            r#"{"t":"hello","proto":[1,5],"connector":"0.1.0","purpose":"channel"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,6],"connector":"0.1.0","purpose":"channel"}"#.to_owned(),
         ),
         (
             Message::Hello(Hello {
-                proto: ProtoRange::new(1, 5).unwrap(),
+                proto: ProtoRange::new(1, 6).unwrap(),
                 connector: declared_text("0.2.0-rc.1"),
                 purpose: Purpose::Enroll,
             }),
-            r#"{"t":"hello","proto":[1,5],"connector":"0.2.0-rc.1","purpose":"enroll"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,6],"connector":"0.2.0-rc.1","purpose":"enroll"}"#.to_owned(),
         ),
         (
             hello(Purpose::Leave),
-            r#"{"t":"hello","proto":[1,5],"connector":"0.1.0","purpose":"leave"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,6],"connector":"0.1.0","purpose":"leave"}"#.to_owned(),
         ),
         (Message::HelloOk(HelloOk::Agreed(1)), r#"{"t":"hello_ok","proto":1}"#.to_owned()),
         (
@@ -286,6 +286,10 @@ fn golden() -> Vec<(Message, String)> {
             Message::NoticeAck(NoticeAck { id: notice_id(), outcome: AckOutcome::Accepted }),
             format!(r#"{{"t":"notice_ack","id":"{NOTICE_ID}","outcome":"accepted"}}"#),
         ),
+        (
+            Message::Step(StepMsg::new(notice_id(), 7, Some("read_file"))),
+            format!(r#"{{"t":"step","id":"{NOTICE_ID}","seq":7,"tool":"read_file"}}"#),
+        ),
         (Message::Rotate, r#"{"t":"rotate"}"#.to_owned()),
         (
             Message::Rotated(Rotated { generation: generation(8) }),
@@ -335,7 +339,7 @@ fn the_golden_list_covers_every_type_of_message() {
         .collect();
     let all: HashSet<MessageType> = MessageType::ALL.iter().copied().collect();
     assert_eq!(covered, all);
-    assert_eq!(MessageType::ALL.len(), 23);
+    assert_eq!(MessageType::ALL.len(), 24);
     // The type of the message is the `t` of its text.
     for (message, text) in golden() {
         let tag = message.kind().unwrap().tag();
@@ -393,7 +397,7 @@ fn unknown_fields_are_ignored() {
     );
     assert!(matches!(read(&text), Ok(Message::Enroll(_))));
     // And in a different order, with white space around.
-    let text = " {\n  \"purpose\": \"channel\",\n  \"connector\": \"0.1.0\",\n  \"proto\": [1, 5],\n  \"t\": \"hello\"\n}\n";
+    let text = " {\n  \"purpose\": \"channel\",\n  \"connector\": \"0.1.0\",\n  \"proto\": [1, 6],\n  \"t\": \"hello\"\n}\n";
     assert_eq!(read(text), Ok(hello(Purpose::Channel)));
 }
 
@@ -865,6 +869,7 @@ fn each_type_is_sent_by_the_side_the_document_says() {
             "saved",
             "call",
             "notice_ack",
+            "step",
             "ping",
             "pong",
             "leave"
@@ -952,6 +957,14 @@ fn every_field_of_every_message_is_required() {
                     panic!("a notice without {key} was not read");
                 };
                 assert_eq!(notice.validate(), Err(Rejected), "{key}");
+                continue;
+            }
+            if *kind == MessageType::Step && key != "id" {
+                // Read loosely, as a notice is: without a field it is read, and the hub drops it.
+                let Ok(Message::Step(step)) = read_value(&without(*kind, key)) else {
+                    panic!("a step without {key} was not read");
+                };
+                assert_eq!(step.validate().is_some(), key == "tool", "{key}");
                 continue;
             }
             assert_invalid(*kind, &without(*kind, key));
@@ -1172,7 +1185,8 @@ fn the_connector_checks_the_agreed_version_against_what_it_offered() {
     assert!(ProtoRange::CURRENT.contains(3));
     assert!(ProtoRange::CURRENT.contains(4));
     assert!(ProtoRange::CURRENT.contains(5));
-    assert!(!ProtoRange::CURRENT.contains(6));
+    assert!(ProtoRange::CURRENT.contains(6));
+    assert!(!ProtoRange::CURRENT.contains(7));
     assert!(range(u32::MAX, u32::MAX).contains(u32::MAX));
     assert!(range(1, u32::MAX).contains(1));
 
@@ -2064,14 +2078,14 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
     assert_eq!(ProtoRange::new(0, 1), None);
     assert_eq!(ProtoRange::new(2, 1), None);
     assert_eq!(ProtoRange::new(0, 0), None);
-    assert_eq!(ProtoRange::CURRENT, range(1, 5));
+    assert_eq!(ProtoRange::CURRENT, range(1, 6));
     assert_eq!(
         (
             PROTOCOL_VERSION,
             ProtoRange::CURRENT.min(),
             ProtoRange::CURRENT.max()
         ),
-        (5, 1, 5)
+        (6, 1, 6)
     );
 
     let hub = range(3, 5);
@@ -2087,7 +2101,7 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
     assert_eq!(hub.negotiate(range(6, 6)), Negotiation::ConnectorTooNew);
     assert_eq!(
         ProtoRange::CURRENT.negotiate(ProtoRange::CURRENT),
-        Negotiation::Agreed(5)
+        Negotiation::Agreed(6)
     );
     // A connector of the first version keeps working.
     assert_eq!(
@@ -2107,7 +2121,11 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
         Negotiation::Agreed(4)
     );
     assert_eq!(
-        ProtoRange::CURRENT.negotiate(range(6, 6)),
+        ProtoRange::CURRENT.negotiate(range(5, 5)),
+        Negotiation::Agreed(5)
+    );
+    assert_eq!(
+        ProtoRange::CURRENT.negotiate(range(7, 7)),
         Negotiation::ConnectorTooNew
     );
 }
@@ -2224,4 +2242,66 @@ proptest! {
         );
         prop_assert_eq!(decode(text.as_bytes(), false), Err(DecodeError::RepeatedKey));
     }
+}
+
+#[test]
+fn a_step_is_read_loosely_and_only_the_name_of_a_tool_in_its_format_is_one() {
+    let id = notice_id();
+    let step = |seq: Value, tool: Value| {
+        let mut message = json!({"t": "step", "id": NOTICE_ID});
+        if !seq.is_null() {
+            message["seq"] = seq;
+        }
+        if !tool.is_null() {
+            message["tool"] = tool;
+        }
+        let Ok(Message::Step(step)) = read_value(&message) else {
+            panic!("not read: {message}");
+        };
+        step.validate()
+    };
+    let named = step(json!(3), json!("read_file")).unwrap();
+    assert_eq!((named.id, named.seq), (id, 3));
+    assert_eq!(named.tool.unwrap().as_str(), "read_file");
+    // No name is a generic step.
+    assert!(step(json!(3), Value::Null).unwrap().tool.is_none());
+    // A name out of format, of another type or too long is not a step; neither is a sequence
+    // that is not a number below 2^32.
+    for tool in [
+        json!("bad.name"),
+        json!("with space"),
+        json!(""),
+        json!("x".repeat(65)),
+        json!(7),
+        json!(["a"]),
+        json!({"a": 1}),
+    ] {
+        assert!(step(json!(3), tool.clone()).is_none(), "{tool}");
+    }
+    assert!(step(json!("x".repeat(64)), Value::Null).is_none());
+    for seq in [
+        json!(-1),
+        json!(1.5),
+        json!("3"),
+        json!(4_294_967_296u64),
+        json!(null),
+    ] {
+        assert!(step(seq.clone(), Value::Null).is_none(), "{seq}");
+    }
+    assert!(step(json!(4_294_967_295u64), Value::Null).is_some());
+    // The sender leaves a name out of format out: the line is generic.
+    let sent = StepMsg::new(id, 1, Some("bad.name"));
+    assert!(sent.validate().unwrap().tool.is_none());
+    assert!(
+        StepMsg::new(id, 1, Some(&"x".repeat(64)))
+            .validate()
+            .unwrap()
+            .tool
+            .is_some()
+    );
+    // Only the connector sends it, and it is not a control message.
+    assert!(MessageType::Step.sent_by(Side::Connector));
+    assert!(!MessageType::Step.sent_by(Side::Hub));
+    assert!(!MessageType::Step.is_control());
+    assert!(!MessageType::Step.allowed_while_waiting());
 }

@@ -63,6 +63,11 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "the key of the local API, read by `mcp` only",
     ),
     (
+        "arauto-connector/src/steps.rs",
+        "let text = std::env::var(variable).ok()?;",
+        "unit tests only: the seed and the number of the random rounds",
+    ),
+    (
         "arauto-platform/src/home.rs",
         "home_under(std::env::var_os(HOME_VARIABLE))",
         "the folder of the user, for the default folder",

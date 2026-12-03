@@ -30,6 +30,9 @@ pub enum NumberRole {
     Public,
     /// Orders for one Hermes, from the telephones of the list of the number.
     Orders,
+    /// Both: the listed telephones give orders to one Hermes, everyone else is served as the
+    /// public.
+    Both,
 }
 
 impl NumberRole {
@@ -39,7 +42,20 @@ impl NumberRole {
         match self {
             NumberRole::Public => "public",
             NumberRole::Orders => "orders",
+            NumberRole::Both => "both",
         }
+    }
+
+    /// Whether the number takes orders, alone or besides public service.
+    #[must_use]
+    pub const fn takes_orders(self) -> bool {
+        matches!(self, NumberRole::Orders | NumberRole::Both)
+    }
+
+    /// Whether the number serves the public, alone or besides orders.
+    #[must_use]
+    pub const fn serves_public(self) -> bool {
+        matches!(self, NumberRole::Public | NumberRole::Both)
     }
 
     /// The role a word names.
@@ -48,6 +64,7 @@ impl NumberRole {
         match word {
             "public" => Some(NumberRole::Public),
             "orders" => Some(NumberRole::Orders),
+            "both" => Some(NumberRole::Both),
             _ => None,
         }
     }
@@ -511,7 +528,7 @@ pub async fn change(
             .execute(write.connection())
             .await?;
         sqlx::query(
-            "UPDATE number SET role = 'public', order_hermes_id = NULL \
+            "UPDATE number SET role = 'public', order_hermes_id = NULL, show_steps = FALSE \
              WHERE organization_id = $1 AND id = $2",
         )
         .bind(organization.id())

@@ -392,6 +392,15 @@ pub enum AdminError {
         hermes: String,
     },
 
+    /// The steps were asked for a number that does not take orders (decision 0059).
+    #[error("Only a number that takes orders can show steps. Nothing was changed.")]
+    StepsNeedOrders,
+
+    /// The confirm window the request came from was drawn from another state of the number.
+    /// Only the panel can meet it; the sentence T1 is the panel's.
+    #[error("The number was changed after the confirm window was drawn. Nothing was changed.")]
+    RoleStale,
+
     /// The role "Orders for {hermes}" without a Hermes.
     #[error("Choose the Hermes that takes the orders. Nothing was changed.")]
     OrderNumberNoHermes,

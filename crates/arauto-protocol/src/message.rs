@@ -36,7 +36,7 @@ use crate::limits::{
     CHECK_NONCE_LEN, CONFIRM_WITHIN_MAX_S, CREDENTIAL_MAX_LEN, DECLARED_TEXT_MAX_CHARS,
     ENROLLMENTS_PER_REQUEST_MAX, MESSAGE_DEPTH_MAX, MESSAGE_VALUES_MAX, TOOL_LIST_MAX,
 };
-use crate::names::HermesName;
+use crate::names::{HermesName, StepTool};
 use crate::notice::{AckOutcome, NoticeId, NoticeMsg};
 use crate::secret::{RandomError, SealedCredential, fill_random};
 use crate::tools::{ToolArgError, ToolCall, ToolName};
@@ -52,7 +52,10 @@ mod tests;
 /// Version 5 adds the optional boolean `order` to the `whatsapp` notice and the key prefix `wc1`
 /// (numbers that take orders, decision 0058): the hub sends an order notice only on a channel
 /// that agreed 5 or more, and the connector accepts one only there.
-pub const PROTOCOL_VERSION: u32 = 5;
+/// Version 6 adds the message `step`, from the connector to the hub (decision 0059): the name of a
+/// tool an order run started. A hub that agreed less than 6 drops it; a connector that agreed
+/// less does not send it.
+pub const PROTOCOL_VERSION: u32 = 6;
 
 /// The lowest protocol version this build speaks: a program of version 1 still works with it.
 pub const PROTOCOL_VERSION_MIN: u32 = 1;
@@ -743,6 +746,60 @@ pub struct NoticeAck {
     pub outcome: AckOutcome,
 }
 
+/// `step`: a tool an order run started (decision 0059). Read loosely, as a notice is: a field out
+/// of format does not close the channel, the hub drops the message ([`StepMsg::validate`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StepMsg {
+    /// The identifier of the order notice the run belongs to.
+    pub id: NoticeId,
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    seq: Value,
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    tool: Value,
+}
+
+/// A `step` that passed its checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    /// The order notice.
+    pub id: NoticeId,
+    /// The sequence number of the event of the run it comes from.
+    pub seq: u32,
+    /// The name of the tool, or `None` when it was out of format (a generic step).
+    pub tool: Option<StepTool>,
+}
+
+impl StepMsg {
+    /// The message of a step. A name out of format is left out here: the line is generic.
+    #[must_use]
+    pub fn new(id: NoticeId, seq: u32, tool: Option<&str>) -> Self {
+        Self {
+            id,
+            seq: Value::from(seq),
+            tool: tool
+                .and_then(|name| StepTool::parse(name).ok())
+                .map_or(Value::Null, |name| Value::from(name.as_str())),
+        }
+    }
+
+    /// The step, when every field is as it must be. A tool that is present and out of format is
+    /// not a step.
+    #[must_use]
+    pub fn validate(&self) -> Option<Step> {
+        let seq = u32::try_from(self.seq.as_u64()?).ok()?;
+        let tool = match &self.tool {
+            Value::Null => None,
+            Value::String(name) => Some(StepTool::parse(name).ok()?),
+            _ => return None,
+        };
+        Some(Step {
+            id: self.id,
+            seq,
+            tool,
+        })
+    }
+}
+
 /// `rotated`: the exchange of the 24 hours was recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rotated {
@@ -826,6 +883,8 @@ pub enum Message {
     Notice(NoticeMsg),
     /// `notice_ack`
     NoticeAck(NoticeAck),
+    /// `step`
+    Step(StepMsg),
     /// `rotate`: the hub starts the exchange of the 24 hours.
     Rotate,
     /// `rotated`
@@ -865,6 +924,7 @@ impl Message {
             Message::Result(_) => MessageType::Result,
             Message::Notice(_) => MessageType::Notice,
             Message::NoticeAck(_) => MessageType::NoticeAck,
+            Message::Step(_) => MessageType::Step,
             Message::Rotate => MessageType::Rotate,
             Message::Rotated(_) => MessageType::Rotated,
             Message::Ping(_) => MessageType::Ping,
@@ -921,6 +981,8 @@ pub enum MessageType {
     Notice,
     /// `notice_ack`
     NoticeAck,
+    /// `step`
+    Step,
     /// `rotate`
     Rotate,
     /// `rotated`
@@ -956,6 +1018,7 @@ impl MessageType {
         MessageType::Result,
         MessageType::Notice,
         MessageType::NoticeAck,
+        MessageType::Step,
         MessageType::Rotate,
         MessageType::Rotated,
         MessageType::Ping,
@@ -985,6 +1048,7 @@ impl MessageType {
             MessageType::Result => "result",
             MessageType::Notice => "notice",
             MessageType::NoticeAck => "notice_ack",
+            MessageType::Step => "step",
             MessageType::Rotate => "rotate",
             MessageType::Rotated => "rotated",
             MessageType::Ping => "ping",
@@ -1033,6 +1097,7 @@ impl MessageType {
             | MessageType::Saved
             | MessageType::Call
             | MessageType::NoticeAck
+            | MessageType::Step
             | MessageType::Leave => matches!(side, Side::Connector),
             MessageType::HelloOk
             | MessageType::Enrolled
@@ -1243,6 +1308,7 @@ pub fn encode(message: &Message) -> Result<Vec<u8>, EncodeError> {
         }
         Message::Notice(body) => tagged(MessageType::Notice, body),
         Message::NoticeAck(body) => tagged(MessageType::NoticeAck, body),
+        Message::Step(body) => tagged(MessageType::Step, body),
         Message::Rotate => tagged(MessageType::Rotate, &NoFields {}),
         Message::Rotated(body) => tagged(MessageType::Rotated, body),
         Message::Ping(body) => tagged(MessageType::Ping, body),
@@ -1497,6 +1563,7 @@ fn read_body(kind: MessageType, mut object: Map<String, Value>) -> Option<Messag
         MessageType::Result => Message::Result(read_result(&mut object)?),
         MessageType::Notice => Message::Notice(typed(object)?),
         MessageType::NoticeAck => Message::NoticeAck(typed(object)?),
+        MessageType::Step => Message::Step(typed(object)?),
         MessageType::Rotate => Message::Rotate,
         MessageType::Rotated => Message::Rotated(typed(object)?),
         MessageType::Ping => Message::Ping(typed(object)?),

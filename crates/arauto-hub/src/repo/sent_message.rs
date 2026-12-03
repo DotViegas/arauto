@@ -52,8 +52,9 @@ fn digest(key: &OrganizationKey, number: Uuid, message: &EngineMessageId) -> [u8
     )
 }
 
-/// Records that `hermes` sent `message` in `chat` of `number`, at `now`. Sending the same
-/// message twice is one row.
+/// Records that `hermes` sent `message` in `chat` of `number`, at `now`: `kind` is `tool` for
+/// what a Hermes sent with its tools and `step` for a line of the steps of an order run
+/// (decision 0059). Sending the same message twice is one row.
 ///
 /// # Errors
 /// [`RepoError::Database`] when the database refuses.
@@ -67,6 +68,7 @@ pub async fn record(
     hermes: Uuid,
     message: &EngineMessageId,
     now: i64,
+    kind: &str,
 ) -> Result<(), RepoError> {
     let days: Option<i32> =
         sqlx::query_scalar("SELECT days FROM retention WHERE table_name = 'sent_message'")
@@ -75,8 +77,8 @@ pub async fn record(
     let days = days.map_or(DAYS_DEFAULT, i64::from);
     sqlx::query(
         "INSERT INTO sent_message (id, organization_id, number_id, chat_id, hermes_id, \
-                                   id_digest, sent_at, purge_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+                                   id_digest, sent_at, purge_at, kind) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
          ON CONFLICT (number_id, id_digest) DO NOTHING",
     )
     .bind(Uuid::new_v4())
@@ -87,9 +89,87 @@ pub async fn record(
     .bind(digest(key, number, message).as_slice())
     .bind(now)
     .bind(now.saturating_add(days.saturating_mul(DAY_MS)))
+    .bind(kind)
     .execute(pool)
     .await?;
     Ok(())
+}
+
+/// Whether the hub recorded the sending of `message` through any number of the organization,
+/// whatever kind of message it was and whatever the number is for now. A message one number of
+/// the hub wrote to another arrives with the same identifier at both ends, so this is how the
+/// receiving end knows a Hermes sent it. One digest per number, one query.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn sent_by_the_hub(
+    connection: &mut sqlx::PgConnection,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    message: &EngineMessageId,
+) -> Result<bool, RepoError> {
+    let numbers: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM number WHERE organization_id = $1")
+        .bind(organization.id())
+        .fetch_all(&mut *connection)
+        .await?;
+    if numbers.is_empty() {
+        return Ok(false);
+    }
+    let digests: Vec<Vec<u8>> = numbers
+        .iter()
+        .map(|number| digest(key, *number, message).to_vec())
+        .collect();
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM sent_message s \
+                        JOIN UNNEST($2::uuid[], $3::bytea[]) AS t(number_id, id_digest) \
+                          ON s.number_id = t.number_id AND s.id_digest = t.id_digest \
+                        WHERE s.organization_id = $1)",
+    )
+    .bind(organization.id())
+    .bind(&numbers)
+    .bind(&digests)
+    .fetch_one(connection)
+    .await?)
+}
+
+/// Which of `messages` (in `number`) are lines of steps: their positions. A reading leaves them
+/// out (decision 0059); one with no record, or whose record is past its retention, is not here.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn steps_among(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    number: Uuid,
+    messages: &[&EngineMessageId],
+) -> Result<std::collections::HashSet<usize>, RepoError> {
+    if messages.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let digests: Vec<[u8; 32]> = messages
+        .iter()
+        .map(|message| digest(key, number, message))
+        .collect();
+    let bound: Vec<Vec<u8>> = digests.iter().map(|digest| digest.to_vec()).collect();
+    let rows: Vec<Vec<u8>> = sqlx::query_scalar(
+        "SELECT id_digest FROM sent_message \
+         WHERE organization_id = $1 AND number_id = $2 AND kind = 'step' AND id_digest = ANY($3)",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .bind(&bound)
+    .fetch_all(pool)
+    .await?;
+    let mut found = std::collections::HashSet::new();
+    for row in rows {
+        for (index, wanted) in digests.iter().enumerate() {
+            if wanted.as_slice() == row.as_slice() {
+                found.insert(index);
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// Who sent each of `messages` (in `number`), as seen by `reader`: the position of each one

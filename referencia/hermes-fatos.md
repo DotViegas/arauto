@@ -338,3 +338,36 @@ company or server is recorded here.
 | N53 | [observed] The title request that Hermes makes for a new `api_server` session carries the first user turn of the run, here the fixed sentence of an order run: one extra model call per new session, no tools. Behaviour of Hermes, not of Arauto. |
 | N54 | [observed] After `join` of a newer connector the older one keeps serving until the gateway restarts, as the text of `join` says. An order notice held back for a connector of protocol 4 was delivered as an order run after the reconnect and one gateway restart. |
 | N55 | [observed] The fixed sentence S1 of an order run reached the model in the user turn byte for byte as written in the decision (826 bytes), with nothing in the system prompt; the session key `arauto-wc1-...` was the one the hub computes. |
+
+## Memory seen from a Hermes session already open (01/12/2026)
+
+**Checked on 01/12/2026, on Hermes Agent v0.22.5 (2026.9.24, upstream `bf0203a7`), Docker image with `hermes gateway run`, Linux; one trial, one Hermes.** Not checked: other versions.
+
+| | Fact |
+|---|---|
+| N56 | [observed] A `memory` write (action `patch`, target user, into the file of user memories) made in one Hermes session during its run was not in the system prompt of another Hermes session that was already open. That other session (an Arauto order session over `api_server`, started earlier) still found the new entry: the model searched the memory folder with `search_files` and used it in its reply. So memory is shared across the platforms of one profile, but an open session sees a later write only if the model looks it up, not through its prompt. Not checked: whether a session started after the write carries it in its prompt (expected from the earlier fact that memory is per profile). |
+
+## The steps of a run on the local API (01/12/2026)
+
+**Checked on 01/12/2026, on Hermes Agent v0.22.5 (2026.9.24, upstream `bf0203a7`): code read in the image, and one rehearsal in a throwaway Linux container with no network and a scripted model, one trial each.** Not checked: a real WhatsApp, approval and question events, parallel tools, stop, a failed run, a gateway restart in the middle of a run, a slow reader, the path without a session authority in a running Hermes, Windows. Used by [decision 0059](../docs/decisoes/0059-passos-nas-conversas-de-ordens.md).
+
+| | Fact |
+|---|---|
+| N57 | [observed] `POST /v1/runs` answers 202 with `{"run_id": "run_<32 hex>", "status": "started", "replayed": false}`, before the model runs. [read in the code] A repeat with the same `Idempotency-Key` and body returns the same `run_id` with `replayed: true` (`gateway/platforms/api_server_runs.py:499-516`, `:855`). |
+| N58 | [observed] `GET /v1/runs/{run_id}/events` is a stream of server-sent events: `id: <seq>`, `data: <json>`, a keepalive comment every 10 seconds; every event has `event`, `run_id`, `timestamp`, `seq`. The poll `GET /v1/runs/{run_id}` names no tool. |
+| N59 | [observed] On the path with a session authority the stream carried `message.delta`, `tool.started` (`tool`, `preview`, `tool_call_id`), `tool.completed` and `run.completed`; `tool.completed` with `error: true` did not end the run. [read in the code] There is a second path without that authority (`api_server_runs.py:1068`), with more event kinds. |
+| N60 | [observed] `tool` holds only the name of the tool; `tool_search`, `tool_describe` and `tool_call` also appear as steps. `preview` of `tool.started` carries arguments and is **not** secret-redacted: a made-up key in a command came out whole. For the Arauto send tool the preview is the text being sent. `message.delta` and `run.completed` carry the text of the run. |
+| N61 | [observed] The stream takes the same API key (401 without it, 404 for an unknown run). A late subscriber gets the events from the start; two or more can read at once; `Last-Event-ID` resumes with no gap and no repeat; dropping the stream does not stop the run. |
+| N62 | [read in the code] Up to 1,000 events per run. A stream with nobody subscribed is swept 300 seconds after the run was **created**; [observed] 404 after 390 seconds, while the status still answered 200. A slow reader is closed. The end of a stream is not the end of the run (`api_server.py:4342`, `api_server_runs.py:1508-1526`). |
+| N63 | [observed] The tool calls of a subagent started by `delegate_task` did not enter the stream, and `run.completed` can come before the subagent ends; a background terminal command gives no event when its process ends. |
+| N64 | [observed: the resolver and the rendering code, nothing sent] With the display settings of one install left at their default for WhatsApp, the progress mode of the Hermes's own Baileys channel is `new`: one message, edited, one line per tool, with an emoji, a verb and a piece of the argument; the same tool twice in a row shows once. |
+| N65 | [read in the code, not run] v0.23.0 has the same routes, the same 202 body, the same `tool.started` and `tool.completed` fields and the same limits; other differences between the versions were not all read. |
+
+## A delegated task and a long run during orders (03/12/2026)
+
+**Checked on 03/12/2026, on Hermes Agent v0.22.5 (2026.9.24, upstream `bf0203a7`), in a throwaway Linux container of the image of one Hermes, with no network; one trial each, one Hermes, connector 0.5.0 (protocol 6), a test hub against a fake engine, a scripted model.** Not checked: v0.23.x, Windows, a real model, a real WhatsApp. Used by [decision 0059](../docs/decisoes/0059-passos-nas-conversas-de-ordens.md).
+
+| | Fact |
+|---|---|
+| N66 | [observed] The result of a `delegate_task` started in a run of the `api_server` platform, which went to the background, was stored without a wake (log: "persisted as delivery row … (no wake)") and entered the next turn of that Hermes session, joined with that turn's user message in one user turn (log: a message-alternation repair). So tools that a Hermes runs because of a subagent's result can show as steps of the next order of the same person. |
+| N67 | [observed] With the Arauto connector holding the one subscription to `GET /v1/runs/{run_id}/events`, a run of 5 min 41 s kept its stream: a `tool.started` that came after the 300 s of N62 reached the fake engine as an edit of the message of steps. |

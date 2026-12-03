@@ -72,7 +72,8 @@ O Arauto parte do outro lado: **o que um agente não alcança, ele não vaza.**
 - **Mais de uma sessão, dando um número a mais para dar ordens ao mesmo Hermes.** Atualmente, o
   canal de WhatsApp Web do próprio Hermes liga um só número. Com o Arauto você pode criar uma ou
   mais sessões adicionais para conversar no WhatsApp. Além do canal de comando dele, você liga ao
-  Hermes um número de WhatsApp só para ordens e diz quais telefones podem dá-las. Cada pessoa da
+  Hermes um número de WhatsApp, só para ordens ou que também atende o público, e diz quais
+  telefones podem dá-las. Cada pessoa da
   lista fala com ele na sua própria conversa, ao mesmo tempo, e ele segue com a mesma memória.
 - **As pessoas ficam onde importa.** O objetivo é uma empresa cujo trabalho digital é feito por
   agentes, com diretrizes claras e uma pessoa decidindo o que é crítico.
@@ -118,10 +119,12 @@ Ainda não construído, e ainda não desenhado em detalhe. O que existe hoje est
 
 - O que chega por um número público do hub é **informação, nunca ordem**. As ordens vão pelo
   canal de comando do próprio Hermes ([visão](../01-visao.md), "Two WhatsApps, two roles").
-  A única exceção é um número ao qual você dá o papel de ordens: os telefones da lista dele dão
-  ordens a um Hermes, e ninguém mais dá ordem nem recebe resposta
-  ([decisão 0058](../decisoes/0058-numeros-que-recebem-ordens.md), uma proposta: implementada e
-  testada contra um motor simulado, não experimentada em um Hermes real).
+  A única exceção é um número que você marca para receber ordens, sozinho ou junto com o
+  atendimento ao público: os telefones da lista dão ordens a um Hermes. Só para ordens, ninguém
+  mais ali dá ordem nem recebe resposta; com os dois usos, todos os outros são atendidos como
+  público ([decisão 0058](../decisoes/0058-numeros-que-recebem-ordens.md), uma proposta: o número
+  só de ordens foi experimentado em um Hermes real; os dois usos só foram testados contra um motor
+  simulado).
 - O hub recusa qualquer Hermes de escrever na conversa onde um Hermes recebe ordens no WhatsApp,
   depois que você registra essa conversa, no painel ou por comando. Ele só protege o que você
   registrou ([decisão 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), uma proposta: construída e testada contra um motor

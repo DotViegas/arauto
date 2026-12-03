@@ -3246,10 +3246,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
         "{alias} recebe ordens para {hermes} pelo Arauto, então não pode estar neste registro. Nada foi alterado.",
     ),
-    (
-        "Public service for anyone, or orders for one Hermes from listed telephones.",
-        "Atendimento ao público para qualquer pessoa, ou ordens para um Hermes, de telefones da lista.",
-    ),
     ("Numbers and roles", "Números e papéis"),
     ("Role of {alias}", "Papel de {alias}"),
     (
@@ -3341,5 +3337,74 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
         "{alias} recebe ordens, mas não tem Hermes agora, então não pode estar neste registro. Nada foi alterado.",
+    ),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "Toda mensagem de um telefone desta lista vira uma ordem para {hermes}, que age sobre ela com as ferramentas que tem. Todos os outros que escrevem a este número são atendidos pelo mesmo Hermes, como público. Um telefone errado dá ordens a um estranho. Só {hermes} pode usar este número enquanto ele recebe ordens.",
+    ),
+    (
+        "Public service and orders for {hermes}",
+        "Atendimento ao público e ordens para {hermes}",
+    ),
+    (
+        "Listed telephones give orders, each in their own chat. Everyone else is served as the public, and so is a listed person whose telephone WhatsApp does not tell.",
+        "Os telefones da lista dão ordens, cada um na própria conversa. Todos os outros são atendidos como público, e também uma pessoa da lista cujo telefone o WhatsApp não informa.",
+    ),
+    (
+        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
+        "Preenchida com os telefones que dão ordens a {hermes} na aba Hermes. Confira: daqui em diante esta lista é separada.",
+    ),
+    (
+        "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
+        "O Arauto não acorda {hermes} nestas conversas: o canal dele responde. A exceção é a mensagem cujo telefone não se conhece: ela ainda acorda {hermes}, como dado.",
+    ),
+    (
+        "Public service for anyone, orders for one Hermes from listed telephones, or both.",
+        "Atendimento ao público para qualquer pessoa, ordens para um Hermes, de telefones da lista, ou os dois.",
+    ),
+    (
+        "Public service and orders for one Hermes",
+        "Atendimento ao público e ordens para um Hermes",
+    ),
+    (
+        "Public service and orders: no Hermes",
+        "Atendimento ao público e ordens: nenhum Hermes",
+    ),
+    (
+        "Make {alias} serve the public and take orders for {hermes}?",
+        "Fazer {alias} atender o público e receber ordens para {hermes}?",
+    ),
+    (
+        "Yes, serve the public and take orders for {hermes}",
+        "Sim, atender o público e receber ordens para {hermes}",
+    ),
+    (
+        "Saved. {alias} serves the public and takes orders for {hermes}. Telephones on the list: {n}.",
+        "Salvo. {alias} atende o público e recebe ordens para {hermes}. Telefones na lista: {n}.",
+    ),
+    (
+        "From now on only the telephones on the list are answered on {alias}. Anyone else gets no reply and wakes nobody.",
+        "A partir de agora só os telefones da lista são atendidos em {alias}. Quem não está na lista não recebe resposta e não acorda ninguém.",
+    ),
+    (
+        "Show steps in the order chats",
+        "Mostrar os passos nas conversas de ordens",
+    ),
+    (
+        "While {hermes} works on an order, the person who gave it sees in that chat the name of each tool it starts. A step may be missing. The public never sees them.",
+        "Enquanto {hermes} trabalha numa ordem, quem a deu vê nessa conversa o nome de cada ferramenta que ele começa a usar. Um passo pode faltar. O público nunca vê.",
+    ),
+    ("Shows steps", "Mostra os passos"),
+    (
+        "Only a number that takes orders can show steps. Nothing was changed.",
+        "Só um número que recebe ordens pode mostrar os passos. Nada foi alterado.",
+    ),
+    (
+        "Reconnect {hermes} to show steps on {number}: its connector is older than this option.",
+        "Reconecte {hermes} para mostrar os passos em {number}: o conector dele é mais antigo que esta opção.",
+    ),
+    (
+        "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
+        "{alias} foi alterado depois que você abriu esta janela. Nada foi salvo. A janela agora mostra o que está salvo: faça a sua mudança de novo.",
     ),
 ];

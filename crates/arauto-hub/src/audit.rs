@@ -137,6 +137,9 @@ actions! {
     /// The admin set the role of a number, or the Hermes that takes the orders on it (decision
     /// 0058). Words and the Hermes only: never a telephone.
     NumberRoleChanged => "number.role_changed", true;
+    /// The admin turned the steps of the order runs on or off on a number (decision 0059). The
+    /// number and the word only.
+    NumberStepsChanged => "number.steps_changed", true;
     /// The admin changed the list of telephones that give orders on a number (decision 0058).
     /// Counts only: never a telephone.
     NumberOrderListChanged => "number.order_list_changed", true;
@@ -144,6 +147,10 @@ actions! {
     /// with the reason (`not_listed`, `hidden`, `group`, `old_connector` or `official`). Never a
     /// telephone, never content.
     WhatsappOrderRefused => "whatsapp.order_refused", false;
+    /// A message in a chat of the Hermes's own channel woke nobody (rule of 0049, decision 0058):
+    /// one row per Hermes, number and chat per hour, with the reason (`matched` or
+    /// `hidden_data`). Never a telephone, never content.
+    WhatsappOrderChatNotWoken => "whatsapp.order_chat_not_woken", false;
     /// A short-lived address of the file of a message was given to a Hermes (decision 0055).
     /// The event names the Hermes, the number and the chat; never the address.
     MediaLinkIssued => "media_link.issued", false;
@@ -724,6 +731,8 @@ mod tests {
             // What a number is for, and who may give orders on it (decision 0058).
             "number.role_changed",
             "number.order_list_changed",
+            // Whether the steps of an order run are shown in the order chats (decision 0059).
+            "number.steps_changed",
         ]
         .into_iter()
         .collect();

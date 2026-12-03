@@ -141,7 +141,7 @@ async fn hello_agrees_on_the_highest_common_version_or_closes_with_ar402() {
             .await
             .unwrap();
         connector
-            .send(&hello((1, 5), purpose).unwrap())
+            .send(&hello((1, PROTOCOL_VERSION), purpose).unwrap())
             .await
             .unwrap();
         assert!(

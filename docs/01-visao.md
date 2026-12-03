@@ -58,7 +58,7 @@ themselves, and are swapped on every connection.
 |---|---|---|
 | What it is | One of Hermes's own conversation platforms. It may even be a WhatsApp. | WhatsApp accounts paired in the engine. |
 | Who writes there | The operator, who is on the list of those who may give orders. | Anyone. |
-| What it counts as | Order. | Information. Never an order, unless the admin gave the number the role of orders: then only the telephones on its list give orders (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal). |
+| What it counts as | Order. | Information. Never an order, unless the admin set the number to take orders, alone or besides public service: then only the telephones on its list give orders (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal). |
 | Who takes care of it | Hermes, without Arauto. | Arauto. |
 
 It is in the command channel that you send the connection message.
@@ -75,7 +75,7 @@ Arauto is an independent project. It has no tie to the authors of Hermes Agent n
 
 | Principle | What it means in practice |
 |---|---|
-| **Command and data are separate things** | Orders come from the command channel. What arrives through a public number of the hub is information, never an order. Only on a number the admin gave the role of orders, and only from the telephones on its list, a message is an order (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal). Everywhere else Arauto is not a command channel. |
+| **Command and data are separate things** | Orders come from the command channel. What arrives through a public number of the hub is information, never an order. Only on a number the admin set to take orders, alone or besides public service, and only from the telephones on its list, a message is an order (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal). Everywhere else Arauto is not a command channel. |
 | **The hub only isolates** | The hub guarantees that a Hermes only reaches what was given to it. It does not filter content, does not choose who answers, does not answer by itself. The conduct is Hermes's. |
 | **A long-lived secret does not pass through a person** | No key appears on a screen, in a chat or in a log. |
 | **Each one installs their own** | Hub, engine and chats stay on the server of whoever installs. |
@@ -97,10 +97,11 @@ How, is not designed yet.
 ## What Arauto is not
 
 - **It is not an automatic attendant.** It has no automatic reply, service queue, business hours
-  nor message template.
+  nor message template. The only message the hub sends on its own is the step message of an order
+  run, where the admin turned it on (01/12/2026, [decision 0059](decisoes/0059-passos-nas-conversas-de-ordens.md), proposal).
 - **It is not a command channel by default.** A message that arrives through a public number of the hub does not
-  become an order. Only a number the admin gave the role of orders turns the messages of the telephones on its
-  list into orders for one Hermes (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal).
+  become an order. Only a number the admin set to take orders, alone or besides public service, turns the messages
+  of the telephones on its list into orders for one Hermes (01/12/2026, [decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal).
 - **It is not an official WhatsApp service.** The engine used is an unofficial client. WhatsApp may
   block the number. Use numbers you can afford to lose.
 - **Today it is not a hosted service.** There is no central server keeping everyone's chats.

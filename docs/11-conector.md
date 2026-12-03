@@ -258,6 +258,16 @@ hour, adding up the kinds, so that a faulty hub does not trigger runs without st
 building the sentence it checks the format of each field of the notice
 ([14](14-protocolo-do-canal.md), section 5.3).
 
+**The steps of an order run (01/12/2026 (proposal; built, tested against fakes, not tried on a real Hermes), [decision 0059](decisoes/0059-passos-nas-conversas-de-ordens.md)).** For the run of an order only, on a channel of
+protocol 6 or more, the acceptance is still decided by the status alone and the confirmation leaves
+without waiting. Then the connector reads the body of the answer of the `POST` (at most 8 KiB in at
+most 2 seconds) for the identifier of the run, and calls `GET {path}/{run_id}/events` on the same
+loopback address. It reads the event, the run, the sequence and the tool; no other field is stored,
+logged, put in an error or sent. It follows at most 8 runs at once, 60 minutes each, and gives up
+after three failures in a row. Following never delays or changes the wake, its confirmation or the
+run, and a repeated or unreadable answer is not followed. For every other wake the body of the
+answer is not used.
+
 **The request, and the key of the Hermes session (protocol 3, proposal, 24/11/2026, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md); built, tested against a fake local API, not tried on a real Hermes).** The body of `POST /v1/runs` is `{"input": "<sentence>"}` and, for a WhatsApp notice that carries the key of the Hermes session, `{"input": "<sentence>", "session_id": "<key>"}`. The connector **never** sends the header `X-Hermes-Session-Key`, and a peer notice never carries `session_id`. The `Idempotency-Key` stays the identifier of the notice, so a repeated notice sends identical bytes. The connector decides by the protocol version agreed on the channel:
 
 | Agreed version | WhatsApp notice | What the connector does |
@@ -273,7 +283,7 @@ The sentence of a notice with a key (text A1 of the decision, fixed in the conne
 
 What the Hermes needs from its operator for the conversation to be kept (a Hermes that resets, deletes or prunes its Hermes session cannot be helped by the connector) is the checklist of [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md), section 4. The wording of this sentence was chosen by the assistant under the maintainer's request of 24/11/2026 and is not reviewed word for word.
 
-**The key of the local API.** Hermes's API requires a key, which Hermes keeps in its own setting
+**The key of the local API.** (Since 01/12/2026, proposal: the same key is also used in the call that follows the events of an order run, on the same loopback address.) Hermes's API requires a key, which Hermes keeps in its own setting
 `API_SERVER_KEY`. The API listens only when that setting holds a key of at least 16 characters
 (observed, K1). The connector, as a child process, does not inherit Hermes's environment. There were
 three paths ([decisoes/0023](decisoes/0023-chave-da-api-local.md)); state on 15/11/2026:
@@ -461,6 +471,8 @@ Hermes version or system.
 - Since 18/11/2026 (decision 0051, proposal) the channel protocol is at version 2 and both programs speak versions 1 to 2: a connector installed before keeps working, and gets AR-705/AR-712 where a newer one gets AR-714, until the admin reconnects that Hermes.
 - Since 29/11/2026 ([decision 0057](decisoes/0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal; built, covered by tests against a fake Meta and a fake Hermes, not tried on a real Hermes) the channel protocol is at **version 4** and the connector build is **0.3.0** (one minor up, as the bump policy says). Version 4 brings the tools `whatsapp_list_templates` and `whatsapp_send_template`, which only a Hermes with the verb send is told about, and the codes AR-716 to AR-722 ([14](14-protocolo-do-canal.md), section 5.1). A connector of version 3 or older keeps working with this hub: it is not told about the template tools and gets the nearest older code where a newer one would be sent. Every connector below 0.3.0 shows as outdated in the panel. A Hermes that uses official numbers must run the new connector.
 - Since 01/12/2026 ([decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal; built, covered by tests against a fake engine and a fake Hermes, not tried on a real Hermes) the channel protocol is at **version 5** and the connector build is **0.4.0**. Version 5 brings the order notice: with `order: true` and a `wc1` key the connector wakes the Hermes with the order sentence, and it refuses (`rejected`) an order mark without that key, that key without the mark, and an order notice on a channel that agreed less than 5 ([14](14-protocolo-do-canal.md), section 5.3). A connector of version 4 or older keeps working and is never sent an order; the admin reconnects that Hermes to receive orders.
+  Orders alone was tried on 01/12/2026, in real use, on one real Hermes and a real WhatsApp; both uses and the steps were tested only against fakes.
+- Since 01/12/2026 ([decision 0059](decisoes/0059-passos-nas-conversas-de-ordens.md), proposal; built, tested against fakes, not tried on a real Hermes) the channel protocol is at **version 6** and the connector build is **0.5.0**. Version 6 brings the message `step`. A connector of protocol 5 keeps taking orders, without steps; the admin reconnects that Hermes to have them.
 - In the first version of the project, updating is **reconnecting**: new block, accesses kept. There
   is no update pushed by the hub.
 

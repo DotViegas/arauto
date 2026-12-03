@@ -134,6 +134,41 @@ name_type!(
     "number alias"
 );
 
+/// The text is not the name of a tool of a step: from 1 to 64 characters of `A-Z a-z 0-9 _ -`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the name of a tool of a step has from 1 to 64 characters of A-Z a-z 0-9 _ -")]
+pub struct StepToolError;
+
+/// The name of the tool a step of an order run names (decision 0059): from 1 to 64 characters of
+/// `A-Z a-z 0-9 _ -`. No dot: such a name could become a link in a chat. It is an open set,
+/// chosen by whoever installed the tool, so it is checked in both programs.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct StepTool(String);
+
+impl StepTool {
+    /// Checks the length and the characters.
+    ///
+    /// # Errors
+    /// [`StepToolError`] when the text is empty, too long or has another character.
+    pub fn parse(text: &str) -> Result<Self, StepToolError> {
+        let bytes = text.as_bytes();
+        let allowed = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-';
+        if bytes.is_empty()
+            || bytes.len() > crate::limits::STEP_TOOL_MAX_LEN
+            || !bytes.iter().all(allowed)
+        {
+            return Err(StepToolError);
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    /// The name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// The text is not a chat identifier: from 1 to 64 characters of `A-Z a-z 0-9 _ -`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("a chat identifier has from 1 to 64 characters of A-Z a-z 0-9 _ -")]

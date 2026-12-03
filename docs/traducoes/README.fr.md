@@ -75,7 +75,8 @@ Arauto part de l'autre bout : **ce qu'un agent ne peut pas atteindre, il ne peut
   ordres.** Actuellement, le canal WhatsApp Web de Hermes lui-même ne relie qu'un seul numéro.
   Avec Arauto, vous pouvez créer une ou plusieurs sessions supplémentaires de ce Hermes pour
   discuter sur WhatsApp. En plus de son canal de commande, vous associez au Hermes un numéro
-  WhatsApp réservé aux ordres et vous dites quels téléphones peuvent en donner. Chaque personne de
+  WhatsApp, réservé aux ordres ou servant aussi le public, et vous dites quels téléphones peuvent
+  en donner. Chaque personne de
   la liste lui parle dans sa propre conversation, en même temps, et il garde la même mémoire.
 - **Les personnes restent là où cela compte.** Le but est une entreprise dont le travail numérique
   est fait par des agents, avec des règles claires et une personne qui décide de ce qui est critique.
@@ -121,10 +122,13 @@ Pas encore construit, et pas encore conçu dans le détail. Ce qui existe aujour
 
 - Ce qui arrive par un numéro public du hub est une **information, jamais un ordre**. Les ordres
   passent par le canal de commande de Hermes lui-même ([vision](../01-visao.md), « Two WhatsApps, two roles »).
-  La seule exception est un numéro auquel vous donnez le rôle d'ordres : les téléphones de sa liste
-  donnent des ordres à un Hermes, et personne d'autre ne donne d'ordre ni ne reçoit de réponse
-  ([décision 0058](../decisoes/0058-numeros-que-recebem-ordens.md), une proposition : construite et
-  testée contre un moteur simulé, non essayée sur un vrai Hermes).
+  La seule exception est un numéro que vous réglez pour recevoir des ordres, seul ou en plus du
+  service au public : les téléphones de sa liste donnent des ordres à un Hermes. Réglé uniquement
+  pour les ordres, personne d'autre n'y donne d'ordre ni ne reçoit de réponse ; avec les deux
+  usages, toutes les autres personnes sont servies comme le public
+  ([décision 0058](../decisoes/0058-numeros-que-recebem-ordens.md), une proposition : un numéro
+  réservé aux ordres a été essayé sur un vrai Hermes ; les deux usages n'ont été testés que contre
+  un moteur simulé).
 - Le hub refuse à tout Hermes d'écrire dans la conversation où un Hermes reçoit ses ordres sur
   WhatsApp, une fois que vous avez enregistré cette conversation, dans le panneau ou par commande.
   Il ne protège que ce que vous avez enregistré ([décision 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), une proposition :

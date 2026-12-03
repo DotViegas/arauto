@@ -4225,7 +4225,7 @@ fn own_window(html: &mut Html, own: &Own, said: &Said) {
         .raw("</span><span class=\"val\">")
         .t(k("Public service"))
         .raw("</span><span class=\"chev\"></span><span class=\"why\">")
-        .t(k("Public service for anyone, or orders for one Hermes from listed telephones."))
+        .t(k("Public service for anyone, orders for one Hermes from listed telephones, or both."))
         .raw("</span></a></li>");
     own_link(
         html,

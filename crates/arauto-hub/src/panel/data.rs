@@ -492,8 +492,15 @@ pub(super) async fn hermes(
             .filter(|device| device.state == DeviceState::Active)
             .and_then(|device| device.proto)
             .is_some_and(|proto| proto < 5);
+        let proto_no_steps = line
+            .in_use
+            .as_ref()
+            .filter(|device| device.state == DeviceState::Active)
+            .and_then(|device| device.proto)
+            .is_some_and(|proto| proto < 6);
         let mut roles = Vec::new();
         let mut order_old = Vec::new();
+        let mut steps_old = Vec::new();
         for number in &numbers {
             let alias = number.alias.as_str();
             if !accesses
@@ -507,15 +514,23 @@ pub(super) async fn hermes(
                 .cloned()
                 .unwrap_or(super::view::RoleCell::Public);
             if proto_old
-                && matches!(&role, super::view::RoleCell::Orders { hermes: Some(h), .. } if h == name)
+                && matches!(&role, super::view::RoleCell::Orders { hermes: Some(h), .. }
+                    | super::view::RoleCell::Both { hermes: Some(h), .. } if h == name)
             {
                 order_old.push(alias.to_owned());
+            } else if proto_no_steps
+                && matches!(&role, super::view::RoleCell::Orders { hermes: Some(h), steps: true, .. }
+                    | super::view::RoleCell::Both { hermes: Some(h), steps: true, .. } if h == name)
+            {
+                // One hint a state: the older connector says it first.
+                steps_old.push(alias.to_owned());
             }
             roles.push((alias.to_owned(), role));
         }
         page.rows.push(HermesRow {
             roles,
             order_old,
+            steps_old,
             name: name.to_owned(),
             tone,
             state,
@@ -938,6 +953,12 @@ async fn role_cells(
                 repo::number::NumberRole::Orders => super::view::RoleCell::Orders {
                     hermes: line.hermes.map(|name| name.as_str().to_owned()),
                     listed: line.listed,
+                    steps: line.show_steps,
+                },
+                repo::number::NumberRole::Both => super::view::RoleCell::Both {
+                    hermes: line.hermes.map(|name| name.as_str().to_owned()),
+                    listed: line.listed,
+                    steps: line.show_steps,
                 },
             };
             (line.number, cell)
@@ -989,7 +1010,7 @@ fn line_actions(
     };
     // A number that takes orders through Arauto (decision 0058) cannot be in a record of 0051 and
     // stays on WAHA: it offers neither "Orders" nor the move.
-    let takes_orders = number.role == repo::number::NumberRole::Orders;
+    let takes_orders = number.role.takes_orders();
     if !takes_orders {
         actions.push(LineAction::Orders);
         // The move to the official API, once the official engine is set up (decision 0057).

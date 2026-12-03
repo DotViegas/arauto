@@ -192,6 +192,9 @@ pub struct HermesRow {
     /// The order numbers whose Hermes it is while its connector is older than protocol 5: the
     /// hint S3 says it for each (reconnect to receive orders).
     pub order_old: Vec<String>,
+    /// The numbers that show steps whose Hermes it is while its connector is older than protocol
+    /// 6 (and not older than 5): the hint says to reconnect it (decision 0059).
+    pub steps_old: Vec<String>,
 }
 
 /// What the admin can do from the line of a Hermes.
@@ -276,6 +279,17 @@ pub enum RoleCell {
         hermes: Option<String>,
         /// The telephones on the list. Never shown: only counted.
         listed: usize,
+        /// The steps of an order run are shown in the order chats.
+        steps: bool,
+    },
+    /// Public service and orders for one Hermes (decision 0058, both uses).
+    Both {
+        /// The Hermes that takes the orders (`None` when it was removed).
+        hermes: Option<String>,
+        /// The telephones on the list. Never shown: only counted.
+        listed: usize,
+        /// The steps of an order run are shown in the order chats.
+        steps: bool,
     },
 }
 
@@ -959,6 +973,11 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
             outdated_for_orders(html, &row.name, number);
             html.raw("</td></tr>");
         }
+        for number in &row.steps_old {
+            html.raw("<tr class=\"explain wait\"><td colspan=\"7\">");
+            outdated_for_steps(html, &row.name, number);
+            html.raw("</td></tr>");
+        }
     }
     html.raw("</tbody></table></div><p class=\"note\">")
         .t(k("\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified."))
@@ -984,6 +1003,15 @@ pub(super) fn outdated_for_orders(html: &mut Html, hermes: &str, number: &str) {
     );
 }
 
+/// The hint on a Hermes whose connector is older than the option "Show steps" of a number it
+/// works for (decision 0059).
+pub(super) fn outdated_for_steps(html: &mut Html, hermes: &str, number: &str) {
+    html.fill(
+        k("Reconnect {hermes} to show steps on {number}: its connector is older than this option."),
+        &[("hermes", Arg::Text(hermes)), ("number", Arg::Text(number))],
+    );
+}
+
 /// What a number is for, in the words of the screens: "Public service" or "Orders for {hermes}".
 pub(super) fn role_label(html: &mut Html, role: &RoleCell) {
     match role {
@@ -998,6 +1026,18 @@ pub(super) fn role_label(html: &mut Html, role: &RoleCell) {
         }
         RoleCell::Orders { hermes: None, .. } => {
             html.t(k("Orders: no Hermes"));
+        }
+        RoleCell::Both {
+            hermes: Some(hermes),
+            ..
+        } => {
+            html.fill(
+                k("Public service and orders for {hermes}"),
+                &[("hermes", Arg::Text(hermes))],
+            );
+        }
+        RoleCell::Both { hermes: None, .. } => {
+            html.t(k("Public service and orders: no Hermes"));
         }
     }
 }
@@ -1022,7 +1062,7 @@ fn role_cell(html: &mut Html, role: &RoleCell) {
             role_label(html, role);
             html.raw("</span>");
         }
-        RoleCell::Orders { listed, .. } => {
+        RoleCell::Orders { listed, steps, .. } | RoleCell::Both { listed, steps, .. } => {
             html.raw("<span class=\"role orders\">");
             role_label(html, role);
             html.raw("</span><span class=\"sub\">");
@@ -1034,6 +1074,11 @@ fn role_cell(html: &mut Html, role: &RoleCell) {
                 telephones(html, *listed);
             }
             html.raw("</span>");
+            if *steps {
+                html.raw("<span class=\"sub\">")
+                    .t(k("Shows steps"))
+                    .raw("</span>");
+            }
         }
     }
     html.raw("</td>");
@@ -1390,6 +1435,7 @@ mod tests {
             rows: vec![HermesRow {
                 roles: Vec::new(),
                 order_old: Vec::new(),
+                steps_old: Vec::new(),
                 name: HOSTILE.to_owned(),
                 tone: Tone::Bad,
                 state: k("In quarantine"),
@@ -1782,6 +1828,7 @@ mod tests {
         HermesRow {
             roles: Vec::new(),
             order_old: Vec::new(),
+            steps_old: Vec::new(),
             name: "ana".to_owned(),
             tone: Tone::Ok,
             state: k("Connected"),
@@ -1804,6 +1851,7 @@ mod tests {
         let row = |tone| HermesRow {
             roles: Vec::new(),
             order_old: Vec::new(),
+            steps_old: Vec::new(),
             explain: Some("a gateway restart is pending".to_owned()),
             explain_tone: tone,
             ..connector_row(Some(Standing::RestartPending), "0.1.0")
@@ -1869,6 +1917,7 @@ mod tests {
             &page(HermesRow {
                 roles: Vec::new(),
                 order_old: Vec::new(),
+                steps_old: Vec::new(),
                 connector_declared: Some(declared.clone()),
                 ..connector_row(Some(Standing::RestartPending), "0.1.1")
             }),
@@ -1882,6 +1931,7 @@ mod tests {
             &page(HermesRow {
                 roles: Vec::new(),
                 order_old: Vec::new(),
+                steps_old: Vec::new(),
                 connector_declared: Some(declared.clone()),
                 ..connector_row(Some(Standing::Outdated), "0.1.1")
             }),
@@ -1895,6 +1945,7 @@ mod tests {
             &page(HermesRow {
                 roles: Vec::new(),
                 order_old: Vec::new(),
+                steps_old: Vec::new(),
                 connector_declared: Some(HOSTILE.to_owned()),
                 ..connector_row(Some(Standing::Current), "0.1.1")
             }),

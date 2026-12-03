@@ -43,3 +43,9 @@ the Hermes with a third fixed sentence compiled into it. The hub still sends no 
 boolean it chooses which fixed sentence the LLM reads, as `follow` does for notes. An invaded hub
 can make the connector use the order sentence, and load an order conversation, for any WhatsApp
 notice it sends to that Hermes. Nothing else in this decision is reopened.
+
+## Change of 01/12/2026 (decision 0058, changed)
+
+At the maintainer's request of 01/12/2026 (quoted in [0058](0058-numeros-que-recebem-ordens.md)). Wording approved by him on 01/12/2026.
+
+The boolean `order` and the prefix `arauto-wc1-` may also be sent on a number with the role "public service and orders for {hermes}", under the same conditions as on an order number. On that number the hub then sends order notices and data notices, for different people. The fields, their format, the checks of the connector and the fixed sentences do not change. Nothing else in this decision is reopened.

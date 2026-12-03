@@ -67,7 +67,8 @@ Arauto 从另一端出发：**智能体够不到的东西，它就泄露不了�
 - **同时存在多个 Hermes 会话：为同一个 Hermes 再加一个下达命令的号码。**
   目前 Hermes 自带的 WhatsApp Web 渠道只能关联一个号码。使用 Arauto，
   你可以为该 Hermes 创建一个或多个额外的会话，在 WhatsApp 上交流。除了它的指令通道之外，
-  你可以给 Hermes 关联一个只用于命令的 WhatsApp 号码，并指定哪些电话可以下达命令。
+  你可以给 Hermes 关联一个 WhatsApp 号码（只用于命令，或同时面向公众服务），
+  并指定哪些电话可以下达命令。
   名单上的每个人都在各自独立的对话中与它交谈，可以同时进行，它沿用同一份记忆。
 - **人留在关键的地方。** 目标是这样一家公司：数字化的工作由智能体完成，
   有清晰的准则，由人来决定哪些事至关重要。
@@ -103,7 +104,7 @@ WhatsApp 是第一个渠道，而不是重点。重点是能协同工作的智�
 
 ## 使用前须知
 
-- 通过 hub 的公开号码收到的内容是**信息，绝不是命令**。命令走 Hermes 自己的指令通道（[愿景](../01-visao.md)，“Two WhatsApps, two roles”）。唯一的例外是你赋予“命令”角色的号码：其名单上的电话向一个 Hermes 下达命令，其他人发来的消息不算命令，也得不到回复（[决定 0058](../decisoes/0058-numeros-que-recebem-ordens.md)，一项提议：已实现，并针对模拟引擎测试过，尚未在真实 Hermes 上试过）。
+- 通过 hub 的公开号码收到的内容是**信息，绝不是命令**。命令走 Hermes 自己的指令通道（[愿景](../01-visao.md)，“Two WhatsApps, two roles”）。唯一的例外是你设置为接收命令的号码（仅接收命令，或同时面向公众服务）：其名单上的电话向一个 Hermes 下达命令。仅接收命令时，其他人在那里不能下达命令，也得不到回复；两种用途兼有时，其他所有人按公众接待（[决定 0058](../decisoes/0058-numeros-que-recebem-ordens.md)，一项提议：仅接收命令的号码已在真实 Hermes 上试过；两种用途兼有只针对模拟引擎测试过）。
 - 当你在面板中或通过命令登记了某个 Hermes 在 WhatsApp 上接收命令的对话后，hub 会拒绝任何 Hermes 在该对话中写入。它只保护你登记过的内容（[决定 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)，一项提议：已实现，并针对模拟引擎测试过）。
 - WhatsApp 引擎是**非官方客户端**。WhatsApp 可能封禁号码。请使用你承受得起丢失的号码。
 - 安全性有已知的限制，写在 [SECURITY.md](../../SECURITY.md) 和 [docs/05-modelo-de-ameacas.md](../05-modelo-de-ameacas.md) 中。

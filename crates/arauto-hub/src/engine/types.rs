@@ -267,9 +267,75 @@ impl Phone {
     }
 
     /// Whether `other` is this telephone, with or without the ninth digit.
+    ///
+    /// This is the broad match: it only serves places that try a telephone or that refuse too
+    /// much. Who a person is, where it gives authority, is [`Self::same_person`].
     #[must_use]
     pub fn same_as(&self, other: &Phone) -> bool {
         self.forms().iter().any(|form| form == other)
+    }
+
+    /// The canonical form of the telephone (decision 0054): a Brazilian mobile is written with
+    /// its ninth digit, every other telephone as it is.
+    #[must_use]
+    pub fn canonical(&self) -> String {
+        arauto_protocol::session_key::canonical_phone(&self.0)
+    }
+
+    /// Whether `other` is the same person: only when the canonical form of both is equal. An
+    /// equivalence, so both directions follow.
+    #[must_use]
+    pub fn same_person(&self, other: &Phone) -> bool {
+        self.canonical() == other.canonical()
+    }
+
+    /// The forms of the same person: the telephone, and its other form only for a Brazilian
+    /// mobile (the local number starts with 6 to 9).
+    #[must_use]
+    pub fn person_forms(&self) -> Vec<Phone> {
+        let mut forms = vec![self.clone()];
+        let digits = self.0.as_bytes();
+        if digits.starts_with(b"55") {
+            match digits.len() {
+                13 if digits.get(4) == Some(&b'9')
+                    && digits.get(5).is_some_and(|d| (b'6'..=b'9').contains(d)) =>
+                {
+                    let mut other = String::with_capacity(12);
+                    other.push_str(self.0.get(..4).unwrap_or_default());
+                    other.push_str(self.0.get(5..).unwrap_or_default());
+                    forms.push(Phone(other));
+                }
+                12 if digits.get(4).is_some_and(|d| (b'6'..=b'9').contains(d)) => {
+                    let mut other = String::with_capacity(13);
+                    other.push_str(self.0.get(..4).unwrap_or_default());
+                    other.push('9');
+                    other.push_str(self.0.get(4..).unwrap_or_default());
+                    forms.push(Phone(other));
+                }
+                _ => {}
+            }
+        }
+        forms
+    }
+
+    /// Every form a broad match can reach: [`Self::forms`], and for a Brazilian telephone of 12
+    /// digits also the form with a ninth digit, whatever its local number. Used only to find
+    /// what to refuse.
+    #[must_use]
+    pub fn broad_forms(&self) -> Vec<Phone> {
+        let mut forms = self.forms();
+        let digits = self.0.as_bytes();
+        if digits.starts_with(b"55") && digits.len() == 12 {
+            let mut long = String::with_capacity(13);
+            long.push_str(self.0.get(..4).unwrap_or_default());
+            long.push('9');
+            long.push_str(self.0.get(4..).unwrap_or_default());
+            let long = Phone(long);
+            if !forms.contains(&long) {
+                forms.push(long);
+            }
+        }
+        forms
     }
 
     /// The identifier of the chat of a person with this telephone.

@@ -3060,10 +3060,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
         "{alias} 通过 Arauto 接收 {hermes} 的指令，因此不能出现在此记录中。未做任何更改。",
     ),
-    (
-        "Public service for anyone, or orders for one Hermes from listed telephones.",
-        "面向任何人的公众服务，或来自名单中电话的、给一个 Hermes 的指令。",
-    ),
     ("Numbers and roles", "号码与职责"),
     ("Role of {alias}", "{alias} 的职责"),
     (
@@ -3146,5 +3142,71 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
         "{alias} 接收指令，但目前没有 Hermes，因此不能出现在此记录中。未做任何更改。",
+    ),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "此列表中任一电话发来的每条消息，都会成为给 {hermes} 的指令，它会用自己拥有的工具来执行。其他所有给此号码发消息的人，由同一个 Hermes 当作公众来接待。填错电话，就会让陌生人下达指令。此号码接收指令期间，只有 {hermes} 能使用它。",
+    ),
+    (
+        "Public service and orders for {hermes}",
+        "公众服务及给 {hermes} 的指令",
+    ),
+    (
+        "Listed telephones give orders, each in their own chat. Everyone else is served as the public, and so is a listed person whose telephone WhatsApp does not tell.",
+        "列表中的电话在各自的聊天中下达指令。其他所有人都按公众接待，列表中但 WhatsApp 没有提供其电话的人也一样。",
+    ),
+    (
+        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
+        "已用 Hermes 标签页中向 {hermes} 下达指令的电话填好。请核对：从现在起，此列表是独立的。",
+    ),
+    (
+        "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
+        "在这些聊天中，Arauto 不会唤醒 {hermes}：由它自己的渠道回复。例外是电话未知的消息：它仍会唤醒 {hermes}，但作为数据。",
+    ),
+    (
+        "Public service for anyone, orders for one Hermes from listed telephones, or both.",
+        "面向任何人的公众服务、来自列表中电话的给一个 Hermes 的指令，或两者兼有。",
+    ),
+    (
+        "Public service and orders for one Hermes",
+        "公众服务及给一个 Hermes 的指令",
+    ),
+    (
+        "Public service and orders: no Hermes",
+        "公众服务及指令：没有 Hermes",
+    ),
+    (
+        "Make {alias} serve the public and take orders for {hermes}?",
+        "让 {alias} 面向公众服务并接收给 {hermes} 的指令吗？",
+    ),
+    (
+        "Yes, serve the public and take orders for {hermes}",
+        "是，面向公众服务并接收给 {hermes} 的指令",
+    ),
+    (
+        "Saved. {alias} serves the public and takes orders for {hermes}. Telephones on the list: {n}.",
+        "已保存。{alias} 面向公众服务，并接收给 {hermes} 的指令。列表中的电话数：{n}。",
+    ),
+    (
+        "From now on only the telephones on the list are answered on {alias}. Anyone else gets no reply and wakes nobody.",
+        "从现在起，{alias} 只回复列表中的电话。其他任何人都得不到回复，也不会唤醒任何人。",
+    ),
+    ("Show steps in the order chats", "在指令聊天中显示步骤"),
+    (
+        "While {hermes} works on an order, the person who gave it sees in that chat the name of each tool it starts. A step may be missing. The public never sees them.",
+        "{hermes} 处理指令时，下达指令的人会在该聊天中看到它启动的每个工具的名称。某一步可能缺失。公众永远看不到这些步骤。",
+    ),
+    ("Shows steps", "显示步骤"),
+    (
+        "Only a number that takes orders can show steps. Nothing was changed.",
+        "只有接收指令的号码才能显示步骤。未做任何更改。",
+    ),
+    (
+        "Reconnect {hermes} to show steps on {number}: its connector is older than this option.",
+        "请重新连接 {hermes} 以在 {number} 上显示步骤：它的连接器比此选项旧。",
+    ),
+    (
+        "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
+        "在您打开此窗口之后，{alias} 已被更改。未保存任何内容。窗口现在显示的是已保存的内容：请重新进行您的更改。",
     ),
 ];

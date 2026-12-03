@@ -54,7 +54,7 @@ const W_RESTART: &str = k("Starts the failed session of {alias} again.");
 const W_DECIDE: &str = k("Another phone paired as {alias}: keep it or undo.");
 const W_ORDERS: &str = k("Which Hermes takes orders in the chats of this number.");
 const W_ROLE: &str =
-    k("Public service for anyone, or orders for one Hermes from listed telephones.");
+    k("Public service for anyone, orders for one Hermes from listed telephones, or both.");
 const W_MOVE: &str = k(
     "Same alias and accesses; the number leaves the phone app and WAHA. Opens the official guide at its last stage.",
 );
@@ -380,11 +380,14 @@ fn roles_of(html: &mut Html, row: &HermesRow) {
                 RoleCell::Public => {
                     view::role_label(html, role);
                 }
-                RoleCell::Orders { listed, .. } => {
+                RoleCell::Orders { listed, steps, .. } | RoleCell::Both { listed, steps, .. } => {
                     html.raw("<b>");
                     view::role_label(html, role);
                     html.raw("</b> · ");
                     view::telephones(html, *listed);
+                    if *steps {
+                        html.raw(" · ").t(k("Shows steps"));
+                    }
                 }
             }
             html.raw("</dd>");
@@ -394,6 +397,11 @@ fn roles_of(html: &mut Html, row: &HermesRow) {
     for number in &row.order_old {
         html.raw("<p class=\"warnings\">");
         view::outdated_for_orders(html, &row.name, number);
+        html.raw("</p>");
+    }
+    for number in &row.steps_old {
+        html.raw("<p class=\"warnings\">");
+        view::outdated_for_steps(html, &row.name, number);
         html.raw("</p>");
     }
 }
@@ -407,6 +415,17 @@ fn role_text(lang: text::Lang, role: &RoleCell) -> String {
             ..
         } => text::fill(lang, k("Orders for {hermes}"), &[("hermes", hermes)]),
         RoleCell::Orders { hermes: None, .. } => text::tr(lang, k("Orders: no Hermes")).to_owned(),
+        RoleCell::Both {
+            hermes: Some(hermes),
+            ..
+        } => text::fill(
+            lang,
+            k("Public service and orders for {hermes}"),
+            &[("hermes", hermes)],
+        ),
+        RoleCell::Both { hermes: None, .. } => {
+            text::tr(lang, k("Public service and orders: no Hermes")).to_owned()
+        }
     }
 }
 
@@ -578,6 +597,7 @@ mod tests {
         HermesRow {
             roles: Vec::new(),
             order_old: Vec::new(),
+            steps_old: Vec::new(),
             name: "ana".to_owned(),
             tone: Tone::Idle,
             state,

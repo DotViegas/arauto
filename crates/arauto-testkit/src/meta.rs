@@ -123,6 +123,8 @@ pub struct MetaState {
     pub owner: Option<String>,
     /// No answer at all.
     pub unreachable: bool,
+    /// Every answer waits this long first.
+    pub slow: Option<std::time::Duration>,
     /// Every call answers this refusal: the HTTP status, the code and the subcode.
     pub refuse_all: Option<(u16, i64, Option<i64>)>,
     /// The read of the Messaging account answers code 100 with no subcode, as Meta may for an
@@ -175,6 +177,7 @@ impl Default for MetaState {
             verification: Some("verified".to_owned()),
             owner: Some(BUSINESS_ID.to_owned()),
             unreachable: false,
+            slow: None,
             refuse_all: None,
             account_unknown: false,
             phone_status: "CONNECTED".to_owned(),
@@ -567,7 +570,13 @@ impl GraphTransport for FakeMeta {
     ) -> std::pin::Pin<
         Box<dyn std::future::Future<Output = Result<GraphAnswer, GraphFailure>> + Send + 'a>,
     > {
-        Box::pin(async move { self.answer(request) })
+        Box::pin(async move {
+            let slow = self.state.lock().unwrap().slow;
+            if let Some(slow) = slow {
+                tokio::time::sleep(slow).await;
+            }
+            self.answer(request)
+        })
     }
 }
 

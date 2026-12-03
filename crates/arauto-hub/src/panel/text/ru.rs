@@ -3243,10 +3243,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
         "{alias} принимает приказы для {hermes} через Arauto, поэтому не может быть в этой записи. Ничего не изменено.",
     ),
-    (
-        "Public service for anyone, or orders for one Hermes from listed telephones.",
-        "Обслуживание публики для всех или приказы для одного Hermes с телефонов из списка.",
-    ),
     ("Numbers and roles", "Номера и роли"),
     ("Role of {alias}", "Роль {alias}"),
     (
@@ -3335,5 +3331,74 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
         "{alias} принимает приказы, но сейчас у него нет Hermes, поэтому он не может быть в этой записи. Ничего не изменено.",
+    ),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "Каждое сообщение с телефона из этого списка становится приказом для {hermes}, который выполняет его доступными ему инструментами. Всех остальных, кто пишет на этот номер, обслуживает тот же Hermes — как публику. Неверный телефон отдаёт приказы постороннему. Пока номер принимает приказы, пользоваться им может только {hermes}.",
+    ),
+    (
+        "Public service and orders for {hermes}",
+        "Обслуживание публики и приказы для {hermes}",
+    ),
+    (
+        "Listed telephones give orders, each in their own chat. Everyone else is served as the public, and so is a listed person whose telephone WhatsApp does not tell.",
+        "Телефоны из списка отдают приказы, каждый в своём чате. Всех остальных обслуживают как публику — так же, как и человека из списка, чей телефон WhatsApp не сообщает.",
+    ),
+    (
+        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
+        "Заполнен телефонами, которые отдают приказы {hermes} на вкладке Hermes. Проверьте их: отныне этот список отдельный.",
+    ),
+    (
+        "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
+        "Arauto не будит {hermes} в этих чатах: на них отвечает его собственный канал. Исключение — сообщение, телефон которого неизвестен: оно всё равно будит {hermes}, как данные.",
+    ),
+    (
+        "Public service for anyone, orders for one Hermes from listed telephones, or both.",
+        "Обслуживание публики для всех, приказы для одного Hermes с телефонов из списка, или и то и другое.",
+    ),
+    (
+        "Public service and orders for one Hermes",
+        "Обслуживание публики и приказы для одного Hermes",
+    ),
+    (
+        "Public service and orders: no Hermes",
+        "Обслуживание публики и приказы: нет Hermes",
+    ),
+    (
+        "Make {alias} serve the public and take orders for {hermes}?",
+        "Сделать так, чтобы {alias} обслуживал публику и принимал приказы для {hermes}?",
+    ),
+    (
+        "Yes, serve the public and take orders for {hermes}",
+        "Да, обслуживать публику и принимать приказы для {hermes}",
+    ),
+    (
+        "Saved. {alias} serves the public and takes orders for {hermes}. Telephones on the list: {n}.",
+        "Сохранено. {alias} обслуживает публику и принимает приказы для {hermes}. Телефонов в списке: {n}.",
+    ),
+    (
+        "From now on only the telephones on the list are answered on {alias}. Anyone else gets no reply and wakes nobody.",
+        "Отныне на {alias} отвечают только телефонам из списка. Остальные не получают ответа и никого не будят.",
+    ),
+    (
+        "Show steps in the order chats",
+        "Показывать шаги в чатах приказов",
+    ),
+    (
+        "While {hermes} works on an order, the person who gave it sees in that chat the name of each tool it starts. A step may be missing. The public never sees them.",
+        "Пока {hermes} работает над приказом, тот, кто его отдал, видит в этом чате название каждого запускаемого им инструмента. Какой-то шаг может отсутствовать. Публика их никогда не видит.",
+    ),
+    ("Shows steps", "Показывает шаги"),
+    (
+        "Only a number that takes orders can show steps. Nothing was changed.",
+        "Показывать шаги может только номер, который принимает приказы. Ничего не изменено.",
+    ),
+    (
+        "Reconnect {hermes} to show steps on {number}: its connector is older than this option.",
+        "Переподключите {hermes}, чтобы показывать шаги на {number}: его коннектор старше этой опции.",
+    ),
+    (
+        "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
+        "{alias} был изменён после того, как вы открыли это окно. Ничего не сохранено. Теперь окно показывает сохранённое: внесите изменение заново.",
     ),
 ];

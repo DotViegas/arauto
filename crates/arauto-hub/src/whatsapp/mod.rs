@@ -32,6 +32,7 @@ pub(crate) mod hermes_session;
 mod official;
 pub(crate) mod order;
 mod refusals;
+pub(crate) mod steps;
 mod token;
 
 use std::collections::HashMap;
@@ -463,7 +464,8 @@ impl<'a> Call<'a> {
             return Ok(());
         }
         let counterparts = self.counterparts().await?;
-        if counterparts.is_empty() {
+        let listing = self.listing_numbers().await?;
+        if counterparts.is_empty() && listing.is_empty() {
             return Ok(());
         }
         let mut held: Option<Held> = None;
@@ -475,12 +477,25 @@ impl<'a> Call<'a> {
                 });
             }
         }
+        // An order comes from a person, never from a Hermes: a number that takes orders and has
+        // this number on its list is not written to from this number (decision 0058). Every
+        // identifier of the chat is judged, and any match holds.
+        if held.is_none() && !listing.is_empty() {
+            for phone in ids.iter().filter_map(EngineChatId::phone) {
+                if let Some(of) = self.hub_number_of(&listing, &phone).await? {
+                    held = Some(Held::matched(Some(of), false));
+                    break;
+                }
+            }
+        }
         let gives_a_phone = ids.iter().any(|id| id.phone().is_some());
         if held.is_none() && !gives_a_phone {
             let hidden: Vec<&EngineChatId> = ids.iter().filter(|id| id.is_hidden()).collect();
             if !hidden.is_empty() {
                 // A hidden contact chat: the engine keeps the telephone of a hidden identifier.
-                held = self.hidden_order_chat(&hidden, &counterparts).await;
+                held = self
+                    .hidden_order_chat(&hidden, &counterparts, &listing)
+                    .await;
             }
         }
         let Some(held) = held else {
@@ -561,6 +576,69 @@ impl<'a> Call<'a> {
             .map_err(|error| failed(&error, "the records of who gives orders could not be read"))
     }
 
+    /// The numbers that take orders and have the telephone of this number on their list, read
+    /// now (rule 9). The match is broad: it only refuses.
+    async fn listing_numbers(&self) -> Result<Vec<Uuid>, Refusal> {
+        let Some(number) = repo::number::by_alias(
+            self.hub.pool(),
+            self.organization,
+            &self.access.number.alias,
+        )
+        .await
+        .map_err(|error| failed(&error, "a number could not be read"))?
+        else {
+            return Ok(Vec::new());
+        };
+        let own = number
+            .phone(self.key)
+            .map_err(|error| failed(&error, "the telephone of a number could not be read"))?;
+        repo::order_number::numbers_listing(self.hub.pool(), self.organization, self.key, &own)
+            .await
+            .map_err(|error| failed(&error, "the lists of the numbers could not be read"))
+    }
+
+    /// The first of the numbers `listing` whose own telephone is `phone`, by the broad match.
+    async fn hub_number_of(
+        &self,
+        listing: &[Uuid],
+        phone: &Phone,
+    ) -> Result<Option<Uuid>, Refusal> {
+        repo::order_number::number_with_phone(
+            self.hub.pool(),
+            self.organization,
+            self.key,
+            listing,
+            phone,
+        )
+        .await
+        .map_err(|error| failed(&error, "the telephone of a number could not be matched"))
+    }
+
+    /// The hold of decisions 0051 and 0058, judged again directly before the call that writes,
+    /// after the last wait (the check of the number, the engine, a download, a template, a
+    /// reply): the state may have changed meanwhile. No call may reach the engine or Meta
+    /// without passing here.
+    async fn hold_before_write(
+        &self,
+        chat: Option<Uuid>,
+        engine_chat: &EngineChatId,
+        verb: Verb,
+        code: ErrorCode,
+    ) -> Result<(), Refusal> {
+        let ids = match chat {
+            Some(chat) => {
+                let ids = self.engine_ids(chat).await?;
+                if ids.is_empty() {
+                    vec![engine_chat.clone()]
+                } else {
+                    ids
+                }
+            }
+            None => vec![engine_chat.clone()],
+        };
+        self.hold_order_chat(chat, &ids, verb, code).await
+    }
+
     /// The record row whose telephone `phone` is, when it is a counterpart of this number.
     fn counterpart_of(
         &self,
@@ -576,6 +654,7 @@ impl<'a> Call<'a> {
         &self,
         hidden: &[&EngineChatId],
         counterparts: &repo::orders::Counterparts,
+        listing: &[Uuid],
     ) -> Option<Held> {
         // The telephone of a hidden identifier is kept by WAHA, for the numbers of WAHA only.
         if self.access.number.is_official() {
@@ -599,6 +678,11 @@ impl<'a> Call<'a> {
                     if let Some(found) = self.counterpart_of(counterparts, &phone) {
                         return Some(Held::matched(Some(found.record), found.own));
                     }
+                    match self.hub_number_of(listing, &phone).await {
+                        Ok(Some(of)) => return Some(Held::matched(Some(of), false)),
+                        Ok(None) => {}
+                        Err(_) => return Some(Held::hidden()),
+                    }
                 }
                 Ok(None) | Err(_) => return Some(Held::hidden()),
             }
@@ -618,7 +702,13 @@ impl<'a> Call<'a> {
     ) {
         let now = self.hub.now_ms();
         let subject = subject.unwrap_or_else(Uuid::nil);
-        if !refusals::first_of_the_hour(self.hermes, self.access.number.id, subject, now) {
+        if !refusals::first_of_the_hour(
+            refusals::Space::ChatWrite,
+            self.hermes,
+            self.access.number.id,
+            subject,
+            now,
+        ) {
             return;
         }
         let mut details = Details::new()
@@ -654,7 +744,8 @@ impl<'a> Call<'a> {
             return Ok(());
         };
         let counterparts = self.counterparts().await?;
-        if counterparts.is_empty() {
+        let listing = self.listing_numbers().await?;
+        if counterparts.is_empty() && listing.is_empty() {
             return Ok(());
         }
         let mut held: Option<Held> = None;
@@ -665,6 +756,12 @@ impl<'a> Call<'a> {
                     Some(first) => Held::matched(first.record, first.own || found.own),
                 });
             }
+        }
+        if held.is_none()
+            && !listing.is_empty()
+            && let Some(of) = self.hub_number_of(&listing, &phone).await?
+        {
+            held = Some(Held::matched(Some(of), false));
         }
         let Some(held) = held else {
             return Ok(());
@@ -824,12 +921,15 @@ impl<'a> Call<'a> {
                 self.hermes,
                 id,
                 self.hub.now_ms(),
+                "tool",
             )
             .await;
             if let Err(error) = recorded {
                 tracing::error!(%error, "a message sent through Arauto could not be recorded");
             }
         }
+        // The steps that came before this sending do not show below it (decision 0059).
+        steps::note_send(self.hermes, chat, self.hub.now_ms());
         // After a sending to a telephone, the engine may tell the hidden identifier of that
         // telephone (decision 0054, section 10): the pairing is recorded from its answer only.
         if by_phone {
@@ -918,6 +1018,13 @@ impl<'a> Call<'a> {
                 if !by_phone {
                     self.spend(op)?;
                 }
+                self.hold_before_write(
+                    destination.chat,
+                    &destination.engine_chat,
+                    Verb::Send,
+                    ErrorCode::Ar705,
+                )
+                .await?;
                 let sent = engine
                     .engine
                     .client
@@ -955,6 +1062,13 @@ impl<'a> Call<'a> {
                 if !by_phone {
                     self.spend(op)?;
                 }
+                self.hold_before_write(
+                    destination.chat,
+                    &destination.engine_chat,
+                    Verb::Send,
+                    ErrorCode::Ar705,
+                )
+                .await?;
                 let sent = engine
                     .engine
                     .client
@@ -967,6 +1081,13 @@ impl<'a> Call<'a> {
                 let reached = self.chat(*chat, Verb::Send).await?;
                 let engine = self.authorized().await?;
                 self.spend(op)?;
+                self.hold_before_write(
+                    Some(reached.chat),
+                    &reached.engine_chat,
+                    Verb::Send,
+                    ErrorCode::Ar705,
+                )
+                .await?;
                 engine
                     .engine
                     .client
@@ -978,6 +1099,13 @@ impl<'a> Call<'a> {
                 let reached = self.chat(*chat, Verb::Send).await?;
                 let engine = self.authorized().await?;
                 self.spend(op)?;
+                self.hold_before_write(
+                    Some(reached.chat),
+                    &reached.engine_chat,
+                    Verb::Send,
+                    ErrorCode::Ar705,
+                )
+                .await?;
                 engine
                     .engine
                     .client
@@ -986,10 +1114,17 @@ impl<'a> Call<'a> {
                 Ok(self.done())
             }
             WhatsappOp::React { message, reaction } => {
-                let (_, message) = self.message(message, Verb::Send).await?;
+                let (reached, message) = self.message(message, Verb::Send).await?;
                 let engine = self.authorized().await?;
                 let reaction = Reaction::parse(reaction.as_str())?;
                 self.spend(op)?;
+                self.hold_before_write(
+                    Some(reached.chat),
+                    &reached.engine_chat,
+                    Verb::Send,
+                    ErrorCode::Ar712,
+                )
+                .await?;
                 engine
                     .engine
                     .client
@@ -1008,6 +1143,13 @@ impl<'a> Call<'a> {
                 if !by_phone {
                     self.spend(op)?;
                 }
+                self.hold_before_write(
+                    destination.chat,
+                    &destination.engine_chat,
+                    Verb::Send,
+                    ErrorCode::Ar705,
+                )
+                .await?;
                 let sent = engine
                     .engine
                     .client
@@ -1022,10 +1164,17 @@ impl<'a> Call<'a> {
                 self.sent(&destination, sent.id.as_ref(), by_phone).await
             }
             WhatsappOp::EditMessage { message, text } => {
-                let (_, message) = self.message(message, Verb::Modify).await?;
+                let (reached, message) = self.message(message, Verb::Modify).await?;
                 let full = complete(&message)?;
                 let engine = self.authorized().await?;
                 let text = MessageBody::to_send(text.expose())?;
+                self.hold_before_write(
+                    Some(reached.chat),
+                    &reached.engine_chat,
+                    Verb::Modify,
+                    ErrorCode::Ar712,
+                )
+                .await?;
                 engine
                     .engine
                     .client
@@ -1035,9 +1184,16 @@ impl<'a> Call<'a> {
                 Ok(self.done())
             }
             WhatsappOp::DeleteMessage { message } => {
-                let (_, message) = self.message(message, Verb::Modify).await?;
+                let (reached, message) = self.message(message, Verb::Modify).await?;
                 let full = complete(&message)?;
                 let engine = self.authorized().await?;
+                self.hold_before_write(
+                    Some(reached.chat),
+                    &reached.engine_chat,
+                    Verb::Modify,
+                    ErrorCode::Ar712,
+                )
+                .await?;
                 engine
                     .engine
                     .client
@@ -1268,15 +1424,31 @@ impl<'a> Call<'a> {
                 (*index, label)
             })
             .collect();
+        // The lines of the steps of an order run are not shown, and they move the cursor as the
+        // messages shown do: the page after this one starts where this one ended.
+        let all: Vec<&EngineMessageId> = messages.iter().take(asked).map(|m| &m.id).collect();
+        let step_lines = repo::sent_message::steps_among(
+            self.hub.pool(),
+            self.organization,
+            self.key,
+            self.access.number.id,
+            &all,
+        )
+        .await
+        .map_err(|error| failed(&error, "the records of sent messages could not be read"))?;
         let phone = self.chat_phone(&engine, reached.chat).await;
         let mut budget = Budget::new();
-        let mut kept: Vec<(i64, Value)> = Vec::with_capacity(messages.len().min(asked));
+        let mut kept: Vec<(i64, Option<Value>)> = Vec::with_capacity(messages.len().min(asked));
         for (index, message) in messages.iter().take(asked).enumerate() {
+            if step_lines.contains(&index) {
+                kept.push((message.at_ms.div_euclid(1_000), None));
+                continue;
+            }
             let item = self.message_item(reached.chat, message, sent_by.get(&index).copied());
             if !budget.fits(&item)? {
                 break;
             }
-            kept.push((message.at_ms.div_euclid(1_000), item));
+            kept.push((message.at_ms.div_euclid(1_000), Some(item)));
         }
         let more = messages.len() > kept.len()
             || (messages.len() >= asked && read.limit.saturating_add(1) > PAGE_MAX);
@@ -1297,7 +1469,7 @@ impl<'a> Call<'a> {
             }
             next_before = kept.last().map(|(second, _)| *second);
         }
-        let messages: Vec<Value> = kept.into_iter().map(|(_, item)| item).collect();
+        let messages: Vec<Value> = kept.into_iter().filter_map(|(_, item)| item).collect();
         Ok(json!({
             "number": self.alias(),
             "chat": reached.chat.as_hyphenated().to_string(),

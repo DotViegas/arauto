@@ -1294,3 +1294,148 @@ async fn the_reason_of_an_invite_comes_empty_and_keeps_its_format() {
             .is_err()
     );
 }
+
+// ------------------------------------------------------------------ migration 0030
+
+/// The migrations of the program up to `last`, as an earlier program had them.
+fn program_up_to(last: i64) -> Migrator {
+    Migrator::with_migrations(
+        MIGRATOR
+            .iter()
+            .filter(|migration| migration.version <= last)
+            .cloned()
+            .collect(),
+    )
+}
+
+/// Every row of `table` as JSON, without the columns `added`.
+async fn rows_of(pool: &PgPool, table: &str, added: &[&str]) -> Vec<String> {
+    let drop: String = added.iter().map(|c| format!(" - '{c}'")).collect();
+    sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT (to_jsonb(t){drop})::text FROM {table} t ORDER BY 1"
+    )))
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+const ORG: &str = "'00000000-0000-0000-0000-000000000001'";
+const ANA: &str = "'00000000-0000-0000-0000-000000000002'";
+const ENGINE: &str = "'00000000-0000-0000-0000-000000000003'";
+const ORDERS: &str = "'00000000-0000-0000-0000-000000000004'";
+const PUBLIC: &str = "'00000000-0000-0000-0000-000000000005'";
+const ENTRY: &str = "'00000000-0000-0000-0000-000000000006'";
+const CHAT: &str = "'00000000-0000-0000-0000-000000000007'";
+
+/// A database of the version before: a number that takes orders for a Hermes with a list, a
+/// public one, a pending notice and a recorded sending.
+async fn data_before_0030(pool: &PgPool) {
+    for statement in [
+        format!(
+            "INSERT INTO organization (id, name, state, key_enc, created_at) \
+             VALUES ({ORG}, 'o', 'active', '\\x00', 1)"
+        ),
+        format!(
+            "INSERT INTO hermes (id, organization_id, name, created_at) \
+             VALUES ({ANA}, {ORG}, 'ana', 1)"
+        ),
+        format!(
+            "INSERT INTO engine (id, organization_id, kind, address, events_url, \
+             events_secret_enc, config_version, created_at, changed_at) VALUES ({ENGINE}, {ORG}, \
+             'waha', 'http://engine.example', 'http://hub.example', '\\x00', 1, 1, 1)"
+        ),
+        format!(
+            "INSERT INTO number (id, organization_id, engine_id, session_name, phone_enc, \
+             phone_digest, alias, state, state_since, created_at, role, order_hermes_id) VALUES \
+             ({ORDERS}, {ORG}, {ENGINE}, 'abcdefghijklmnopqrst', '\\x01', \
+             decode(repeat('11', 32), 'hex'), 'line-2', 'connected', 1, 1, 'orders', {ANA}), \
+             ({PUBLIC}, {ORG}, {ENGINE}, 'abcdefghijklmnopqrsu', '\\x02', \
+             decode(repeat('22', 32), 'hex'), 'line-1', 'connected', 1, 1, 'public', NULL)"
+        ),
+        format!(
+            "INSERT INTO number_order_phone (id, organization_id, number_id, phone_enc, \
+             created_at) VALUES ({ENTRY}, {ORG}, {ORDERS}, '\\x03', 5)"
+        ),
+        format!(
+            "INSERT INTO number_order_phone_digest (organization_id, phone_id, number_id, \
+             digest) VALUES ({ORG}, {ENTRY}, {ORDERS}, decode(repeat('33', 32), 'hex')), \
+             ({ORG}, {ENTRY}, {ORDERS}, decode(repeat('44', 32), 'hex'))"
+        ),
+        format!(
+            "INSERT INTO chat (id, organization_id, number_id, kind, created_at) \
+             VALUES ({CHAT}, {ORG}, {ORDERS}, 'contact', 1)"
+        ),
+        format!(
+            "INSERT INTO notice (id, organization_id, hermes_id, kind, number_id, chat_id, count, \
+             state, not_before, created_at, expires_at) VALUES \
+             ('00000000-0000-0000-0000-000000000008', {ORG}, {ANA}, 'whatsapp', {ORDERS}, {CHAT}, \
+             3, 'pending', 1, 1, 100)"
+        ),
+        format!(
+            "INSERT INTO sent_message (id, organization_id, number_id, chat_id, hermes_id, \
+             id_digest, sent_at, purge_at) VALUES ('00000000-0000-0000-0000-000000000009', {ORG}, \
+             {ORDERS}, {CHAT}, {ANA}, decode(repeat('55', 32), 'hex'), 1, 2)"
+        ),
+    ] {
+        sqlx::query(AssertSqlSafe(statement))
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+}
+
+/// The upgrade keeps role, Hermes and list of every number, rewrites no row, and what it adds is
+/// off.
+#[tokio::test]
+async fn migration_0030_keeps_every_row_and_adds_what_is_off() {
+    let db = TestDb::empty().await;
+    db::migrate_new_database(&db.pool, &program_up_to(29))
+        .await
+        .unwrap();
+    data_before_0030(&db.pool).await;
+    let tables: [(&str, &[&str]); 5] = [
+        ("number", &["show_steps"]),
+        ("number_order_phone", &[]),
+        ("number_order_phone_digest", &[]),
+        ("notice", &["held", "sent_by_hub"]),
+        ("sent_message", &["kind"]),
+    ];
+    let mut before = Vec::new();
+    for (table, _) in tables {
+        before.push(rows_of(&db.pool, table, &[]).await);
+    }
+
+    let applied = db::migrate_existing_database(
+        &db.pool,
+        &program_up_to(30),
+        BackupConfirmed::i_have_a_backup(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(applied, [30]);
+
+    for ((table, added), rows) in tables.into_iter().zip(before) {
+        assert!(!rows.is_empty(), "{table}");
+        assert_eq!(rows_of(&db.pool, table, added).await, rows, "{table}");
+    }
+    let off: (i64, bool, bool, String) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM number WHERE NOT show_steps), held, sent_by_hub, \
+                (SELECT kind FROM sent_message) \
+         FROM notice",
+    )
+    .fetch_one(&db.pool)
+    .await
+    .unwrap();
+    assert_eq!(off, (2, false, false, "tool".to_owned()));
+    // The role of both uses is accepted now, and the steps only where orders are taken.
+    sqlx::query("UPDATE number SET role = 'both', show_steps = TRUE WHERE alias = 'line-2'")
+        .execute(&db.pool)
+        .await
+        .unwrap();
+    assert!(
+        sqlx::query("UPDATE number SET show_steps = TRUE WHERE alias = 'line-1'")
+            .execute(&db.pool)
+            .await
+            .is_err()
+    );
+}

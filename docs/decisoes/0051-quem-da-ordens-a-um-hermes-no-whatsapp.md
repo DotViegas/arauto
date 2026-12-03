@@ -125,3 +125,7 @@ recorded here (as the telephone of a Hermes's own WhatsApp or as a telephone tha
 and a number recorded here cannot get the role of orders. Each refusal names the conflict and
 writes nothing. A Hermes with an order number may still have its own record here for its other
 channels, including "orders from outside WhatsApp". Nothing else in this decision changes.
+
+## Note of 01/12/2026 (decision 0058, changed)
+
+A chat this record makes the command channel of a Hermes no longer wakes that Hermes through Arauto ([0049](0049-acordar-pelo-whatsapp-so-pelo-verbo.md), change of 01/12/2026). It replaces "the admin keeps "be woken" off in that chat" (note of 24/11/2026) and the warning of part C, which is no longer needed. A hidden identifier whose telephone the engine does not tell still wakes it, as data. Other Hermes, reading and the refusals of writing do not change. The exclusion of 30/11/2026 holds also for a number with the role `both`. A telephone recorded here never gives orders on a number by itself. Not waking is judged by the canonical form of the two telephones ([0054](0054-uma-sessao-do-hermes-por-contato.md)), so it reaches nobody else; the refusals of writing keep every form they match today. The same refusal of writing also holds in the chat between a number of the hub that is on the list of a number that takes orders and that number ([0058](0058-numeros-que-recebem-ordens.md)).

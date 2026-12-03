@@ -72,6 +72,9 @@ pub enum Fault {
     Huge(usize),
     /// Answers 200 with a body of another type of content.
     WrongType,
+    /// Answers 200 with a JSON object that has no identifier of a message: a sending the engine
+    /// took and did not name.
+    NoId,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -116,6 +119,8 @@ struct State {
     registered: BTreeMap<String, String>,
     files: BTreeMap<String, (String, Vec<u8>)>,
     sent: Vec<(String, Value)>,
+    /// The identifier the engine gave each of the sendings, in the same order.
+    sent_ids: Vec<String>,
     edited: Vec<(String, String, Value)>,
     deleted: Vec<(String, String)>,
     counter: u64,
@@ -377,6 +382,13 @@ impl FakeEngine {
     #[must_use]
     pub fn sent(&self) -> Vec<(String, Value)> {
         lock(&self.state).sent.clone()
+    }
+
+    /// The identifier the engine gave each sending, in the order of [`Self::sent`] (the sendings
+    /// that have one).
+    #[must_use]
+    pub fn sent_ids(&self) -> Vec<String> {
+        lock(&self.state).sent_ids.clone()
     }
 
     /// What was edited: the chat, the message and the body.
@@ -699,6 +711,7 @@ async fn handle(
             );
             return response;
         }
+        Some(Fault::NoId) => return ok(json!({"fromMe": true})),
         Some(Fault::WrongType) => {
             let mut response = Response::new(Full::new(Bytes::from_static(b"<html>hi</html>")));
             response.headers_mut().insert(
@@ -1084,6 +1097,7 @@ fn route(
             }
             state.counter = state.counter.saturating_add(1);
             let id = format!("true_{chat}_3EB0{:016X}", state.counter);
+            state.sent_ids.push(id.clone());
             state.sent.push(((*action).to_owned(), body));
             ok(json!({"id": id, "fromMe": true}))
         }

@@ -3126,10 +3126,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
         "{alias} Arauto के ज़रिए {hermes} के लिए आदेश लेता है, इसलिए यह इस रिकॉर्ड में नहीं हो सकता। कुछ नहीं बदला।",
     ),
-    (
-        "Public service for anyone, or orders for one Hermes from listed telephones.",
-        "सभी के लिए जनता की सेवा, या सूची के फ़ोन से एक Hermes के लिए आदेश।",
-    ),
     ("Numbers and roles", "नंबर और भूमिकाएँ"),
     ("Role of {alias}", "{alias} की भूमिका"),
     (
@@ -3212,5 +3208,74 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
         "{alias} आदेश लेता है, पर अभी उसका कोई Hermes नहीं है, इसलिए यह इस रिकॉर्ड में नहीं हो सकता। कुछ नहीं बदला।",
+    ),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "इस सूची के किसी भी फ़ोन से आया हर संदेश {hermes} के लिए एक आदेश बन जाता है, जो अपने पास मौजूद टूल से उस पर काम करता है। इस नंबर पर लिखने वाले बाकी सभी लोगों को वही Hermes आम जनता की तरह जवाब देता है। गलत फ़ोन किसी अजनबी को आदेश देने देता है। जब तक यह नंबर आदेश लेता है, तब तक इसे सिर्फ़ {hermes} इस्तेमाल कर सकता है।",
+    ),
+    (
+        "Public service and orders for {hermes}",
+        "आम जनता की सेवा और {hermes} के लिए आदेश",
+    ),
+    (
+        "Listed telephones give orders, each in their own chat. Everyone else is served as the public, and so is a listed person whose telephone WhatsApp does not tell.",
+        "सूची के फ़ोन आदेश देते हैं, हर एक अपनी बातचीत में। बाकी सभी को आम जनता की तरह जवाब मिलता है, और सूची के उस व्यक्ति को भी, जिसका फ़ोन नंबर WhatsApp नहीं बताता।",
+    ),
+    (
+        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
+        "Hermes टैब में {hermes} को आदेश देने वाले फ़ोन से भरी गई है। उन्हें जाँच लें: अब से यह सूची अलग है।",
+    ),
+    (
+        "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
+        "Arauto इन बातचीतों में {hermes} को नहीं जगाता: इनका जवाब उसका अपना चैनल देता है। अपवाद वह संदेश है जिसका फ़ोन नंबर पता नहीं: वह फिर भी {hermes} को जगाता है, डेटा के रूप में।",
+    ),
+    (
+        "Public service for anyone, orders for one Hermes from listed telephones, or both.",
+        "किसी के लिए भी आम जनता की सेवा, सूची के फ़ोन से एक Hermes के लिए आदेश, या दोनों।",
+    ),
+    (
+        "Public service and orders for one Hermes",
+        "आम जनता की सेवा और एक Hermes के लिए आदेश",
+    ),
+    (
+        "Public service and orders: no Hermes",
+        "आम जनता की सेवा और आदेश: कोई Hermes नहीं",
+    ),
+    (
+        "Make {alias} serve the public and take orders for {hermes}?",
+        "क्या {alias} को आम जनता की सेवा करने और {hermes} के लिए आदेश लेने वाला बनाएँ?",
+    ),
+    (
+        "Yes, serve the public and take orders for {hermes}",
+        "हाँ, आम जनता की सेवा करें और {hermes} के लिए आदेश लें",
+    ),
+    (
+        "Saved. {alias} serves the public and takes orders for {hermes}. Telephones on the list: {n}.",
+        "सहेजा गया। {alias} आम जनता की सेवा करता है और {hermes} के लिए आदेश लेता है। सूची में फ़ोन: {n}।",
+    ),
+    (
+        "From now on only the telephones on the list are answered on {alias}. Anyone else gets no reply and wakes nobody.",
+        "अब से {alias} पर सिर्फ़ सूची के फ़ोन को जवाब मिलेगा। बाकी किसी को जवाब नहीं मिलता और वह किसी को नहीं जगाता।",
+    ),
+    (
+        "Show steps in the order chats",
+        "आदेश वाली बातचीत में चरण दिखाएँ",
+    ),
+    (
+        "While {hermes} works on an order, the person who gave it sees in that chat the name of each tool it starts. A step may be missing. The public never sees them.",
+        "जब {hermes} किसी आदेश पर काम करता है, तो आदेश देने वाला उसी बातचीत में हर उस टूल का नाम देखता है जिसे वह शुरू करता है। कोई चरण छूट सकता है। आम जनता इन्हें कभी नहीं देखती।",
+    ),
+    ("Shows steps", "चरण दिखाता है"),
+    (
+        "Only a number that takes orders can show steps. Nothing was changed.",
+        "सिर्फ़ आदेश लेने वाला नंबर ही चरण दिखा सकता है। कुछ नहीं बदला गया।",
+    ),
+    (
+        "Reconnect {hermes} to show steps on {number}: its connector is older than this option.",
+        "{number} पर चरण दिखाने के लिए {hermes} को फिर से कनेक्ट करें: उसका कनेक्टर इस विकल्प से पुराना है।",
+    ),
+    (
+        "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
+        "आपके यह विंडो खोलने के बाद {alias} बदल गया। कुछ भी सहेजा नहीं गया। विंडो अब वही दिखा रही है जो सहेजा हुआ है: अपना बदलाव फिर से करें।",
     ),
 ];

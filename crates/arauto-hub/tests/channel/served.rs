@@ -851,6 +851,9 @@ async fn calls_refused_with_ar710_do_not_pile_up_in_the_hub() {
 async fn the_orderly_stop_lets_the_calls_in_progress_answer() {
     let mut fixture = Fixture::new(settings()).await;
     let (_, mut session) = fixture.connected().await;
+    // A session looks at its queue of notices once as it starts, and that look reads the table
+    // the test is about to hold: let it end first, so that only the calls wait.
+    tokio::time::sleep(Duration::from_millis(500)).await;
     let mut holder = fixture.pool.begin().await.unwrap();
     sqlx::query("LOCK TABLE peer_link IN ACCESS EXCLUSIVE MODE")
         .execute(&mut *holder)

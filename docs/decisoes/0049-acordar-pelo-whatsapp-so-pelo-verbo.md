@@ -60,3 +60,9 @@ On a number the admin gave the role of orders, the verb "be woken" is not enough
 the Hermes of that number only when it comes from a contact chat whose telephone the admin listed
 for that number, judged when the notice leaves. Any other message there wakes nobody. On every
 other number, waking by WhatsApp is still decided by the verb alone, as above.
+
+## Change of 01/12/2026 (decisions 0058, changed, and 0059)
+
+At the maintainer's request of 01/12/2026 (quoted in [0058](0058-numeros-que-recebem-ordens.md) and [0059](0059-passos-nas-conversas-de-ordens.md)); condition (1) is his request, with the limits proposed by the team and accepted by him; condition (3) was proposed by the team and accepted by him. Wording approved by him on 01/12/2026.
+
+Three conditions are added to the verb "be woken", all judged when the notice leaves. (1) In a chat that the record of a Hermes ([0051](0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)) makes its own command channel, a message does not wake that Hermes through Arauto, whatever its access says: its own WhatsApp already delivers it. Other Hermes are not affected. (2) On a number with the role "public service and orders for {hermes}", a message from a listed telephone, in its own chat, wakes that Hermes only as an order, never also as public service; every other message there wakes by the verb, as on a public number. (3) While a number that takes orders shows the steps, a message it sends to a listed telephone that is itself a number of the hub wakes nobody there. In (1) and (2), a message whose telephone WhatsApp does not tell wakes as data. Nothing else in this decision is reopened.

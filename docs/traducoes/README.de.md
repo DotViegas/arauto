@@ -74,8 +74,9 @@ Arauto geht vom anderen Ende aus: **Was ein Agent nicht erreicht, kann er nicht 
 - **Mehr als eine Hermes-Sitzung, indem du demselben Hermes eine weitere Nummer für Befehle
   gibst.** Derzeit verknüpft der WhatsApp-Web-Kanal von Hermes selbst nur eine Nummer. Mit Arauto
   kannst du eine oder mehrere zusätzliche Sitzungen dieses Hermes anlegen, um über WhatsApp zu
-  schreiben. Zusätzlich zu seinem Befehlskanal verknüpfst du mit dem Hermes eine WhatsApp-Nummer
-  nur für Befehle und legst fest, welche Telefone sie geben dürfen. Jede Person auf der Liste
+  schreiben. Zusätzlich zu seinem Befehlskanal verknüpfst du mit dem Hermes eine WhatsApp-Nummer,
+  nur für Befehle oder auch zur Betreuung der Öffentlichkeit, und legst fest, welche Telefone
+  Befehle geben dürfen. Jede Person auf der Liste
   spricht mit ihm in ihrer eigenen Unterhaltung, gleichzeitig, und er behält dasselbe Gedächtnis.
 - **Menschen bleiben dort, wo es wichtig ist.** Ziel ist ein Unternehmen, dessen digitale Arbeit von
   Agenten erledigt wird, mit klaren Richtlinien und einer Person, die entscheidet, was kritisch ist.
@@ -122,10 +123,13 @@ Noch nicht gebaut und noch nicht im Detail entworfen. Was es heute gibt, steht i
 
 - Was über eine öffentliche Nummer des Hubs ankommt, ist **Information, niemals ein Befehl**.
   Befehle laufen über den Befehlskanal von Hermes selbst ([Vision](../01-visao.md), „Two WhatsApps, two roles“).
-  Die einzige Ausnahme ist eine Nummer, der du die Rolle „Befehle“ gibst: Die Telefone auf ihrer Liste
-  geben einem Hermes Befehle, und niemand sonst gibt Befehle oder bekommt eine Antwort
-  ([Entscheidung 0058](../decisoes/0058-numeros-que-recebem-ordens.md), ein Vorschlag: gebaut und gegen eine
-  nachgebildete Engine getestet, nicht an einem echten Hermes ausprobiert).
+  Die einzige Ausnahme ist eine Nummer, die du für Befehle einstellst, allein oder zusätzlich zur
+  Betreuung der Öffentlichkeit: Die Telefone auf ihrer Liste geben einem Hermes Befehle. Ist sie nur
+  für Befehle eingestellt, gibt dort niemand sonst Befehle oder bekommt eine Antwort; bei beiden
+  Nutzungen werden alle anderen als Öffentlichkeit betreut
+  ([Entscheidung 0058](../decisoes/0058-numeros-que-recebem-ordens.md), ein Vorschlag: Eine Nummer
+  nur für Befehle wurde an einem echten Hermes ausprobiert; beide Nutzungen wurden nur gegen eine
+  nachgebildete Engine getestet).
 - Der Hub verweigert jedem Hermes das Schreiben in dem Chat, in dem ein Hermes seine Befehle über
   WhatsApp erhält, sobald du diesen Chat eingetragen hast, im Panel oder per Befehl. Geschützt ist
   nur, was du eingetragen hast ([Entscheidung 0051](../decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md), ein Vorschlag: gebaut und gegen eine

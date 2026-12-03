@@ -35,8 +35,8 @@ pub const WAKE_WAIT_DEFAULT_MS: i32 = 6_000;
 use super::{RepoError, chat, engine_event};
 use crate::audit::{self, Action, Actor, Details, Event, TargetKind};
 use crate::db::ResolvedOrg;
-use crate::engine::Author;
 use crate::engine::waha::parse_message;
+use crate::engine::{Author, EngineMessageId};
 use crate::vault::OrganizationKey;
 
 /// Handles the event `event`, a message of `number` whose payload is `payload`: creates or
@@ -60,7 +60,15 @@ pub async fn on_message(
         Some(message) if message.author != Author::Me => {
             let chat =
                 chat::resolve(connection, organization, key, number, &message.chat, now).await?;
-            notify(connection, organization, number, chat, now).await?
+            notify(
+                connection,
+                organization,
+                number,
+                chat,
+                Some((key, &message.id)),
+                now,
+            )
+            .await?
         }
         _ => Vec::new(),
     };
@@ -81,7 +89,7 @@ pub async fn on_official_message(
     chat: Uuid,
     now: i64,
 ) -> Result<Vec<Uuid>, RepoError> {
-    notify(connection, organization, number, chat, now).await
+    notify(connection, organization, number, chat, None, now).await
 }
 
 /// The notices of one new message in `chat` of `number`.
@@ -90,6 +98,7 @@ async fn notify(
     organization: ResolvedOrg,
     number: Uuid,
     chat: Uuid,
+    message: Option<(&OrganizationKey, &EngineMessageId)>,
     now: i64,
 ) -> Result<Vec<Uuid>, RepoError> {
     // The messages of a number are handled one at a time, under the lock of the number: two
@@ -114,9 +123,9 @@ async fn notify(
         );
         return Ok(Vec::new());
     }
-    // A group on a number that takes orders gives no order and wakes nobody (decision 0058): no
-    // notice is made, and the refusal is said once an hour per Hermes, number and chat, with no
-    // telephone and no content.
+    // A group on a number that only takes orders gives no order and wakes nobody (decision 0058):
+    // no notice is made, and the refusal is said once an hour per Hermes, number and chat, with
+    // no telephone and no content. On a number with both uses a group is public service.
     if role == "orders"
         && let Some(hermes) = order_hermes
     {
@@ -160,7 +169,7 @@ async fn notify(
          LEFT JOIN access_chat c ON c.access_id = a.id AND c.chat_id = $3 \
          WHERE a.organization_id = $1 AND a.number_id = $2 \
            AND h.deleted_at IS NULL \
-           AND (nm.role = 'public' \
+           AND (nm.role IN ('public', 'both') \
                 OR (nm.order_hermes_id = a.hermes_id AND ch.kind = 'contact')) \
            AND COALESCE(c.can_wake, a.scope = 'all' AND a.can_wake AND ch.kind = 'contact' \
                         AND NOT (ch.hidden_id AND EXISTS (SELECT 1 FROM access_chat x \
@@ -176,12 +185,23 @@ async fn notify(
     .fetch_all(&mut *connection)
     .await?;
     let hermes: Vec<Uuid> = woken.iter().map(|(hermes, _)| *hermes).collect();
+    // A message that a number of the hub sent is never an order where it arrives (the check of
+    // the origin, only on a number that takes orders): the notice keeps that, for good.
+    let by_the_hub = match message {
+        Some((key, message)) if matches!(role.as_str(), "orders" | "both") && !woken.is_empty() => {
+            super::sent_message::sent_by_the_hub(connection, organization, key, message).await?
+        }
+        _ => false,
+    };
     for (hermes, wait) in &woken {
         let leaves_at = now.saturating_add(i64::from(*wait));
-        // One more message: the notice waits again, up to a minute from its first one.
+        // One more message: the notice waits again, up to a minute from its first one. The wait
+        // of a notice held for an old connector is left alone.
         let grown = sqlx::query(
             "UPDATE notice SET count = LEAST(count + 1, 9999), \
-                    not_before = LEAST(GREATEST(not_before, $4), created_at + $5) \
+                    not_before = CASE WHEN held THEN not_before \
+                                 ELSE LEAST(GREATEST(not_before, $4), created_at + $5) END, \
+                    sent_by_hub = sent_by_hub OR $6 \
              WHERE organization_id = $1 AND kind = 'whatsapp' AND hermes_id = $2 \
                AND chat_id = $3 AND state = 'pending'",
         )
@@ -190,6 +210,7 @@ async fn notify(
         .bind(chat)
         .bind(leaves_at)
         .bind(WAKE_WAIT_MAX_MS)
+        .bind(by_the_hub)
         .execute(&mut *connection)
         .await?
         .rows_affected();
@@ -212,8 +233,8 @@ async fn notify(
         .await?;
         sqlx::query(
             "INSERT INTO notice (id, organization_id, hermes_id, kind, number_id, chat_id, \
-                                 count, state, not_before, created_at, expires_at) \
-             VALUES ($1, $2, $3, 'whatsapp', $4, $5, 1, 'pending', $8, $6, $7)",
+                                 count, state, not_before, created_at, expires_at, sent_by_hub) \
+             VALUES ($1, $2, $3, 'whatsapp', $4, $5, 1, 'pending', $8, $6, $7, $9)",
         )
         .bind(Uuid::new_v4())
         .bind(organization.id())
@@ -223,6 +244,7 @@ async fn notify(
         .bind(now)
         .bind(now.saturating_add(NOTICE_LIFE_MS))
         .bind(leaves_at)
+        .bind(by_the_hub)
         .execute(&mut *connection)
         .await?;
     }

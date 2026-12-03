@@ -3219,10 +3219,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} takes orders for {hermes} through Arauto, so it cannot be in this record. Nothing was changed.",
         "{alias} は Arauto 経由で {hermes} への命令を受け付けているため、この記録には入れられません。何も変更していません。",
     ),
-    (
-        "Public service for anyone, or orders for one Hermes from listed telephones.",
-        "誰でも使える一般向け対応、またはリストの電話番号から 1 つの Hermes への命令。",
-    ),
     ("Numbers and roles", "番号と役割"),
     ("Role of {alias}", "{alias} の役割"),
     (
@@ -3314,5 +3310,74 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} takes orders but has no Hermes now, so it cannot be in this record. Nothing was changed.",
         "{alias} は命令を受け付けていますが、今は Hermes がいないため、この記録には入れられません。何も変更していません。",
+    ),
+    (
+        "Every message from a telephone on this list becomes an order for {hermes}, which acts on it with the tools it has. Everyone else who writes to this number is served by the same Hermes, as the public. A wrong telephone gives orders to a stranger. Only {hermes} can use this number while it takes orders.",
+        "このリストの電話番号から届くメッセージはすべて、{hermes} への命令になり、持っているツールでそれを実行します。この番号に書き込むそれ以外の人は、同じ Hermes が一般の人として対応します。電話番号を間違えると、見知らぬ人が命令を出せてしまいます。この番号が命令を受けている間は、{hermes} だけがこの番号を使えます。",
+    ),
+    (
+        "Public service and orders for {hermes}",
+        "一般向け対応と {hermes} への命令",
+    ),
+    (
+        "Listed telephones give orders, each in their own chat. Everyone else is served as the public, and so is a listed person whose telephone WhatsApp does not tell.",
+        "リストにある電話番号は、それぞれ自分の会話で命令を出します。それ以外の人は一般の人として対応され、リストにいても WhatsApp が電話番号を知らせない人も同じです。",
+    ),
+    (
+        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
+        "Hermes タブで {hermes} に命令を出している電話番号が入力されています。確認してください。これ以降、このリストは別管理になります。",
+    ),
+    (
+        "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
+        "Arauto はこれらの会話で {hermes} を起こしません。返信は {hermes} 自身のチャンネルが行います。例外は電話番号が不明なメッセージで、これは引き続き起こし、データとして渡されます。",
+    ),
+    (
+        "Public service for anyone, orders for one Hermes from listed telephones, or both.",
+        "誰に対しても一般向け対応、リストの電話番号から 1 つの Hermes への命令、またはその両方。",
+    ),
+    (
+        "Public service and orders for one Hermes",
+        "一般向け対応と 1 つの Hermes への命令",
+    ),
+    (
+        "Public service and orders: no Hermes",
+        "一般向け対応と命令: Hermes なし",
+    ),
+    (
+        "Make {alias} serve the public and take orders for {hermes}?",
+        "{alias} が一般向けに対応し、{hermes} への命令も受けるようにしますか?",
+    ),
+    (
+        "Yes, serve the public and take orders for {hermes}",
+        "はい、一般向けに対応し、{hermes} への命令を受けます",
+    ),
+    (
+        "Saved. {alias} serves the public and takes orders for {hermes}. Telephones on the list: {n}.",
+        "保存しました。{alias} は一般向けに対応し、{hermes} への命令を受けます。リストの電話番号: {n}。",
+    ),
+    (
+        "From now on only the telephones on the list are answered on {alias}. Anyone else gets no reply and wakes nobody.",
+        "これ以降、{alias} ではリストにある電話番号にだけ返信します。それ以外の人には返信せず、誰も起こしません。",
+    ),
+    (
+        "Show steps in the order chats",
+        "命令のチャットでステップを表示",
+    ),
+    (
+        "While {hermes} works on an order, the person who gave it sees in that chat the name of each tool it starts. A step may be missing. The public never sees them.",
+        "{hermes} が命令に取り組んでいる間、命令を出した人は、その会話で、開始された各ツールの名前を見られます。ステップが抜けることがあります。一般の人には表示されません。",
+    ),
+    ("Shows steps", "ステップを表示"),
+    (
+        "Only a number that takes orders can show steps. Nothing was changed.",
+        "ステップを表示できるのは、命令を受ける番号だけです。何も変更されていません。",
+    ),
+    (
+        "Reconnect {hermes} to show steps on {number}: its connector is older than this option.",
+        "{number} でステップを表示するには {hermes} を再接続してください。コネクタがこのオプションより古いためです。",
+    ),
+    (
+        "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
+        "このウィンドウを開いた後に {alias} が変更されました。何も保存されていません。ウィンドウには保存済みの内容が表示されています。もう一度変更してください。",
     ),
 ];
