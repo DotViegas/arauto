@@ -674,6 +674,9 @@ impl Assembly {
 }
 
 #[cfg(test)]
+mod answer_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
