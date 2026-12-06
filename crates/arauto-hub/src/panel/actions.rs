@@ -310,7 +310,7 @@ fn number_item<'a>(action: &'a LineAction, alias: &'a str, role_text: &'a str) -
             REDO,
             k("Move to the official API"),
             W_MOVE,
-            "/whatsapps/official?m=14&amp;alias=",
+            "/whatsapps/official?m=14&amp;p=move&amp;alias=",
         ),
         LineAction::Remove => link(TRASH, k("Remove"), W_REMOVE, "/whatsapps/remove?alias="),
         LineAction::Restart => Item {

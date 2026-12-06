@@ -353,8 +353,10 @@ mod tests {
     }
 
     /// The code of the panel that writes sentences, as text: this test reads it.
-    const SOURCES: [(&str, &str); 16] = [
+    const SOURCES: [(&str, &str); 18] = [
         ("official.rs", include_str!("../official.rs")),
+        ("stage.rs", include_str!("../official/stage.rs")),
+        ("accounts.rs", include_str!("../accounts.rs")),
         ("view.rs", include_str!("../view.rs")),
         ("guide.rs", include_str!("../guide.rs")),
         ("editor.rs", include_str!("../editor.rs")),

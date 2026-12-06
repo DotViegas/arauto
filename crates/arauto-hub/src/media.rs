@@ -306,7 +306,7 @@ async fn file(hub: &Hub, digest: &MediaDigest) -> Result<crate::engine::FileCont
         .in_chat(line, Verb::Read)
         .map_err(|_| NotServed::Gone)?;
     if access.number.is_official() {
-        return official_file(hub, organization, &key, &link).await;
+        return official_file(hub, organization, &key, &link, access.number.engine_id).await;
     }
     let ids = repo::chat::engine_ids(hub.pool(), organization, &key, link.number, link.chat)
         .await
@@ -327,6 +327,7 @@ async fn official_file(
     organization: ResolvedOrg,
     key: &OrganizationKey,
     link: &repo::media_link::Link,
+    engine: uuid::Uuid,
 ) -> Result<crate::engine::FileContent, NotServed> {
     use arauto_protocol::errors::ErrorCode;
     let failed = |error: &dyn std::fmt::Display| {
@@ -343,11 +344,12 @@ async fn official_file(
         .get("media_id")
         .and_then(serde_json::Value::as_str)
         .ok_or(NotServed::Gone)?;
-    let engine = repo::meta::get(hub.pool(), organization)
+    // The key of the account the number belongs to, never another account's (decision 0061).
+    let account = repo::meta::get_account(hub.pool(), organization, engine)
         .await
         .map_err(|error| failed(&error))?
         .ok_or(NotServed::Busy)?;
-    let access_key = engine
+    let access_key = account
         .access_key(hub.vault())
         .map_err(|error| failed(&error))?
         .ok_or(NotServed::Busy)?;

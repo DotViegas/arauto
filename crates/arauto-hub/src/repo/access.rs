@@ -29,6 +29,8 @@ use crate::vault::OrganizationKey;
 pub struct AccessedNumber {
     /// The row of the number.
     pub id: Uuid,
+    /// Its engine: for an official number, the account whose keys every call of it uses.
+    pub engine_id: Uuid,
     /// Its alias.
     pub alias: NumberAlias,
     /// Its state.
@@ -96,6 +98,7 @@ struct AccessRowDb {
     can_wake: bool,
     can_start_chats: bool,
     number_id: Uuid,
+    engine_id: Uuid,
     alias: String,
     state: String,
     session_name: Option<String>,
@@ -108,7 +111,7 @@ struct AccessRowDb {
 
 const SELECT_ACCESSES: &str = "\
     SELECT a.id, a.hermes_id, a.scope, a.can_read, a.can_send, a.can_modify, a.can_wake, \
-           a.can_start_chats, n.id AS number_id, n.alias, n.state, n.session_name,            n.phone_number_id, \
+           a.can_start_chats, n.id AS number_id, n.engine_id, n.alias, n.state, n.session_name,            n.phone_number_id, \
            COALESCE(l.lines_read, FALSE) AS lines_read, \
            COALESCE(l.lines_send, FALSE) AS lines_send, \
            COALESCE(l.lines_modify, FALSE) AS lines_modify, \
@@ -165,6 +168,7 @@ impl TryFrom<AccessRowDb> for (Uuid, HermesAccess) {
                 grant,
                 number: AccessedNumber {
                     id: row.number_id,
+                    engine_id: row.engine_id,
                     alias: NumberAlias::parse(&row.alias)
                         .map_err(|_| RepoError::Inconsistent("the alias of a number"))?,
                     state: NumberState::parse(&row.state)

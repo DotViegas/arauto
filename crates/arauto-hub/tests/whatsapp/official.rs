@@ -31,8 +31,13 @@ pub(crate) const OFFICIAL: &str = "oficial";
 /// A world with WAHA, the official engine set up against the fake Meta, and the official
 /// number `oficial` added and registered.
 pub(crate) async fn official_world() -> (World, Arc<FakeMeta>) {
+    official_world_on(Arc::new(FakeMeta::new())).await
+}
+
+/// [`official_world`] against `meta`: a fake that may serve a second account too, which this
+/// world leaves alone.
+pub(crate) async fn official_world_on(meta: Arc<FakeMeta>) -> (World, Arc<FakeMeta>) {
     let world = World::new().await;
-    let meta = Arc::new(FakeMeta::new());
     meta.with(|state| {
         state.templates.push(json!({
             "name": "order_update", "language": "pt_BR", "category": "UTILITY",

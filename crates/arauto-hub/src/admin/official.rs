@@ -16,6 +16,7 @@
 //! logged or audited. Meta's refusals come out only as codes of the catalog.
 
 use arauto_protocol::names::NumberAlias;
+use uuid::Uuid;
 
 use super::{AdminError, Session};
 use crate::engine::Phone;
@@ -67,13 +68,53 @@ fn outcome(outcome: OfficialOutcome, alias: &str) -> Result<Number, AdminError> 
 }
 
 impl Session {
-    /// The key of the official engine.
+    /// The key of the official engine the single-account paths serve: for what has no number yet.
     async fn official_key(&self, vault: &Vault) -> Result<AccessKey, AdminError> {
         meta::get(&self.pool, self.organization)
             .await?
             .ok_or(AdminError::NoOfficialEngine)?
             .access_key(vault)?
             .ok_or(AdminError::NoOfficialEngine)
+    }
+
+    /// The key of the account `account`, or of the one the single-account paths serve when
+    /// there is none given.
+    async fn official_key_in(
+        &self,
+        vault: &Vault,
+        account: Option<Uuid>,
+    ) -> Result<AccessKey, AdminError> {
+        match account {
+            None => self.official_key(vault).await,
+            Some(engine) => meta::get_account(&self.pool, self.organization, engine)
+                .await?
+                .ok_or(AdminError::NoOfficialEngine)?
+                .access_key(vault)?
+                .ok_or(AdminError::NoOfficialEngine),
+        }
+    }
+
+    /// The key of the official account `number` belongs to, never another account's (decision
+    /// 0061).
+    async fn official_key_of(
+        &self,
+        vault: &Vault,
+        number: &Number,
+    ) -> Result<AccessKey, AdminError> {
+        meta::get_account(&self.pool, self.organization, number.engine_id)
+            .await?
+            .ok_or(AdminError::NoOfficialEngine)?
+            .access_key(vault)?
+            .ok_or(AdminError::NoOfficialEngine)
+    }
+
+    /// The official account `account`, or the one the single-account paths serve.
+    async fn account_engine(&self, account: Option<Uuid>) -> Result<meta::MetaEngine, AdminError> {
+        match account {
+            None => meta::get(&self.pool, self.organization).await?,
+            Some(engine) => meta::get_account(&self.pool, self.organization, engine).await?,
+        }
+        .ok_or(AdminError::NoOfficialEngine)
     }
 
     /// The official number with the alias `alias`, and its phone number id.
@@ -87,6 +128,21 @@ impl Session {
             .as_deref()
             .and_then(|id| MetaId::parse(id).ok())
             .ok_or(AdminError::NotOfficial)?;
+        Ok((number, id))
+    }
+
+    /// The official number `alias`, and its phone number id, when it is in the account
+    /// `account` (any account when none is named): the number's own account is the one whose key
+    /// is used, so a different one named is refused before anything is sent.
+    async fn official_number_in(
+        &self,
+        account: Option<Uuid>,
+        alias: &str,
+    ) -> Result<(Number, MetaId), AdminError> {
+        let (number, id) = self.official_number(alias).await?;
+        if account.is_some_and(|engine| engine != number.engine_id) {
+            return Err(AdminError::NumberNotInAccount);
+        }
         Ok((number, id))
     }
 
@@ -104,25 +160,62 @@ impl Session {
         phone_number_id_text: &str,
         now: i64,
     ) -> Result<Number, AdminError> {
+        self.official_add_in(None, vault, alias_text, phone, phone_number_id_text, now)
+            .await
+    }
+
+    /// [`Self::official_add`] to the official account `account` (its engine); `None` is the
+    /// account the single-account paths serve. The number uses that account's keys and no
+    /// other's.
+    ///
+    /// # Errors
+    /// As [`Self::official_add`]; [`AdminError::NoOfficialEngine`] when this organization has no
+    /// such account or it has no access key yet.
+    pub async fn official_add_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        alias_text: &str,
+        phone: &str,
+        phone_number_id_text: &str,
+        now: i64,
+    ) -> Result<Number, AdminError> {
         let alias = alias_of(alias_text)?;
         let phone = Phone::parse(phone).map_err(|_| AdminError::InvalidPhone)?;
         let id = phone_number_id(phone_number_id_text)?;
         let key = device::organization_key(&self.pool, self.organization, vault).await?;
-        outcome(
-            number::add_official(
-                &self.pool,
-                &self.mark,
-                self.organization,
-                &self.admin,
-                &key,
-                &alias,
-                &phone,
-                id.as_str(),
-                now,
-            )
-            .await?,
-            alias.as_str(),
-        )
+        let added = match account {
+            None => {
+                number::add_official(
+                    &self.pool,
+                    &self.mark,
+                    self.organization,
+                    &self.admin,
+                    &key,
+                    &alias,
+                    &phone,
+                    id.as_str(),
+                    now,
+                )
+                .await?
+            }
+            Some(engine) => {
+                number::add_official_to(
+                    &self.pool,
+                    &self.mark,
+                    self.organization,
+                    &self.admin,
+                    &key,
+                    &alias,
+                    &phone,
+                    id.as_str(),
+                    engine,
+                    now,
+                )
+                .await?
+            }
+        };
+        outcome(added, alias.as_str())
     }
 
     /// `admin whatsapp official number request-code`: Meta sends the code to the telephone.
@@ -137,8 +230,27 @@ impl Session {
         method: CodeMethod,
         language: &str,
     ) -> Result<(), AdminError> {
-        let (_, id) = self.official_number(alias).await?;
-        let key = self.official_key(vault).await?;
+        self.official_request_code_in(None, vault, transport, alias, method, language)
+            .await
+    }
+
+    /// [`Self::official_request_code`] with `--account`: when an account is named it must be
+    /// the number's own, else [`AdminError::NumberNotInAccount`] and nothing is sent. The key is
+    /// always the number's account's.
+    ///
+    /// # Errors
+    /// As [`Self::official_request_code`]; [`AdminError::NumberNotInAccount`].
+    pub async fn official_request_code_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias: &str,
+        method: CodeMethod,
+        language: &str,
+    ) -> Result<(), AdminError> {
+        let (number, id) = self.official_number_in(account, alias).await?;
+        let key = self.official_key_of(vault, &number).await?;
         cloud::request_code(transport, &key, &id, method, language)
             .await
             .map_err(|failure| AdminError::Meta(failure.code))
@@ -156,10 +268,26 @@ impl Session {
         alias: &str,
         typed: &str,
     ) -> Result<(), AdminError> {
+        self.official_verify_code_in(None, vault, transport, alias, typed)
+            .await
+    }
+
+    /// [`Self::official_verify_code`] with `--account`, as [`Self::official_request_code_in`].
+    ///
+    /// # Errors
+    /// As [`Self::official_verify_code`]; [`AdminError::NumberNotInAccount`].
+    pub async fn official_verify_code_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias: &str,
+        typed: &str,
+    ) -> Result<(), AdminError> {
         let code = VerificationCode::parse(typed)
             .ok_or(AdminError::MetaFormat("the code has 6 digits"))?;
-        let (_, id) = self.official_number(alias).await?;
-        let key = self.official_key(vault).await?;
+        let (number, id) = self.official_number_in(account, alias).await?;
+        let key = self.official_key_of(vault, &number).await?;
         cloud::verify_code(transport, &key, &id, &code)
             .await
             .map_err(|failure| AdminError::Meta(failure.code))
@@ -179,9 +307,26 @@ impl Session {
         typed: &str,
         now: i64,
     ) -> Result<Number, AdminError> {
+        self.official_register_in(None, vault, transport, alias, typed, now)
+            .await
+    }
+
+    /// [`Self::official_register`] with `--account`, as [`Self::official_request_code_in`].
+    ///
+    /// # Errors
+    /// As [`Self::official_register`]; [`AdminError::NumberNotInAccount`].
+    pub async fn official_register_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias: &str,
+        typed: &str,
+        now: i64,
+    ) -> Result<Number, AdminError> {
         let pin = Pin::parse(typed).ok_or(AdminError::MetaFormat("the PIN has 6 digits"))?;
-        let (number, id) = self.official_number(alias).await?;
-        let key = self.official_key(vault).await?;
+        let (number, id) = self.official_number_in(account, alias).await?;
+        let key = self.official_key_of(vault, &number).await?;
         cloud::register(transport, &key, &id, &pin)
             .await
             .map_err(|failure| AdminError::Meta(failure.code))?;
@@ -211,9 +356,23 @@ impl Session {
         transport: &dyn GraphTransport,
         now: i64,
     ) -> Result<(Vec<crate::repo::meta_template::Template>, Option<i64>), AdminError> {
-        let engine = meta::get(&self.pool, self.organization)
-            .await?
-            .ok_or(AdminError::NoOfficialEngine)?;
+        self.meta_refresh_templates_in(None, vault, transport, now)
+            .await
+    }
+
+    /// [`Self::meta_refresh_templates`] of the account `account`; `None` is the account the
+    /// single-account paths serve.
+    ///
+    /// # Errors
+    /// As [`Self::meta_refresh_templates`].
+    pub async fn meta_refresh_templates_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        now: i64,
+    ) -> Result<(Vec<crate::repo::meta_template::Template>, Option<i64>), AdminError> {
+        let engine = self.account_engine(account).await?;
         let account = engine.account().ok_or(AdminError::NoOfficialEngine)?;
         let key = engine
             .access_key(vault)?
@@ -242,9 +401,19 @@ impl Session {
     pub async fn meta_templates(
         &self,
     ) -> Result<(Vec<crate::repo::meta_template::Template>, Option<i64>), AdminError> {
-        let engine = meta::get(&self.pool, self.organization)
-            .await?
-            .ok_or(AdminError::NoOfficialEngine)?;
+        self.meta_templates_in(None).await
+    }
+
+    /// [`Self::meta_templates`] of the account `account`; `None` is the account the
+    /// single-account paths serve.
+    ///
+    /// # Errors
+    /// [`AdminError::NoOfficialEngine`].
+    pub async fn meta_templates_in(
+        &self,
+        account: Option<Uuid>,
+    ) -> Result<(Vec<crate::repo::meta_template::Template>, Option<i64>), AdminError> {
+        let engine = self.account_engine(account).await?;
         Ok(
             crate::repo::meta_template::all(&self.pool, self.organization, engine.engine_id)
                 .await?,
@@ -362,7 +531,7 @@ impl Session {
         {
             return Ok(());
         }
-        let key = self.official_key(vault).await?;
+        let key = self.official_key_of(vault, &number).await?;
         let ids =
             crate::repo::chat::engine_ids(&self.pool, self.organization, &org_key, number.id, chat)
                 .await?;
@@ -418,11 +587,24 @@ impl Session {
         transport: &dyn GraphTransport,
         phone: &str,
     ) -> Result<(), AdminError> {
+        self.meta_test_send_in(None, vault, transport, phone).await
+    }
+
+    /// [`Self::meta_test_send`] from the test number of the account `account`; `None` is the
+    /// account the single-account paths serve.
+    ///
+    /// # Errors
+    /// As [`Self::meta_test_send`].
+    pub async fn meta_test_send_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone: &str,
+    ) -> Result<(), AdminError> {
         let phone = Phone::parse(phone).map_err(|_| AdminError::InvalidPhone)?;
         let to = cloud::To::parse(phone.digits()).ok_or(AdminError::InvalidPhone)?;
-        let engine = meta::get(&self.pool, self.organization)
-            .await?
-            .ok_or(AdminError::NoOfficialEngine)?;
+        let engine = self.account_engine(account).await?;
         let test_number = engine.phone_number().ok_or(AdminError::NoOfficialEngine)?;
         let key = engine
             .access_key(vault)?
@@ -453,8 +635,24 @@ impl Session {
         transport: &dyn GraphTransport,
         phone_number_id_text: &str,
     ) -> Result<cloud::PhoneState, AdminError> {
+        self.meta_phone_state_in(None, vault, transport, phone_number_id_text)
+            .await
+    }
+
+    /// [`Self::meta_phone_state`] with the keys of the account `account`; `None` is the account
+    /// the single-account paths serve.
+    ///
+    /// # Errors
+    /// As [`Self::meta_phone_state`].
+    pub async fn meta_phone_state_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone_number_id_text: &str,
+    ) -> Result<cloud::PhoneState, AdminError> {
         let id = phone_number_id(phone_number_id_text)?;
-        let key = self.official_key(vault).await?;
+        let key = self.official_key_in(vault, account).await?;
         cloud::phone_state(transport, &key, &id)
             .await
             .map_err(|failure| AdminError::Meta(failure.code))
@@ -473,8 +671,33 @@ impl Session {
         method: CodeMethod,
         language: &str,
     ) -> Result<(), AdminError> {
+        self.meta_request_code_for_in(
+            None,
+            vault,
+            transport,
+            phone_number_id_text,
+            method,
+            language,
+        )
+        .await
+    }
+
+    /// [`Self::meta_request_code_for`] with the keys of the account `account`; `None` is the
+    /// account the single-account paths serve.
+    ///
+    /// # Errors
+    /// As [`Self::meta_request_code_for`].
+    pub async fn meta_request_code_for_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone_number_id_text: &str,
+        method: CodeMethod,
+        language: &str,
+    ) -> Result<(), AdminError> {
         let id = phone_number_id(phone_number_id_text)?;
-        let key = self.official_key(vault).await?;
+        let key = self.official_key_in(vault, account).await?;
         cloud::request_code(transport, &key, &id, method, language)
             .await
             .map_err(|failure| AdminError::Meta(failure.code))
@@ -491,10 +714,27 @@ impl Session {
         phone_number_id_text: &str,
         typed: &str,
     ) -> Result<(), AdminError> {
+        self.meta_verify_code_for_in(None, vault, transport, phone_number_id_text, typed)
+            .await
+    }
+
+    /// [`Self::meta_verify_code_for`] with the keys of the account `account`; `None` is the
+    /// account the single-account paths serve.
+    ///
+    /// # Errors
+    /// As [`Self::meta_verify_code_for`].
+    pub async fn meta_verify_code_for_in(
+        &self,
+        account: Option<Uuid>,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        phone_number_id_text: &str,
+        typed: &str,
+    ) -> Result<(), AdminError> {
         let code = VerificationCode::parse(typed)
             .ok_or(AdminError::MetaFormat("the code has 6 digits"))?;
         let id = phone_number_id(phone_number_id_text)?;
-        let key = self.official_key(vault).await?;
+        let key = self.official_key_in(vault, account).await?;
         cloud::verify_code(transport, &key, &id, &code)
             .await
             .map_err(|failure| AdminError::Meta(failure.code))
@@ -510,6 +750,37 @@ impl Session {
     #[allow(clippy::too_many_arguments)]
     pub async fn official_register_and_move(
         &self,
+        vault: &Vault,
+        transport: &dyn GraphTransport,
+        alias_text: &str,
+        phone_number_id_text: &str,
+        typed_pin: &str,
+        erase: bool,
+        now: i64,
+    ) -> Result<(Number, WahaSession), AdminError> {
+        self.official_register_and_move_in(
+            None,
+            vault,
+            transport,
+            alias_text,
+            phone_number_id_text,
+            typed_pin,
+            erase,
+            now,
+        )
+        .await
+    }
+
+    /// [`Self::official_register_and_move`] to the official account `account`: Meta registers
+    /// with that account's keys and the number then uses them and no other's; `None` is the
+    /// account the single-account paths serve.
+    ///
+    /// # Errors
+    /// As [`Self::official_register_and_move`].
+    #[allow(clippy::too_many_arguments)]
+    pub async fn official_register_and_move_in(
+        &self,
+        account: Option<Uuid>,
         vault: &Vault,
         transport: &dyn GraphTransport,
         alias_text: &str,
@@ -534,7 +805,7 @@ impl Session {
         if number::official_id_in_use(&self.pool, self.organization, id.as_str()).await? {
             return Err(AdminError::PhoneNumberIdTaken);
         }
-        let key = self.official_key(vault).await?;
+        let key = self.official_key_in(vault, account).await?;
         // What Meta says of the phone number, checked here whatever the form said (mission 16):
         // the telephone of the number, and a display name Meta did not decline.
         let state = cloud::phone_state(transport, &key, &id)
@@ -560,7 +831,7 @@ impl Session {
             .map_err(|failure| AdminError::Meta(failure.code))?;
         drop(pin);
         let (moved, left) = self
-            .official_move(vault, alias_text, phone_number_id_text, erase, now)
+            .official_move(account, vault, alias_text, phone_number_id_text, erase, now)
             .await?;
         drop(lock);
         number::registered(
@@ -590,6 +861,7 @@ impl Session {
     /// [`AdminError::Restored`].
     async fn official_move(
         &self,
+        account: Option<Uuid>,
         vault: &Vault,
         alias_text: &str,
         phone_number_id_text: &str,
@@ -598,16 +870,33 @@ impl Session {
     ) -> Result<(Number, WahaSession), AdminError> {
         let alias = alias_of(alias_text)?;
         let id = phone_number_id(phone_number_id_text)?;
-        let (moved, session) = number::move_to_official(
-            &self.pool,
-            &self.mark,
-            self.organization,
-            &self.admin,
-            &alias,
-            id.as_str(),
-            now,
-        )
-        .await?;
+        let (moved, session) = match account {
+            None => {
+                number::move_to_official(
+                    &self.pool,
+                    &self.mark,
+                    self.organization,
+                    &self.admin,
+                    &alias,
+                    id.as_str(),
+                    now,
+                )
+                .await?
+            }
+            Some(engine) => {
+                number::move_to_official_of(
+                    &self.pool,
+                    &self.mark,
+                    self.organization,
+                    &self.admin,
+                    &alias,
+                    id.as_str(),
+                    engine,
+                    now,
+                )
+                .await?
+            }
+        };
         let moved = outcome(moved, alias.as_str())?;
         let Some(session) = session else {
             return Ok((moved, WahaSession::None));

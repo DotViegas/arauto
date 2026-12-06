@@ -259,6 +259,8 @@ pub struct NumberRow {
     pub role: RoleCell,
     /// Whether it is a number of the official engine (else it is one of WAHA).
     pub official: bool,
+    /// The name of the official account it belongs to, for an official number.
+    pub account: Option<String>,
     /// What supervision last read from Meta of an official number, in the language of the page:
     /// quality, the shared messaging limit and the state of the display name.
     pub sub: Option<String>,
@@ -348,15 +350,32 @@ pub struct NumbersPage {
     pub engine: Option<EngineLine>,
     /// What a write just did, above the table.
     pub said: Option<StatusLine>,
-    /// The official engine being set up, when there is one.
-    pub official: Option<OfficialLine>,
+    /// The official accounts of the organization, by name: how each one stands.
+    pub official: Vec<OfficialLine>,
 }
 
-/// What the list of the numbers says of the official engine while it is set up.
+/// How an official account stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AccountStanding {
+    /// Its setup is done: numbers can be added to it.
+    Ready,
+    /// Its setup is going on.
+    SettingUp,
+    /// Meta refused its keys: they are to be replaced in mission 4.
+    KeysRefused,
+}
+
+/// What the list of the numbers says of an official account.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OfficialLine {
-    /// The mission the guide resumes at.
+    /// The name of the account.
+    pub account: String,
+    /// How it stands.
+    pub standing: AccountStanding,
+    /// The mission the guide resumes at: the one to redo when the keys were refused.
     pub mission: usize,
+    /// How many numbers use it.
+    pub numbers: usize,
 }
 
 /// What a write just did, in the line between the heading and the table of a list.
@@ -1110,7 +1129,7 @@ fn connector_version(
 
 /// The one button of every line: a link to the window of the actions of that line. `path`
 /// ends where the name of the line goes.
-fn more_button(html: &mut Html, path: &'static str, name: &str) {
+pub(super) fn more_button(html: &mut Html, path: &'static str, name: &str) {
     html.raw("<a class=\"button more\" href=\"")
         .raw(path)
         .text(name)
@@ -1141,15 +1160,16 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
             );
         }
     }
-    html.raw(" · <span class=\"state idle\">Meta</span> ")
-        .t(if page.official.is_some() {
-            k("setting up")
-        } else {
-            k("not set")
-        });
+    meta_counters(html, &page.official);
     html.raw("</p></div><div class=\"heading-buttons\"><a class=\"button primary\" href=\"/whatsapps/add\">")
         .t(k("Connect WhatsApp (WAHA)"))
-        .raw("</a><a class=\"button\" id=\"open-official\" href=\"/whatsapps/official\">")
+        .raw("</a><a class=\"button\" id=\"open-official\" href=\"")
+        .raw(if page.official.is_empty() {
+            "/whatsapps/official"
+        } else {
+            "/whatsapps/official/accounts"
+        })
+        .raw("\">")
         .t(k("Connect WhatsApp (official · Meta)"))
         .raw("</a><a class=\"button trial\" href=\"/whatsapps/native\">")
         .t(k("Connect WhatsApp (native · in test)"))
@@ -1172,7 +1192,7 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
         .raw("</th><th scope=\"col\"><span class=\"sr-only\">")
         .t(k("Actions"))
         .raw("</span></th></tr></thead><tbody>");
-    if page.rows.is_empty() && page.official.is_none() {
+    if page.rows.is_empty() && page.official.is_empty() {
         html.raw("<tr class=\"empty\"><td colspan=\"7\">")
             .t(k(
                 "No number yet. Add the first one with the \"Connect WhatsApp (WAHA)\" button.",
@@ -1184,7 +1204,13 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
             .text(&row.alias)
             .raw("</span><span class=\"tags\"><span class=\"tag kind\">");
         if row.official {
-            html.t(k("official · Meta"));
+            match &row.account {
+                Some(account) => html.fill(
+                    k("official · Meta · {account}"),
+                    &[("account", Arg::Text(account))],
+                ),
+                None => html.t(k("official · Meta")),
+            };
         } else {
             html.raw("WAHA");
         }
@@ -1232,30 +1258,100 @@ pub(super) fn numbers_into(html: &mut Html, frame: &Frame, page: &NumbersPage, o
                 .raw("</td></tr>");
         }
     }
-    // The official engine being set up: Meta's test number, until the move brings a number.
-    if let Some(official) = page.official {
+    // An official account being set up: Meta's test number, until a number is added to it.
+    let mut first = true;
+    for official in page
+        .official
+        .iter()
+        .filter(|official| official.standing != AccountStanding::Ready)
+    {
         html.raw("<tr><td><span class=\"name\">")
             .t(k("Meta test number"))
             .raw("</span><span class=\"tags\"><span class=\"tag kind\">")
-            .t(k("official · Meta"))
-            .raw("</span></span></td><td class=\"wide-only mono\">—</td><td class=\"has-sub\"><span class=\"state wait\">")
-            .t(k("Setting up"))
-            .raw("</span><span class=\"sub\">")
+            .fill(
+                k("official · Meta · {account}"),
+                &[("account", Arg::Text(&official.account))],
+            )
+            .raw("</span></span></td><td class=\"wide-only mono\">—</td><td class=\"has-sub\">");
+        if official.standing == AccountStanding::KeysRefused {
+            html.raw("<span class=\"state bad\">").t(k("Keys refused"));
+        } else {
+            html.raw("<span class=\"state wait\">").t(k("Setting up"));
+        }
+        html.raw("</span><span class=\"sub\">")
             .fill(
                 k("Mission {n} of {all}"),
                 &[
                     ("n", Arg::Number(official.mission)),
-                    ("all", Arg::Number(18)),
+                    ("all", Arg::Number(17)),
                 ],
             )
-            .raw("</span></td><td class=\"second-line\">—</td><td class=\"second-line\">—</td><td class=\"wide-only num\">—</td><td class=\"actions-cell act two\"><div class=\"actions\"><a class=\"button\" id=\"open-continue\" href=\"/whatsapps/official\">")
+            .raw("</span></td><td class=\"second-line\">—</td><td class=\"second-line\">—</td><td class=\"wide-only num\">—</td><td class=\"actions-cell act two\"><div class=\"actions\"><a class=\"button\"")
+            .raw(if first { " id=\"open-continue\"" } else { "" })
+            .raw(" href=\"/whatsapps/official?m=")
+            .number(official.mission)
+            .raw("&amp;a=")
+            .text(&official.account)
+            .raw("\">")
             .t(k("Continue setup"))
             .raw("</a></div></td></tr>");
+        first = false;
     }
     html.raw("</tbody></table></div><p class=\"note\">")
         .t(k("The last message is shown only by its time, never its content. The panel lists what goes through the hub: other linked devices of the same number only show on the phone."))
         .raw("</p>");
     close(html);
+}
+
+/// "Meta: 1 ready · 1 setting up · 1 with keys refused" in the heading, each count in the color
+/// of its state, and nothing for a state no account is in.
+fn meta_counters(html: &mut Html, accounts: &[OfficialLine]) {
+    if accounts.is_empty() {
+        html.raw(" · <span class=\"state idle\">Meta</span> ")
+            .t(k("not set"));
+        return;
+    }
+    let count = |standing: AccountStanding| {
+        accounts
+            .iter()
+            .filter(|account| account.standing == standing)
+            .count()
+    };
+    html.raw(" · <b class=\"mc\">Meta:</b> ");
+    let mut written = false;
+    let ready = count(AccountStanding::Ready);
+    let setting = count(AccountStanding::SettingUp);
+    let refused = count(AccountStanding::KeysRefused);
+    for (n, class, one, many) in [
+        (ready, "state", k("1 ready"), k("{n} ready")),
+        (
+            setting,
+            "state wait",
+            k("1 setting up"),
+            k("{n} setting up"),
+        ),
+        (
+            refused,
+            "state bad",
+            k("1 with keys refused"),
+            k("{n} with keys refused"),
+        ),
+    ] {
+        if n == 0 {
+            continue;
+        }
+        if written {
+            html.raw(" · ");
+        }
+        written = true;
+        html.raw("<span class=\"").raw(class).raw("\">");
+        if n == 1 {
+            html.t(one);
+        } else {
+            html.fill(many, &[("n", Arg::Number(n))]);
+        }
+        html.raw("</span>");
+    }
 }
 
 /// The page of the accesses: the matrix. Each cell leads to the editor of that access.
@@ -1488,6 +1584,7 @@ mod tests {
                     },
                 ],
                 official: true,
+                account: Some(HOSTILE.to_owned()),
                 sub: Some(HOSTILE.to_owned()),
                 explain: Some(HOSTILE.to_owned()),
             }],
@@ -1501,10 +1598,15 @@ mod tests {
                 texts: vec![("alias", HOSTILE.to_owned()), ("state", HOSTILE.to_owned())],
                 codes: Vec::new(),
             }),
-            official: Some(OfficialLine { mission: 7 }),
+            official: vec![OfficialLine {
+                account: HOSTILE.to_owned(),
+                standing: AccountStanding::SettingUp,
+                mission: 7,
+                numbers: 0,
+            }],
         };
         clean(&numbers(&frame, &numbers_page));
-        assert!(numbers(&frame, &numbers_page).contains("Mission 7 of 18"));
+        assert!(numbers(&frame, &numbers_page).contains("Mission 7 of 17"));
 
         let access_page = AccessPage {
             numbers: vec![(HOSTILE.to_owned(), Some(HOSTILE.to_owned()))],

@@ -13,6 +13,15 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use arauto_hub::mark::Mark;
+use arauto_hub::meta::ids::{AccessKey, AccountName, AppSecret, MetaId};
+use arauto_hub::repo::meta::{IdsEdit, IdsOutcome, MetaSecret};
+use arauto_hub::repo::{self, Admin};
+use arauto_hub::vault::Vault;
+use arauto_protocol::message::DeclaredText;
+use uuid::Uuid;
+
+use crate::hub::fixture::Fixture;
 use arauto_hub::meta::graph::{
     GRAPH_VERSION, GraphAnswer, GraphFailure, GraphRequest, GraphTransport, MEDIA_HOST, MEDIA_PATH,
     Method,
@@ -55,6 +64,35 @@ pub const VERIFIED_NAME: &str = "Acme Test";
 /// The permanent access key of the system user: valid, both permissions, reaches both accounts.
 pub const GOOD_KEY: &str = "EAAGoodKeyOfTheSystemUser0123456789abcdefABCDEF0123456789xyz";
 
+/// The second official account of the fake Meta (decision 0061): another business portfolio,
+/// another app with its own secret, another Messaging account, another phone number and another
+/// key. Nothing of it is the first account's, and neither account's key reaches the other.
+pub mod second {
+    /// The app of the second account.
+    pub const APP_ID: &str = "110220330440";
+
+    /// The app secret of the second account.
+    pub const APP_SECRET: &str = "b2c3d4e5f6071829a3b4c5d6e7f80910";
+
+    /// The business portfolio of the second account.
+    pub const BUSINESS_ID: &str = "310320330340";
+
+    /// The Messaging account of the second account.
+    pub const ACCOUNT_ID: &str = "510620730840";
+
+    /// The phone number id of its test number.
+    pub const PHONE_NUMBER_ID: &str = "910820730640";
+
+    /// The display telephone of its test number: a number reserved for fiction.
+    pub const DISPLAY_PHONE: &str = "+1 555-010-7654";
+
+    /// The display name of its number.
+    pub const VERIFIED_NAME: &str = "Globex Test";
+
+    /// The access key of the second account.
+    pub const GOOD_KEY: &str = "EAAGoodKeyOfTheSecondAccount0123456789abcdefABCDEF0123456789xyz";
+}
+
 /// What `debug_token` says of a key.
 #[derive(Debug, Clone)]
 pub struct KeyInfo {
@@ -78,8 +116,14 @@ impl KeyInfo {
     /// The key of a system user that does everything the setup needs.
     #[must_use]
     pub fn good() -> Self {
+        Self::good_for(APP_ID, ACCOUNT_ID)
+    }
+
+    /// The same, made for the app `app_id` and reaching only the Messaging account `account_id`.
+    #[must_use]
+    pub fn good_for(app_id: &str, account_id: &str) -> Self {
         Self {
-            app_id: APP_ID.to_owned(),
+            app_id: app_id.to_owned(),
             is_valid: true,
             expires_at: Some(0),
             kind: Some("SYSTEM_USER".to_owned()),
@@ -87,7 +131,7 @@ impl KeyInfo {
                 "whatsapp_business_messaging".to_owned(),
                 "whatsapp_business_management".to_owned(),
             ],
-            accounts: vec![ACCOUNT_ID.to_owned()],
+            accounts: vec![account_id.to_owned()],
             phones: true,
         }
     }
@@ -109,6 +153,10 @@ pub struct Phone {
 /// The state of the fake Meta.
 #[derive(Debug, Clone)]
 pub struct MetaState {
+    /// The app this account is served with: [`APP_ID`] for the first account.
+    pub app_id: String,
+    /// The Messaging account this state serves: [`ACCOUNT_ID`] for the first account.
+    pub account_id: String,
     /// The keys Meta knows.
     pub keys: HashMap<String, KeyInfo>,
     /// The app secret Meta takes with [`APP_ID`].
@@ -160,11 +208,46 @@ pub struct MetaState {
     pub code_unverified: bool,
 }
 
+impl MetaState {
+    /// The state of the second account (see [`second`]): its own app, secret, portfolio,
+    /// Messaging account, phone number, key and template.
+    #[must_use]
+    pub fn second() -> Self {
+        let mut keys = HashMap::new();
+        keys.insert(
+            second::GOOD_KEY.to_owned(),
+            KeyInfo::good_for(second::APP_ID, second::ACCOUNT_ID),
+        );
+        Self {
+            app_id: second::APP_ID.to_owned(),
+            account_id: second::ACCOUNT_ID.to_owned(),
+            keys,
+            app_secret: second::APP_SECRET.to_owned(),
+            phones: vec![Phone {
+                id: second::PHONE_NUMBER_ID.to_owned(),
+                display: second::DISPLAY_PHONE.to_owned(),
+                verified_name: second::VERIFIED_NAME.to_owned(),
+                name_status: Some("APPROVED".to_owned()),
+            }],
+            owner: Some(second::BUSINESS_ID.to_owned()),
+            messaging_limit: "TIER_250".to_owned(),
+            templates: vec![json!({
+                "name": "second_offer", "language": "en_US", "category": "UTILITY",
+                "status": "APPROVED", "parameter_format": "POSITIONAL",
+                "components": [{ "type": "BODY", "text": "Hello {{1}}." }]
+            })],
+            ..Self::default()
+        }
+    }
+}
+
 impl Default for MetaState {
     fn default() -> Self {
         let mut keys = HashMap::new();
         keys.insert(GOOD_KEY.to_owned(), KeyInfo::good());
         Self {
+            app_id: APP_ID.to_owned(),
+            account_id: ACCOUNT_ID.to_owned(),
             keys,
             app_secret: APP_SECRET.to_owned(),
             phones: vec![Phone {
@@ -216,8 +299,12 @@ pub struct Seen {
 /// The fake Meta.
 #[derive(Debug, Default)]
 pub struct FakeMeta {
-    /// What it answers. A test changes it between calls.
+    /// What it answers. A test changes it between calls. The first account.
     pub state: Mutex<MetaState>,
+    /// The second account, when the fake serves one ([`FakeMeta::with_second_account`]): a call is
+    /// answered by the account whose key (or app key) it carries, so a key of one account never
+    /// opens what belongs to the other.
+    pub second: Mutex<Option<MetaState>>,
     seen: Mutex<Vec<Seen>>,
 }
 
@@ -272,9 +359,54 @@ impl FakeMeta {
         Self::default()
     }
 
-    /// Changes the state.
+    /// A fake Meta that serves two accounts: the first, as always, and the second of [`second`].
+    #[must_use]
+    pub fn with_second_account() -> Self {
+        let meta = Self::default();
+        *meta.second.lock().unwrap() = Some(MetaState::second());
+        meta
+    }
+
+    /// Changes the state of the first account.
     pub fn with<R>(&self, change: impl FnOnce(&mut MetaState) -> R) -> R {
         change(&mut self.state.lock().unwrap())
+    }
+
+    /// Changes the state of the second account.
+    ///
+    /// # Panics
+    /// When the fake serves no second account.
+    pub fn with_second<R>(&self, change: impl FnOnce(&mut MetaState) -> R) -> R {
+        change(
+            self.second
+                .lock()
+                .unwrap()
+                .as_mut()
+                .expect("the fake serves a second account"),
+        )
+    }
+
+    /// Changes the state of the account `which` (0 or 1).
+    fn with_account<R>(&self, which: usize, change: impl FnOnce(&mut MetaState) -> R) -> R {
+        if which == 0 {
+            self.with(change)
+        } else {
+            self.with_second(change)
+        }
+    }
+
+    /// The account a call belongs to: the one that knows its key, or whose app key it is. A key
+    /// no account knows is answered by the first.
+    fn account_of(&self, authorization: &str) -> (usize, MetaState) {
+        if let Some(second) = self.second.lock().unwrap().as_ref() {
+            let token = authorization.strip_prefix("Bearer ").unwrap_or_default();
+            if second.keys.contains_key(token)
+                || token == format!("{}|{}", second.app_id, second.app_secret)
+            {
+                return (1, second.clone());
+            }
+        }
+        (0, self.state.lock().unwrap().clone())
     }
 
     /// Every request received, in order.
@@ -297,7 +429,7 @@ impl FakeMeta {
             authorization: authorization.clone(),
             body: body.clone(),
         });
-        let state = self.state.lock().unwrap().clone();
+        let (which, state) = self.account_of(&authorization);
         if state.unreachable {
             return Err(GraphFailure::Connect);
         }
@@ -352,14 +484,14 @@ impl FakeMeta {
                     "id": media,
                 })))
             }
-            (Method::Get, [account]) if *account == ACCOUNT_ID => {
+            (Method::Get, [account]) if *account == state.account_id => {
                 if state.account_unknown {
                     return Ok(refusal(400, 100, None));
                 }
-                if !key.accounts.iter().any(|reached| reached == ACCOUNT_ID) {
+                if !key.accounts.contains(&state.account_id) {
                     return Ok(refusal(400, 100, Some(33)));
                 }
-                let mut answer = json!({ "id": ACCOUNT_ID });
+                let mut answer = json!({ "id": state.account_id });
                 for field in &fields {
                     match field.as_str() {
                         "name" => answer["name"] = json!(ACCOUNT_NAME),
@@ -383,8 +515,8 @@ impl FakeMeta {
                 }
                 Ok(ok(answer))
             }
-            (Method::Get, [account, "phone_numbers"]) if *account == ACCOUNT_ID => {
-                if !key.accounts.iter().any(|reached| reached == ACCOUNT_ID) {
+            (Method::Get, [account, "phone_numbers"]) if *account == state.account_id => {
+                if !key.accounts.contains(&state.account_id) {
                     return Ok(refusal(400, 100, Some(33)));
                 }
                 let data: Vec<Value> = state
@@ -394,7 +526,7 @@ impl FakeMeta {
                     .collect();
                 Ok(ok(json!({ "data": data, "paging": {} })))
             }
-            (Method::Get, [account, "subscribed_apps"]) if *account == ACCOUNT_ID => {
+            (Method::Get, [account, "subscribed_apps"]) if *account == state.account_id => {
                 let data: Vec<Value> = state
                     .subscribed
                     .iter()
@@ -402,18 +534,19 @@ impl FakeMeta {
                     .collect();
                 Ok(ok(json!({ "data": data })))
             }
-            (Method::Post, [account, "subscribed_apps"]) if *account == ACCOUNT_ID => {
-                if !key.accounts.iter().any(|reached| reached == ACCOUNT_ID) {
+            (Method::Post, [account, "subscribed_apps"]) if *account == state.account_id => {
+                if !key.accounts.contains(&state.account_id) {
                     return Ok(refusal(400, 100, Some(33)));
                 }
-                self.with(|state| {
-                    if !state.subscribed.iter().any(|app| app == APP_ID) {
-                        state.subscribed.push(APP_ID.to_owned());
+                let app_id = state.app_id.clone();
+                self.with_account(which, |state| {
+                    if !state.subscribed.contains(&app_id) {
+                        state.subscribed.push(app_id.clone());
                     }
                 });
                 Ok(ok(json!({ "success": true })))
             }
-            (Method::Get, [account, "message_templates"]) if *account == ACCOUNT_ID => {
+            (Method::Get, [account, "message_templates"]) if *account == state.account_id => {
                 Ok(ok(json!({ "data": state.templates, "paging": {} })))
             }
             (Method::Post, [phone, "messages"])
@@ -422,7 +555,7 @@ impl FakeMeta {
                 if let Some((status, code)) = state.refuse_messages {
                     return Ok(refusal(status, code, None));
                 }
-                let taken = self.with(|state| {
+                let taken = self.with_account(which, |state| {
                     state.taken += 1;
                     state.taken
                 });
@@ -437,7 +570,7 @@ impl FakeMeta {
             (Method::Post, [phone, "media"])
                 if state.phones.iter().any(|known| known.id == *phone) =>
             {
-                let taken = self.with(|state| {
+                let taken = self.with_account(which, |state| {
                     state.taken += 1;
                     state.taken
                 });
@@ -455,7 +588,7 @@ impl FakeMeta {
                     if let Some((status, code)) = state.refuse_register {
                         return Ok(refusal(status, code, None));
                     }
-                    self.with(|state| state.on_cloud_api = true);
+                    self.with_account(which, |state| state.on_cloud_api = true);
                 }
                 Ok(ok(json!({ "success": true })))
             }
@@ -536,7 +669,7 @@ impl FakeMeta {
 
     fn debug_token(state: &MetaState, token: &str, input: Option<&String>) -> GraphAnswer {
         // The app access key: the app id and the secret, together.
-        if token != format!("{APP_ID}|{}", state.app_secret) {
+        if token != format!("{}|{}", state.app_id, state.app_secret) {
             return refusal(400, 190, None);
         }
         let Some(input) = input else {
@@ -715,17 +848,44 @@ pub fn contact_event(
 }
 
 fn event_of(message: Value) -> Vec<u8> {
+    event_for(ACCOUNT_ID, PHONE_NUMBER_ID, message)
+}
+
+/// A `messages` event of Meta for the Messaging account `account_id` and its phone number
+/// `phone_number_id`, with one inbound message, at `seconds`: for the second account.
+#[must_use]
+pub fn message_event_for(
+    account_id: &str,
+    phone_number_id: &str,
+    message_id: &str,
+    seconds: i64,
+    text: &str,
+) -> Vec<u8> {
+    event_for(
+        account_id,
+        phone_number_id,
+        json!({
+            "from": "15550109999",
+            "id": message_id,
+            "timestamp": seconds.to_string(),
+            "type": "text",
+            "text": { "body": text }
+        }),
+    )
+}
+
+fn event_for(account_id: &str, phone_number_id: &str, message: Value) -> Vec<u8> {
     json!({
         "object": "whatsapp_business_account",
         "entry": [{
-            "id": ACCOUNT_ID,
+            "id": account_id,
             "changes": [{
                 "field": "messages",
                 "value": {
                     "messaging_product": "whatsapp",
                     "metadata": {
                         "display_phone_number": "15550104567",
-                        "phone_number_id": PHONE_NUMBER_ID
+                        "phone_number_id": phone_number_id
                     },
                     "contacts": [{ "profile": { "name": "Test Person" }, "wa_id": "15550109999" }],
                     "messages": [message]
@@ -735,4 +895,119 @@ fn event_of(message: Value) -> Vec<u8> {
     })
     .to_string()
     .into_bytes()
+}
+
+/// The local admin and the mark of the hub of `fixture`, for the calls of the repository the
+/// session of the admin does not offer yet (a second official account is made by name).
+pub async fn admin_and_mark(fixture: &Fixture) -> (Admin, Mark) {
+    let admin = repo::local_admin(
+        &fixture.pool,
+        fixture.admin.organization(),
+        DeclaredText::parse("tester").unwrap(),
+    )
+    .await
+    .unwrap()
+    .expect("the hub has its local admin");
+    (admin, Mark::new(&fixture.installation.data_dir))
+}
+
+/// Creates the official account `name` of the organization of `fixture`, with nothing set.
+/// Returns its engine.
+pub async fn create_account(fixture: &Fixture, vault: &Vault, name: &str, now: i64) -> Uuid {
+    let (admin, mark) = admin_and_mark(fixture).await;
+    repo::meta::create_account(
+        &fixture.pool,
+        &mark,
+        fixture.admin.organization(),
+        &admin,
+        vault,
+        &AccountName::parse(name).unwrap(),
+        now,
+    )
+    .await
+    .unwrap()
+    .expect("the name is free")
+    .engine_id
+}
+
+/// Creates the official account `name` and sets it up with the ids, the key and the app secret
+/// of the second account of the fake Meta ([`second`]). Returns its engine.
+pub async fn set_up_second_account(fixture: &Fixture, vault: &Vault, name: &str, now: i64) -> Uuid {
+    let engine = create_account(fixture, vault, name, now).await;
+    let (admin, mark) = admin_and_mark(fixture).await;
+    let organization = fixture.admin.organization();
+    let outcome = repo::meta::set_ids_of(
+        &fixture.pool,
+        &mark,
+        organization,
+        engine,
+        &admin,
+        &IdsEdit {
+            portfolio: Some(MetaId::parse(second::BUSINESS_ID).unwrap()),
+            app: Some(MetaId::parse(second::APP_ID).unwrap()),
+            account: Some(MetaId::parse(second::ACCOUNT_ID).unwrap()),
+            phone_number: Some(MetaId::parse(second::PHONE_NUMBER_ID).unwrap()),
+        },
+        now,
+    )
+    .await
+    .unwrap();
+    assert!(matches!(outcome, IdsOutcome::Set(_)), "{outcome:?}");
+    let key = AccessKey::parse(second::GOOD_KEY).unwrap();
+    let secret = AppSecret::parse(second::APP_SECRET).unwrap();
+    for secret in [MetaSecret::AccessKey(&key), MetaSecret::AppSecret(&secret)] {
+        assert!(
+            repo::meta::set_secret_of(
+                &fixture.pool,
+                &mark,
+                organization,
+                engine,
+                &admin,
+                vault,
+                secret,
+                now,
+            )
+            .await
+            .unwrap()
+        );
+    }
+    engine
+}
+
+/// Adds the official number `alias` (telephone `phone`, Meta's `phone_number_id`) to the account
+/// `engine`: it takes the keys of that account and no other's. Returns it unpaired.
+pub async fn add_number_to_account(
+    fixture: &Fixture,
+    vault: &Vault,
+    engine: Uuid,
+    alias: &str,
+    phone: &str,
+    phone_number_id: &str,
+    now: i64,
+) -> arauto_hub::repo::number::Number {
+    use arauto_hub::repo::number::{self, OfficialOutcome};
+    use arauto_protocol::names::NumberAlias;
+    let (admin, mark) = admin_and_mark(fixture).await;
+    let organization = fixture.admin.organization();
+    let key = repo::device::organization_key(&fixture.pool, organization, vault)
+        .await
+        .unwrap();
+    let outcome = number::add_official_to(
+        &fixture.pool,
+        &mark,
+        organization,
+        &admin,
+        &key,
+        &NumberAlias::parse(alias).unwrap(),
+        &arauto_hub::engine::Phone::parse(phone).unwrap(),
+        phone_number_id,
+        engine,
+        now,
+    )
+    .await
+    .unwrap();
+    match outcome {
+        OfficialOutcome::Done(number) => number,
+        other => panic!("the number was not added: {other:?}"),
+    }
 }

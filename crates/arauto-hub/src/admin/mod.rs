@@ -275,6 +275,47 @@ pub enum AdminError {
     )]
     NoOfficialEngine,
 
+    /// What was typed is not the name of an official account: 1 to 32 characters of a-z 0-9 _ -,
+    /// the first a letter or a digit.
+    #[error(
+        "an account name has from 1 to 32 characters: lowercase letters, digits, hyphens and underscores, the first a letter or a digit"
+    )]
+    InvalidAccountName,
+
+    /// This organization has no official account with that name.
+    #[error(
+        "there is no official account with that name: see `arauto-hub admin whatsapp official account list`"
+    )]
+    NoSuchAccount,
+
+    /// The organization has an official account with that name already.
+    #[error("another official account already has that name; nothing was saved")]
+    AccountTaken,
+
+    /// More than one official account, and none was named.
+    #[error(
+        "there is more than one official account: name one with `--account NAME` (see `arauto-hub admin whatsapp official account list`)"
+    )]
+    AccountRequired,
+
+    /// `--account` names an account the number is not in: the code, the verification and the
+    /// registration of a number use the account the number was added to, never another.
+    #[error(
+        "that number was not added to that official account: leave `--account` out (the number's own account is used) or name the account it was added to"
+    )]
+    NumberNotInAccount,
+
+    /// An official account is removed only after its numbers are.
+    #[error(
+        "the account still has {0} number(s): remove them first, then the account; nothing was changed"
+    )]
+    AccountHasNumbers(usize),
+
+    /// Another official account already holds this Meta id: a business portfolio, an app or a
+    /// Messaging account is never shared between accounts.
+    #[error("{} already belongs to another official account of this hub; nothing was saved", .0.label())]
+    IdTaken(crate::meta::ids::IdField),
+
     /// A step of the guided setup that only a tick does.
     #[error(
         "Arauto cannot check this step: tick it with `arauto-hub admin whatsapp official tick` \

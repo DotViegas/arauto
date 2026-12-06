@@ -39,6 +39,7 @@
 //! What the pages show is what `arauto-hub admin` shows, through the same repository
 //! functions; what they change, they change by the functions that command calls.
 
+mod accounts;
 pub mod actions;
 mod attempts;
 pub mod block;
@@ -1023,6 +1024,10 @@ async fn page(
             let mut numbers = data::numbers(hub, organization, lang, session.id).await?;
             // After a write, the address names the number: the page says what it is now.
             numbers.said = numbers::said(hub, organization, lang, query).await?;
+            // After the removal of an official account, the address names it.
+            if numbers.said.is_none() {
+                numbers.said = accounts::removed_said(hub, organization, query).await?;
+            }
             // After a save of the role of a number (decision 0058), the address names the number.
             if numbers.said.is_none() {
                 numbers.said = role::saved(hub, organization, query).await?;

@@ -326,6 +326,7 @@ code { font-family: var(--f-mono); }
 .modal[open] { display: flex; flex-direction: column; }
 /* a window that asks over another window (the move of a number, over the guide) */
 .modal.over-2 { z-index: 20; }
+.modal.over-3 { z-index: 30; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 16px 8px 24px; }
 .modal h2 { font-family: var(--f-brand); font-size: var(--t-body); font-weight: 600; }
 .close {
@@ -707,7 +708,7 @@ a.value:hover { color: var(--purple-text); }
 .modal h2:focus { outline: none; }
 .modal-foot .spacer { flex: 1; }
 .list .sub { display: block; margin-top: 2px; font-size: var(--t-label); color: var(--text); font-weight: 400; white-space: normal; }
-.tag.kind { text-decoration: none; border: 1px solid var(--border); border-radius: 6px; padding: 1px 8px; white-space: nowrap; }
+.tag.kind { text-decoration: none; border: 1px solid var(--border); border-radius: 6px; padding: 1px 8px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
 .facts.tight { grid-template-columns: 170px minmax(0, 1fr); }
 @media (max-width: 960px) {
   .pips { padding: 0 12px; } .pips-caption { padding: 8px 12px 4px; }
@@ -766,4 +767,40 @@ a.value:hover { color: var(--purple-text); }
 @media (max-width: 960px) {
   .confirm-facts { grid-template-columns: minmax(0, 1fr); gap: 0; } .confirm-facts dd { margin-bottom: 8px; }
   .pick-list .button { min-height: 44px; }
+}
+
+/* The official accounts (more than one Meta account per organization): the counters of the
+   heading, the windows of the accounts, the choice of the stage Number. */
+.counters .mc { font-weight: 600; color: var(--strong); }
+.n-count { font-family: var(--f-list); font-variant-numeric: tabular-nums; }
+.modal .frame { padding: 4px 16px 8px; }
+.tpl { table-layout: auto; width: 100%; }
+.tpl td, .tpl th { padding: 10px 12px; }
+.list td:first-child .name { white-space: normal; overflow-wrap: anywhere; }
+.acts [aria-disabled="true"] { cursor: default; }
+.acts [aria-disabled="true"] .lbl, .acts [aria-disabled="true"] .icon { opacity: .6; }
+.acts [aria-disabled="true"]:hover { background: none; }
+.acts [aria-disabled="true"] .chev { display: none; }
+.acts .why.stop { color: var(--strong); }
+.num-cell { white-space: nowrap; }
+.m-row.full > .button { flex: 1 1 100%; }
+.list td.mobile-only { display: none; }
+.opt-block { display: grid; gap: 4px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.opt-block legend { padding: 0; margin-bottom: 8px; font-weight: 600; color: var(--strong); }
+.opt-block .option { padding: 12px 16px; border-radius: 10px; background: var(--modal-raised); align-items: flex-start; }
+.opt-block .option input { margin-top: 3px; }
+.opt-block .option:has(input:checked) { box-shadow: inset 0 0 0 2px var(--purple-text); }
+.opt-block .opt-hint { display: block; color: var(--text); font-size: var(--t-label); font-weight: 400; }
+.field .req-hint { margin-top: 2px; }
+.refusal-line { margin: 0; }
+.m-row .field.short { flex: 0 1 180px; }
+@media (max-width: 960px) {
+  .list td.mobile-only { display: block; grid-column: 1 / -1; color: var(--text); }
+  .modal .frame .list tbody tr { padding: 10px 0; }
+  .opt-block .option { padding: 14px 16px; min-height: 44px; }
+  .m-tick { min-height: 44px; }
+  .button { min-height: 44px; }
+  .close { width: 44px; height: 44px; }
+  .m-proof a { display: inline-flex; align-items: center; min-height: 44px; }
+  .tag.kind { min-height: 0; }
 }

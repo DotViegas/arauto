@@ -8,13 +8,13 @@
 use std::fmt::Write as _;
 
 use super::{Report, escape, time};
-use crate::admin::meta::Guide;
+use crate::admin::meta::{AccountLine, Guide};
 use crate::meta::checks::Finding;
 use crate::meta::graph::GRAPH_VERSION;
 use crate::meta::ids::IdField;
 use crate::meta::sentences::{Found, ResultKey};
 use crate::meta::setup::{Step, StepState};
-use crate::repo::meta::{IdsSet, Issued};
+use crate::repo::meta::{IdsSet, Issued, MetaEngine};
 
 fn mark(state: StepState) -> &'static str {
     match state {
@@ -40,6 +40,7 @@ pub fn guide(guide: &Guide) -> Report {
         );
         return Report::done(text);
     };
+    let _ = writeln!(text, "Account: {}.", escape(&engine.account_name));
     let _ = writeln!(text);
     for (index, step) in Step::ALL.into_iter().enumerate() {
         let (state, row) = guide.state(step);
@@ -257,4 +258,64 @@ pub fn moved(
 #[must_use]
 pub fn asked(what: &str) -> Report {
     Report::done(format!("{what}\n"))
+}
+
+/// `admin whatsapp official account list`: every account, how it stands and what is next.
+#[must_use]
+pub fn accounts(accounts: &[AccountLine]) -> Report {
+    if accounts.is_empty() {
+        return Report::done(
+            "No official account yet. Add one:\n  arauto-hub admin whatsapp official account add <name>\n"
+                .to_owned(),
+        );
+    }
+    let mut text = String::from("Official accounts (Meta's Cloud API):\n");
+    for account in accounts {
+        let state = if account.keys_refused {
+            "keys refused"
+        } else if account.next.is_none() && account.template_ready {
+            "ready"
+        } else {
+            "setting up"
+        };
+        let numbers = match account.numbers {
+            1 => "1 number".to_owned(),
+            n => format!("{n} numbers"),
+        };
+        let _ = write!(
+            text,
+            "  {:<32}  {state:<13}  {numbers:<10}",
+            escape(&account.engine.account_name)
+        );
+        if let Some(step) = account.next {
+            let _ = write!(text, "  next: {}", step.title());
+        } else if !account.template_ready && !account.keys_refused {
+            // The steps are done, and the panel's last mission of the setup is not: no approved
+            // template yet.
+            let _ = write!(
+                text,
+                "  next: An approved template (mission 13 of the panel)"
+            );
+        }
+        let _ = writeln!(text);
+    }
+    Report::done(text)
+}
+
+/// `admin whatsapp official account add`: the account and how to set it up.
+#[must_use]
+pub fn account_added(engine: &MetaEngine) -> Report {
+    let name = escape(&engine.account_name);
+    Report::done(format!(
+        "Added the official account {name}. Nothing is set up yet. Start with its App ID:\n  arauto-hub admin whatsapp official --account {name} set --app-id <digits>\n"
+    ))
+}
+
+/// `admin whatsapp official account remove`.
+#[must_use]
+pub fn account_removed(name: &str) -> Report {
+    Report::done(format!(
+        "Removed the official account {}. Its keys and app secret are erased from Arauto; Meta keeps the portfolio, the app and the Messaging account.\n",
+        escape(name)
+    ))
 }

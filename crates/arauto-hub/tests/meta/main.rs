@@ -11,6 +11,8 @@
 //! Never Meta itself. The tests need `ARAUTO_TEST_DATABASE_URL`; without it they fail and say so.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod account_commands;
+mod accounts;
 mod setup;
 mod webhook;
 

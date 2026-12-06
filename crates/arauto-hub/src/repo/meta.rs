@@ -25,8 +25,8 @@ use crate::mark::Mark;
 use crate::meta::checks::Finding;
 use crate::meta::graph::GRAPH_VERSION;
 use crate::meta::ids::{
-    AccessKey, AppSecret, IdField, MetaDigest, MetaId, VERIFY_VALUE_VALIDITY_MS, VerifyValue,
-    WebhookHandle,
+    AccessKey, AccountName, AppSecret, IdField, MetaDigest, MetaId, VERIFY_VALUE_VALIDITY_MS,
+    VerifyValue, WebhookHandle,
 };
 use crate::meta::sentences::ResultKey;
 use crate::meta::setup::{Step, StepState};
@@ -37,6 +37,9 @@ use crate::vault::{EngineSecretKind, OrganizationKey, Vault, WhatsappField};
 pub struct MetaEngine {
     /// The row of `engine`.
     pub engine_id: Uuid,
+    /// The name of the account, unique in the organization (decision 0061). `main` for the
+    /// account an organization had before the second one.
+    pub account_name: String,
     /// The business portfolio id.
     pub business_id: Option<String>,
     /// The app id.
@@ -82,6 +85,7 @@ impl MetaEngine {
     pub(crate) fn blank() -> Self {
         Self {
             engine_id: Uuid::nil(),
+            account_name: crate::meta::ids::MAIN_ACCOUNT.to_owned(),
             business_id: None,
             app_id: None,
             messaging_account_id: None,
@@ -108,6 +112,7 @@ impl std::fmt::Debug for MetaEngine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("MetaEngine")
             .field("engine_id", &self.engine_id)
+            .field("account_name", &self.account_name)
             .field("business_id", &self.business_id)
             .field("app_id", &self.app_id)
             .field("messaging_account_id", &self.messaging_account_id)
@@ -218,7 +223,22 @@ pub fn open_app_secret(vault: &Vault, engine: Uuid, block: &[u8]) -> Result<AppS
         .map_err(|_| RepoError::Inconsistent("the app secret is not in its format"))
 }
 
-/// The official engine of `organization`, if there is one.
+/// The columns of a [`MetaEngine`], in the order of the struct.
+const COLUMNS: &str = "engine_id, account_name, business_id, app_id, messaging_account_id, \
+                       phone_number_id, api_version, access_key_enc, access_key_set_at, \
+                       access_key_ok_at, app_secret_enc, app_secret_set_at, app_secret_ok_at, \
+                       webhook_handle_enc, verify_until, verified_at, signed_event_at, \
+                       config_version, created_at, changed_at";
+
+/// Which account the paths of a single account serve: the one named `main`, else the oldest.
+const DEFAULT_ORDER: &str = "ORDER BY (account_name = 'main') DESC, created_at, engine_id LIMIT 1";
+
+/// The official account of `organization` that the single-account paths serve (the panel and the
+/// command without `--account`): the account named `main`, which is the only one of an
+/// organization that has one account; with several and no `main`, the oldest. Always the same
+/// one, so a screen that has no account to name never meets a different one on each read. Code
+/// that knows its account uses [`get_account`], and code that has a number uses the engine of
+/// the number, never this.
 ///
 /// # Errors
 /// [`RepoError::Database`] when the database refuses.
@@ -226,70 +246,152 @@ pub async fn get(
     pool: &PgPool,
     organization: ResolvedOrg,
 ) -> Result<Option<MetaEngine>, RepoError> {
-    Ok(sqlx::query_as(
-        "SELECT engine_id, business_id, app_id, messaging_account_id, phone_number_id, api_version, \
-                access_key_enc, access_key_set_at, access_key_ok_at, app_secret_enc, \
-                app_secret_set_at, app_secret_ok_at, webhook_handle_enc, verify_until, \
-                verified_at, signed_event_at, config_version, created_at, changed_at \
-         FROM engine_meta WHERE organization_id = $1",
-    )
-    .bind(organization.id())
-    .fetch_optional(pool)
-    .await?)
+    let statement =
+        format!("SELECT {COLUMNS} FROM engine_meta WHERE organization_id = $1 {DEFAULT_ORDER}");
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(statement))
+        .bind(organization.id())
+        .fetch_optional(pool)
+        .await?)
 }
 
+/// The official account `engine` of `organization`, if it is one of its accounts: what a number
+/// of that account uses for every call to Meta.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn get_account(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    engine: Uuid,
+) -> Result<Option<MetaEngine>, RepoError> {
+    let statement =
+        format!("SELECT {COLUMNS} FROM engine_meta WHERE organization_id = $1 AND engine_id = $2");
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(statement))
+        .bind(organization.id())
+        .bind(engine)
+        .fetch_optional(pool)
+        .await?)
+}
+
+/// The official account of `organization` named `name`, if there is one.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn by_name(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    name: &AccountName,
+) -> Result<Option<MetaEngine>, RepoError> {
+    let statement = format!(
+        "SELECT {COLUMNS} FROM engine_meta WHERE organization_id = $1 AND account_name = $2"
+    );
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(statement))
+        .bind(organization.id())
+        .bind(name.as_str())
+        .fetch_optional(pool)
+        .await?)
+}
+
+/// Every official account of `organization`: `main` first, then by age.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn list(pool: &PgPool, organization: ResolvedOrg) -> Result<Vec<MetaEngine>, RepoError> {
+    let statement = format!(
+        "SELECT {COLUMNS} FROM engine_meta WHERE organization_id = $1 \
+         ORDER BY (account_name = 'main') DESC, created_at, engine_id"
+    );
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(statement))
+        .bind(organization.id())
+        .fetch_all(pool)
+        .await?)
+}
+
+/// The account `engine` of `organization`, locked for the rest of the transaction.
 async fn locked_engine(
     connection: &mut PgConnection,
     organization: ResolvedOrg,
+    engine: Uuid,
 ) -> Result<Option<Uuid>, sqlx::Error> {
-    sqlx::query_scalar("SELECT engine_id FROM engine_meta WHERE organization_id = $1 FOR UPDATE")
+    sqlx::query_scalar(
+        "SELECT engine_id FROM engine_meta WHERE organization_id = $1 AND engine_id = $2 \
+         FOR UPDATE",
+    )
+    .bind(organization.id())
+    .bind(engine)
+    .fetch_optional(connection)
+    .await
+}
+
+/// The account the single-account paths serve (see [`get`]), locked for the rest of the
+/// transaction.
+async fn locked_default(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    let statement = format!(
+        "SELECT engine_id FROM engine_meta WHERE organization_id = $1 {DEFAULT_ORDER} FOR UPDATE"
+    );
+    sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
         .bind(organization.id())
         .fetch_optional(connection)
         .await
 }
 
-/// Creates the official engine inside `write` when the organization has none, and returns it.
-async fn ensure_in(
+/// Creates the official account `name` inside `write` and returns it; `None` when the
+/// organization already has an account of that name (nothing is written then).
+async fn create_in(
     write: &mut audit::SecurityWrite,
     organization: ResolvedOrg,
+    name: &AccountName,
     admin: &Admin,
     vault: &Vault,
     now: i64,
-) -> Result<Uuid, RepoError> {
-    if let Some(id) = locked_engine(write.connection(), organization).await? {
-        return Ok(id);
+) -> Result<Option<Uuid>, RepoError> {
+    // One name per organization: a second command at the same time waits for the first on the
+    // lock of the organization's accounts, then finds the name.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!(
+            "official-account:{}:{}",
+            organization.id().as_simple(),
+            name.as_str()
+        ))
+        .execute(write.connection())
+        .await?;
+    let taken: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM engine_meta WHERE organization_id = $1 \
+                        AND account_name = $2)",
+    )
+    .bind(organization.id())
+    .bind(name.as_str())
+    .fetch_one(write.connection())
+    .await?;
+    if taken {
+        return Ok(None);
     }
     let id = Uuid::new_v4();
     let handle = WebhookHandle::generate().map_err(|_| RepoError::Random)?;
     let sealed =
         vault.seal_engine_secret(id, EngineSecretKind::MetaWebhookHandle, handle.as_bytes())?;
-    // One per organization and kind: a second command at the same time waits for the first and
-    // then finds nothing to insert.
-    let inserted: Option<Uuid> = sqlx::query_scalar(
+    sqlx::query(
         "INSERT INTO engine (id, organization_id, kind, origin, config_version, created_at, \
                              changed_at) \
-         VALUES ($1, $2, 'meta_cloud', 'admin', 1, $3, $3) \
-         ON CONFLICT (organization_id, kind) DO NOTHING RETURNING id",
+         VALUES ($1, $2, 'meta_cloud', 'admin', 1, $3, $3)",
     )
     .bind(id)
     .bind(organization.id())
     .bind(now)
-    .fetch_optional(write.connection())
+    .execute(write.connection())
     .await?;
-    let Some(id) = inserted else {
-        return locked_engine(write.connection(), organization)
-            .await?
-            .ok_or(RepoError::Inconsistent(
-                "an official engine without its row",
-            ));
-    };
     sqlx::query(
-        "INSERT INTO engine_meta (engine_id, organization_id, api_version, webhook_handle_enc, \
-                                  webhook_handle_digest, config_version, created_at, changed_at) \
-         VALUES ($1, $2, $3, $4, $5, 1, $6, $6)",
+        "INSERT INTO engine_meta (engine_id, organization_id, account_name, api_version, \
+                                  webhook_handle_enc, webhook_handle_digest, config_version, \
+                                  created_at, changed_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, 1, $7, $7)",
     )
     .bind(id)
     .bind(organization.id())
+    .bind(name.as_str())
     .bind(GRAPH_VERSION)
     .bind(sealed)
     .bind(handle.digest().as_bytes().as_slice())
@@ -309,7 +411,56 @@ async fn ensure_in(
                 ),
         )
         .await?;
-    Ok(id)
+    Ok(Some(id))
+}
+
+/// Creates the official account `name` of `organization`, explicitly: an account is never born
+/// as a side effect of pasting a value. One security write. `None` when the organization already
+/// has an account of that name.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+pub async fn create_account(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    vault: &Vault,
+    name: &AccountName,
+    now: i64,
+) -> Result<Option<MetaEngine>, RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    let Some(id) = create_in(&mut write, organization, name, admin, vault, now).await? else {
+        write.rollback().await?;
+        return Ok(None);
+    };
+    write.commit().await?;
+    get_account(pool, organization, id).await
+}
+
+/// The account the single-account paths serve inside `write`, created as `main` when the
+/// organization has none.
+async fn ensure_in(
+    write: &mut audit::SecurityWrite,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    vault: &Vault,
+    now: i64,
+) -> Result<Uuid, RepoError> {
+    if let Some(id) = locked_default(write.connection(), organization).await? {
+        return Ok(id);
+    }
+    if let Some(id) =
+        create_in(write, organization, &AccountName::main(), admin, vault, now).await?
+    {
+        return Ok(id);
+    }
+    // `main` was created by a command at the same time: this one finds it.
+    locked_default(write.connection(), organization)
+        .await?
+        .ok_or(RepoError::Inconsistent(
+            "an official account without its row",
+        ))
 }
 
 /// The steps a changed value takes back: what was observed with the old one.
@@ -377,7 +528,9 @@ pub struct IdsSet {
     pub changed: Vec<IdField>,
 }
 
-/// Saves the ids the admin pasted, creating the official engine when there is none.
+/// Saves the ids the admin pasted into the account the single-account paths serve (see [`get`]),
+/// creating the account `main` when there is none. An id another account holds is refused by the
+/// database ([`RepoError::Database`]); [`set_ids_of`] says it in words.
 ///
 /// # Errors
 /// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
@@ -392,6 +545,103 @@ pub async fn set_ids(
 ) -> Result<IdsSet, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
     let engine = ensure_in(&mut write, organization, admin, vault, now).await?;
+    let set = write_ids(&mut write, organization, engine, admin, edit, now).await?;
+    write.commit().await?;
+    Ok(set)
+}
+
+/// What [`set_ids_of`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IdsOutcome {
+    /// Saved.
+    Set(IdsSet),
+    /// The organization has no account with that engine.
+    NoAccount,
+    /// Another account already holds that id (a portfolio, an app or a Messaging account is never
+    /// shared between accounts of the hub; the phone number id of the test number is never shared
+    /// between accounts of the organization). Nothing is written.
+    Taken(IdField),
+}
+
+/// Saves the ids the admin pasted into the account `engine`, which must exist.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+pub async fn set_ids_of(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    admin: &Admin,
+    edit: &IdsEdit,
+    now: i64,
+) -> Result<IdsOutcome, RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    if locked_engine(write.connection(), organization, engine)
+        .await?
+        .is_none()
+    {
+        write.rollback().await?;
+        return Ok(IdsOutcome::NoAccount);
+    }
+    // The three ids of a business are Meta's, global: held once in the whole hub. The test number's
+    // phone number id is held once in the organization.
+    for (field, column, value, in_organization) in [
+        (
+            IdField::Portfolio,
+            "business_id",
+            edit.portfolio.as_ref(),
+            false,
+        ),
+        (IdField::App, "app_id", edit.app.as_ref(), false),
+        (
+            IdField::MessagingAccount,
+            "messaging_account_id",
+            edit.account.as_ref(),
+            false,
+        ),
+        (
+            IdField::PhoneNumber,
+            "phone_number_id",
+            edit.phone_number.as_ref(),
+            true,
+        ),
+    ] {
+        let Some(value) = value else { continue };
+        let scope = if in_organization {
+            " AND organization_id = $3"
+        } else {
+            ""
+        };
+        let statement = format!(
+            "SELECT EXISTS (SELECT 1 FROM engine_meta WHERE {column} = $1 AND engine_id <> $2{scope})"
+        );
+        let mut query = sqlx::query_scalar(sqlx::AssertSqlSafe(statement))
+            .bind(value.as_str())
+            .bind(engine);
+        if in_organization {
+            query = query.bind(organization.id());
+        }
+        let taken: bool = query.fetch_one(write.connection()).await?;
+        if taken {
+            write.rollback().await?;
+            return Ok(IdsOutcome::Taken(field));
+        }
+    }
+    let set = write_ids(&mut write, organization, engine, admin, edit, now).await?;
+    write.commit().await?;
+    Ok(IdsOutcome::Set(set))
+}
+
+/// Writes the ids into the account `engine`, locked by the caller, inside `write`.
+async fn write_ids(
+    write: &mut audit::SecurityWrite,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    admin: &Admin,
+    edit: &IdsEdit,
+    now: i64,
+) -> Result<IdsSet, RepoError> {
     type Ids = (
         Option<String>,
         Option<String>,
@@ -433,7 +683,6 @@ pub async fn set_ids(
     }
     if changed.is_empty() {
         // A new engine is still a write worth keeping.
-        write.commit().await?;
         return Ok(IdsSet { engine, changed });
     }
     sqlx::query(
@@ -485,7 +734,6 @@ pub async fn set_ids(
                 ),
         )
         .await?;
-    write.commit().await?;
     Ok(IdsSet { engine, changed })
 }
 
@@ -498,8 +746,9 @@ pub enum MetaSecret<'a> {
     AppSecret(&'a AppSecret),
 }
 
-/// Seals and stores a secret the admin pasted, creating the official engine when there is none.
-/// It replaces the one before; what was observed with it is taken back.
+/// Seals and stores a secret the admin pasted into the account the single-account paths serve
+/// (see [`get`]), creating the account `main` when there is none. It replaces the one before;
+/// what was observed with it is taken back.
 ///
 /// # Errors
 /// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
@@ -514,6 +763,49 @@ pub async fn set_secret(
 ) -> Result<Uuid, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
     let engine = ensure_in(&mut write, organization, admin, vault, now).await?;
+    write_secret(&mut write, organization, engine, admin, vault, secret, now).await?;
+    write.commit().await?;
+    Ok(engine)
+}
+
+/// Seals and stores a secret the admin pasted into the account `engine`, which must exist: `false`
+/// when it does not. The secret is sealed for that account alone.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+#[allow(clippy::too_many_arguments)]
+pub async fn set_secret_of(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    admin: &Admin,
+    vault: &Vault,
+    secret: MetaSecret<'_>,
+    now: i64,
+) -> Result<bool, RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    if locked_engine(write.connection(), organization, engine)
+        .await?
+        .is_none()
+    {
+        write.rollback().await?;
+        return Ok(false);
+    }
+    write_secret(&mut write, organization, engine, admin, vault, secret, now).await?;
+    write.commit().await?;
+    Ok(true)
+}
+
+async fn write_secret(
+    write: &mut audit::SecurityWrite,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    admin: &Admin,
+    vault: &Vault,
+    secret: MetaSecret<'_>,
+    now: i64,
+) -> Result<(), RepoError> {
     let (statement, sealed, action, steps): (&str, Vec<u8>, Action, &[Step]) = match secret {
         MetaSecret::AccessKey(key) => (
             "UPDATE engine_meta SET access_key_enc = $3, access_key_set_at = $4, \
@@ -557,8 +849,7 @@ pub async fn set_secret(
                 .about(TargetKind::Engine, engine),
         )
         .await?;
-    write.commit().await?;
-    Ok(engine)
+    Ok(())
 }
 
 /// What [`issue_verify_value`] gives: the value, to show once, and until when it is accepted.
@@ -570,8 +861,8 @@ pub struct Issued {
     pub until: i64,
 }
 
-/// Draws a new verify value for Meta's webhook: the one before stops being accepted. `None`
-/// when there is no official engine yet.
+/// Draws a new verify value for the webhook of the account the single-account paths serve (see
+/// [`get`]): the one before stops being accepted. `None` when there is no official account yet.
 ///
 /// # Errors
 /// [`RepoError::Random`] when the generator fails; [`RepoError::Database`].
@@ -581,14 +872,34 @@ pub async fn issue_verify_value(
     admin: &Admin,
     now: i64,
 ) -> Result<Option<Issued>, RepoError> {
+    let Some(engine) = get(pool, organization).await? else {
+        return Ok(None);
+    };
+    issue_verify_value_for(pool, organization, engine.engine_id, admin, now).await
+}
+
+/// Draws a new verify value for Meta's webhook of the account `engine`, and only of it: the value
+/// before stops being accepted there, and no other account is touched. `None` when the
+/// organization has no such account.
+///
+/// # Errors
+/// [`RepoError::Random`] when the generator fails; [`RepoError::Database`].
+pub async fn issue_verify_value_for(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    admin: &Admin,
+    now: i64,
+) -> Result<Option<Issued>, RepoError> {
     let value = VerifyValue::generate().map_err(|_| RepoError::Random)?;
     let until = now.saturating_add(VERIFY_VALUE_VALIDITY_MS);
     let mut transaction = pool.begin().await?;
     let engine: Option<Uuid> = sqlx::query_scalar(
-        "UPDATE engine_meta SET verify_digest = $2, verify_until = $3 \
-         WHERE organization_id = $1 RETURNING engine_id",
+        "UPDATE engine_meta SET verify_digest = $3, verify_until = $4 \
+         WHERE organization_id = $1 AND engine_id = $2 RETURNING engine_id",
     )
     .bind(organization.id())
+    .bind(engine)
     .bind(value.digest().as_bytes().as_slice())
     .bind(until)
     .fetch_optional(&mut *transaction)
@@ -673,6 +984,47 @@ async fn upsert_step(
     .execute(connection)
     .await?;
     Ok(())
+}
+
+/// Raises the alert "Meta refused the keys of the account" for the account named
+/// `account_name`, unless one about it is still unseen. `true` when it was raised. Nothing of the
+/// key goes in it: the name of the account and the code of the refusal.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn keys_refused_alert(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    account_name: &str,
+    now: i64,
+) -> Result<bool, RepoError> {
+    use super::alert::{AlertDetails, AlertKind, NewAlert, raise, unseen_about_account};
+    let mut connection = pool.acquire().await?;
+    if unseen_about_account(
+        &mut connection,
+        organization,
+        AlertKind::OfficialKeysRefused,
+        account_name,
+    )
+    .await?
+    {
+        return Ok(false);
+    }
+    raise(
+        &mut connection,
+        organization,
+        now,
+        &NewAlert {
+            kind: AlertKind::OfficialKeysRefused,
+            hermes: None,
+            device: None,
+            details: AlertDetails::new()
+                .account(account_name)
+                .word("code", "AR-702"),
+        },
+    )
+    .await?;
+    Ok(true)
 }
 
 /// Records what the checks found. A finding that could not judge is written only over a step
@@ -763,7 +1115,8 @@ pub enum TickOutcome {
     NoEngine,
 }
 
-/// Ticks a step the hub cannot observe, as done by the admin.
+/// Ticks a step the hub cannot observe, as done by the admin, in the account the single-account
+/// paths serve (see [`get`]).
 ///
 /// # Errors
 /// [`RepoError::Database`] when the database refuses.
@@ -777,8 +1130,29 @@ pub async fn tick(
     if !step.tickable() {
         return Ok(TickOutcome::Observed);
     }
+    let Some(engine) = get(pool, organization).await? else {
+        return Ok(TickOutcome::NoEngine);
+    };
+    tick_of(pool, organization, engine.engine_id, admin, step, now).await
+}
+
+/// Ticks a step the hub cannot observe, as done by the admin, in the account `engine`.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn tick_of(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    admin: &Admin,
+    step: Step,
+    now: i64,
+) -> Result<TickOutcome, RepoError> {
+    if !step.tickable() {
+        return Ok(TickOutcome::Observed);
+    }
     let mut transaction = pool.begin().await?;
-    let Some(engine) = locked_engine(&mut transaction, organization).await? else {
+    let Some(engine) = locked_engine(&mut transaction, organization, engine).await? else {
         transaction.rollback().await?;
         return Ok(TickOutcome::NoEngine);
     };

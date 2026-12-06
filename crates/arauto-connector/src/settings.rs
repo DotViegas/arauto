@@ -58,6 +58,9 @@ pub struct Settings {
     pub(crate) await_retry_ms: i64,
     /// The waits of `await-reply` that this process holds: one for the whole process.
     pub(crate) waiters: std::sync::Arc<crate::waiters::Waiters>,
+    /// The approved replies mode of this process (decision 0060): read from the folder when the
+    /// connector starts; off until then.
+    pub(crate) approved: std::sync::Arc<crate::approved::Approved>,
     #[cfg(feature = "testing")]
     pub(crate) testing: crate::testing::Testing,
 }
@@ -90,6 +93,7 @@ impl Default for Settings {
             await_grace_ms: 600 * SECOND_MS,
             await_retry_ms: 5 * SECOND_MS,
             waiters: std::sync::Arc::default(),
+            approved: std::sync::Arc::default(),
             #[cfg(feature = "testing")]
             testing: crate::testing::Testing::default(),
         }
@@ -109,6 +113,15 @@ impl Settings {
     #[must_use]
     pub fn waking(mut self, target: Option<crate::wake::WakeTarget>) -> Self {
         self.waker = std::sync::Arc::new(crate::wake::Waker::new(target));
+        self
+    }
+}
+
+impl Settings {
+    /// These settings, with the approved replies mode read from the folder `home`. Blocking.
+    #[must_use]
+    pub(crate) fn with_approved_from(mut self, home: &crate::home::Home) -> Self {
+        self.approved = std::sync::Arc::new(crate::approved::Approved::load(home));
         self
     }
 }

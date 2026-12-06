@@ -1439,3 +1439,199 @@ async fn migration_0030_keeps_every_row_and_adds_what_is_off() {
             .is_err()
     );
 }
+
+// ------------------------------------------------------------------ migration 0031
+
+const META_ENGINE: &str = "'00000000-0000-0000-0000-00000000000a'";
+const META_ENGINE_2: &str = "'00000000-0000-0000-0000-00000000000b'";
+const WAHA_ENGINE_2: &str = "'00000000-0000-0000-0000-00000000000c'";
+
+/// An `engine` row of the official kind, and its `engine_meta` row with the ids given (`NULL` for
+/// one not set) and the name given (`None` before the migration, which has no such column).
+fn official_account(
+    engine: &str,
+    ids: (&str, &str, &str),
+    name: Option<&str>,
+    handle: u8,
+) -> [String; 2] {
+    let (name_column, name_value) = match name {
+        Some(name) => (", account_name", format!(", '{name}'")),
+        None => ("", String::new()),
+    };
+    [
+        format!(
+            "INSERT INTO engine (id, organization_id, kind, origin, config_version, created_at, \
+             changed_at) VALUES ({engine}, {ORG}, 'meta_cloud', 'admin', 1, 1, 1)"
+        ),
+        format!(
+            "INSERT INTO engine_meta (engine_id, organization_id, business_id, app_id, \
+             messaging_account_id, api_version, webhook_handle_enc, webhook_handle_digest, \
+             config_version, created_at, changed_at{name_column}) VALUES ({engine}, {ORG}, {}, \
+             {}, {}, 'v27.0', '\\x00', decode(repeat('{handle:02x}', 32), 'hex'), 1, 1, 1\
+             {name_value})",
+            ids.0, ids.1, ids.2
+        ),
+    ]
+}
+
+async fn run(pool: &PgPool, statements: &[String]) -> Result<(), sqlx::Error> {
+    for statement in statements {
+        sqlx::query(AssertSqlSafe(statement.clone()))
+            .execute(pool)
+            .await?;
+    }
+    Ok(())
+}
+
+/// The upgrade names the account a hub has `main`, keeps every row, still allows one WAHA engine
+/// per organization, and allows more than one official account whose name and ids differ.
+#[tokio::test]
+async fn migration_0031_names_the_account_main_and_allows_more_than_one() {
+    let db = TestDb::empty().await;
+    db::migrate_new_database(&db.pool, &program_up_to(30))
+        .await
+        .unwrap();
+    run(
+        &db.pool,
+        &[
+            format!(
+                "INSERT INTO organization (id, name, state, key_enc, created_at) \
+                 VALUES ({ORG}, 'o', 'active', '\\x00', 1)"
+            ),
+            format!(
+                "INSERT INTO engine (id, organization_id, kind, address, events_url, \
+                 events_secret_enc, config_version, created_at, changed_at) VALUES ({ENGINE}, \
+                 {ORG}, 'waha', 'http://engine.example', 'http://hub.example', '\\x00', 1, 1, 1)"
+            ),
+        ],
+    )
+    .await
+    .unwrap();
+    run(
+        &db.pool,
+        &official_account(META_ENGINE, ("'111'", "'222'", "'333'"), None, 0x11),
+    )
+    .await
+    .unwrap();
+    // Before: a second official engine is refused (one per organization and kind).
+    assert!(
+        run(
+            &db.pool,
+            &official_account(META_ENGINE_2, ("NULL", "NULL", "NULL"), None, 0x12)
+        )
+        .await
+        .is_err()
+    );
+    let engines = rows_of(&db.pool, "engine", &[]).await;
+    let before = rows_of(&db.pool, "engine_meta", &[]).await;
+
+    let applied = db::migrate_existing_database(
+        &db.pool,
+        &program_up_to(31),
+        BackupConfirmed::i_have_a_backup(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(applied, [31]);
+
+    // Every row stays; the one account a hub had is `main`.
+    assert_eq!(rows_of(&db.pool, "engine", &[]).await, engines);
+    assert_eq!(
+        rows_of(&db.pool, "engine_meta", &["account_name"]).await,
+        before
+    );
+    let names: Vec<String> = sqlx::query_scalar("SELECT account_name FROM engine_meta")
+        .fetch_all(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(names, ["main"]);
+
+    // WAHA keeps one per organization.
+    assert!(
+        run(
+            &db.pool,
+            &[format!(
+                "INSERT INTO engine (id, organization_id, kind, address, events_url, \
+                 events_secret_enc, config_version, created_at, changed_at) VALUES \
+                 ({WAHA_ENGINE_2}, {ORG}, 'waha', 'http://other.example', 'http://hub.example', \
+                 '\\x00', 1, 1, 1)"
+            )]
+        )
+        .await
+        .is_err(),
+        "a second WAHA engine"
+    );
+
+    // A second official account is accepted, with a name of its own and ids of its own, or none.
+    run(
+        &db.pool,
+        &official_account(
+            META_ENGINE_2,
+            ("'411'", "'422'", "'433'"),
+            Some("branch"),
+            0x12,
+        ),
+    )
+    .await
+    .unwrap();
+    let third = "'00000000-0000-0000-0000-00000000000d'";
+    let fourth = "'00000000-0000-0000-0000-00000000000e'";
+    run(
+        &db.pool,
+        &official_account(third, ("NULL", "NULL", "NULL"), Some("third"), 0x13),
+    )
+    .await
+    .unwrap();
+    // Not set is not a value: two accounts with nothing set are fine.
+    run(
+        &db.pool,
+        &official_account(fourth, ("NULL", "NULL", "NULL"), Some("fourth"), 0x14),
+    )
+    .await
+    .unwrap();
+
+    // Refused: the same name, a bad name, the same portfolio, app or Messaging account.
+    let fifth = "'00000000-0000-0000-0000-00000000000f'";
+    let refused = [
+        ("branch", ("NULL", "NULL", "NULL")),
+        ("Bad", ("NULL", "NULL", "NULL")),
+        ("-bad", ("NULL", "NULL", "NULL")),
+        ("", ("NULL", "NULL", "NULL")),
+        ("has space", ("NULL", "NULL", "NULL")),
+        (&"a".repeat(33), ("NULL", "NULL", "NULL")),
+        ("same-portfolio", ("'411'", "NULL", "NULL")),
+        ("same-app", ("NULL", "'422'", "NULL")),
+        ("same-messaging", ("NULL", "NULL", "'433'")),
+        ("first-portfolio", ("'111'", "NULL", "NULL")),
+    ];
+    for (name, ids) in refused {
+        let mut transaction = db.pool.begin().await.unwrap();
+        let mut failed = false;
+        for statement in official_account(fifth, ids, Some(name), 0x15) {
+            if sqlx::query(AssertSqlSafe(statement))
+                .execute(&mut *transaction)
+                .await
+                .is_err()
+            {
+                failed = true;
+                break;
+            }
+        }
+        assert!(failed, "{name:?} {ids:?}");
+        drop(transaction);
+    }
+    // The name is not optional.
+    assert!(
+        sqlx::query(AssertSqlSafe(format!(
+            "UPDATE engine_meta SET account_name = NULL WHERE engine_id = {META_ENGINE_2}"
+        )))
+        .execute(&db.pool)
+        .await
+        .is_err()
+    );
+    let total: i64 = sqlx::query_scalar("SELECT count(*) FROM engine_meta")
+        .fetch_one(&db.pool)
+        .await
+        .unwrap();
+    assert_eq!(total, 4);
+}

@@ -112,7 +112,7 @@ impl StoreError {
 
 /// Reads at most `cap` bytes of `path`, into a buffer that is wiped when dropped. `None` when
 /// the file does not exist; `Err(true)` when it holds more than `cap` bytes.
-fn read_capped(path: &Path, cap: usize) -> Result<Option<Zeroizing<Vec<u8>>>, CapError> {
+pub(crate) fn read_capped(path: &Path, cap: usize) -> Result<Option<Zeroizing<Vec<u8>>>, CapError> {
     let file = match fs::File::open(path) {
         Ok(file) => file,
         Err(cause) if cause.kind() == io::ErrorKind::NotFound => return Ok(None),
@@ -129,7 +129,7 @@ fn read_capped(path: &Path, cap: usize) -> Result<Option<Zeroizing<Vec<u8>>>, Ca
     Ok(Some(bytes))
 }
 
-enum CapError {
+pub(crate) enum CapError {
     Io(io::Error),
     TooLong,
 }
@@ -628,6 +628,7 @@ pub(crate) fn remove_everything(home: &Home) -> Result<(), StoreError> {
     remove_file(&home.state_file())?;
     remove_file(&home.wakes_file())?;
     remove_file(&home.woken_runs_file())?;
+    remove_file(&home.silence_file())?;
     clean_leftovers(home)
 }
 

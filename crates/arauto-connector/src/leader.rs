@@ -313,6 +313,39 @@ fn with_connector_fields(
     }
 }
 
+/// What `arauto_status` says of the approved replies mode (decision 0060), when it is not off:
+/// `approved_replies` (`on`, `invalid`, or `silence_unreadable` when the mode is on and
+/// `silence.json` cannot be read) and `approved_replies_text`, a fixed sentence. Any
+/// value the hub sent under these names is removed first; with the mode off nothing is added.
+/// The sentence carries nothing of the file.
+fn with_approved_fields(
+    outcome: CallOutcome,
+    status: Option<(&'static str, &'static str)>,
+) -> CallOutcome {
+    match outcome {
+        CallOutcome::Ok(payload) => {
+            let mut map = payload.into_map();
+            map.remove("approved_replies");
+            map.remove("approved_replies_text");
+            if let Some((state, text)) = status {
+                map.insert("approved_replies".to_owned(), Value::from(state));
+                map.insert("approved_replies_text".to_owned(), Value::from(text));
+            }
+            CallOutcome::Ok(Payload::new(map))
+        }
+        refused @ CallOutcome::Refused { .. } => refused,
+    }
+}
+
+/// The hub, as the approved replies mode calls it.
+struct HubOf<'a>(&'a Shared);
+
+impl crate::approved::Hub for HubOf<'_> {
+    async fn forward(&self, tool: ToolName, args: Payload) -> CallOutcome {
+        self.0.call_hub(tool, args).await
+    }
+}
+
 /// The answer of `hermes_send_message`, with the field that tells the asking Hermes how to wait
 /// for the reply (`crate::reply`, decision 0048). It is built only when the thread the hub
 /// sent parses as a UUID, and is printed hyphenated; any value the hub sent under the name of
@@ -389,8 +422,35 @@ fn always() -> Vec<ToolName> {
 }
 
 impl Shared {
-    /// A call, through the session of the device in use.
+    /// A call, through the session of the device in use. In the approved replies mode
+    /// (decision 0060) a hidden tool is refused here, before anything leaves, and one of the
+    /// three tools of the connector is turned into calls of tools the hub knows: its own name
+    /// never goes to the hub.
     pub(crate) async fn call(&self, tool: ToolName, args: Payload) -> CallOutcome {
+        let approved = &self.settings.approved;
+        let name = tool.as_str();
+        if crate::approved::local_spec(name).is_some() {
+            // Like the other WhatsApp tools, the three answer only when the hub released the
+            // sending of text to this Hermes: before the approval and without access, nothing.
+            let released = crate::approved::local_released(&self.tools.borrow());
+            return match approved.mode() {
+                crate::approved::Mode::On(_) if released => {
+                    approved.local(name, args.as_map(), &HubOf(self)).await
+                }
+                crate::approved::Mode::On(_) => refused(ErrorCode::Ar701),
+                _ => refused(ErrorCode::Ar711),
+            };
+        }
+        if let Some(spec) = arauto_protocol::tools::find(name)
+            && approved.mode().hides(spec)
+        {
+            return refused(ErrorCode::Ar701);
+        }
+        self.call_hub(tool, args).await
+    }
+
+    /// A call of a tool the hub knows, with what the connector adds to some answers.
+    async fn call_hub(&self, tool: ToolName, args: Payload) -> CallOutcome {
         let live = self.live.borrow().clone();
         let name = tool.as_str().to_owned();
         let outcome = match live {
@@ -405,7 +465,10 @@ impl Shared {
                         .await
                         .unwrap_or(crate::toolsets::RunTools::NotChecked)
                 };
-                with_connector_fields(outcome, self.settings.waker.can_wake(), run_tools)
+                let outcome =
+                    with_connector_fields(outcome, self.settings.waker.can_wake(), run_tools);
+                let status = self.settings.approved.status().await;
+                with_approved_fields(outcome, status)
             }
             HERMES_SEND_MESSAGE => with_reply_field(outcome),
             WHATSAPP_READ_CHAT | WHATSAPP_LIST_CHATS => with_error_texts(outcome),

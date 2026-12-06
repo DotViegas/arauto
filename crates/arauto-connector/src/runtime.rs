@@ -95,6 +95,18 @@ impl Connector {
                     })
                 })??;
         }
+        // The approved replies mode is read once, here: a change of the file takes effect when
+        // the connector starts again.
+        let settings = {
+            let home = home.clone();
+            tokio::task::spawn_blocking(move || settings.with_approved_from(&home))
+                .await
+                .map_err(|_| {
+                    StartError::Folder(arauto_platform::FsError::NotAFilePath {
+                        path: std::path::PathBuf::new(),
+                    })
+                })?
+        };
         let inner = Arc::new(Inner {
             home,
             settings: Arc::new(settings),
@@ -137,6 +149,11 @@ impl Connector {
             Now::Relay(relay) => relay.call(tool, args).await,
             Now::Deciding => refused(ErrorCode::Ar203),
         }
+    }
+
+    /// The approved replies mode of this process.
+    pub(crate) fn approved(&self) -> Arc<crate::approved::Approved> {
+        Arc::clone(&self.inner.settings.approved)
     }
 
     /// The released tools: of the session, or of the last session, or the one that is always

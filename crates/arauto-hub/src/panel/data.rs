@@ -289,6 +289,22 @@ fn notice(lang: Lang, alert: &Alert, aliases: &HashMap<String, String>) -> Notic
                 k("Meta restricted an official number or its account: it cannot send until Meta lifts it. See the alerts of the account in Meta's Business settings."),
             ),
         ),
+        AlertKind::OfficialKeysRefused if alert.details.get("account").is_some() => {
+            let account = alert
+                .details
+                .get("account")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            (
+                true,
+                k("Meta keys"),
+                text::fill(
+                    lang,
+                    k("Meta refused the keys of the account {account} (mission 4)."),
+                    &[("account", account)],
+                ),
+            )
+        }
         AlertKind::OfficialKeysRefused => (
             true,
             k("Meta keys"),
@@ -1069,8 +1085,13 @@ pub(super) async fn numbers(
                 text: format!("{version} · {answered}"),
             }
         });
-    let official = super::official::line_of(hub, organization).await?;
+    let official = super::official::accounts_of(hub, organization).await?;
     let roles = role_cells(hub, organization).await?;
+    let accounts: HashMap<Uuid, String> = repo::meta::list(hub.pool(), organization)
+        .await?
+        .into_iter()
+        .map(|engine| (engine.engine_id, engine.account_name))
+        .collect();
     let seen: HashMap<Uuid, repo::number::OfficialRead> =
         repo::number::official_reads(hub.pool(), organization)
             .await?
@@ -1095,8 +1116,13 @@ pub(super) async fn numbers(
                 .then(|| official_explain(number.state))
                 .flatten()
                 .map(|key| text::fill(lang, key, &[("alias", alias)]));
+            let account = number
+                .is_official()
+                .then(|| accounts.get(&number.engine_id).cloned())
+                .flatten();
             NumberRow {
                 official: number.is_official(),
+                account,
                 sub,
                 explain,
                 alias: alias.to_owned(),
@@ -1109,7 +1135,7 @@ pub(super) async fn numbers(
                     .map(|access| access.hermes.as_str().to_owned())
                     .collect(),
                 last_message: ago(lang, now, number.last_message_at),
-                actions: line_actions(hub, organization, session, number, official.is_some()),
+                actions: line_actions(hub, organization, session, number, !official.is_empty()),
                 tags: tags
                     .iter()
                     .filter(|tag| tag.number == number.id)

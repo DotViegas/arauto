@@ -798,15 +798,28 @@ pub enum OfficialOutcome {
     OrderNumber(String),
 }
 
+/// The official account a number is added or moved to, when it has its access key: `engine` when
+/// given, else the account the single-account paths serve ([`super::meta::get`]).
+/// The row of the account is locked for share until the write ends, so the removal of the
+/// account (`FOR UPDATE` on the same row) and the adding of a number to it wait for each other:
+/// the one that comes second finds the other's result ([`OfficialOutcome::NoEngine`] for the
+/// adding, the count of numbers for the removal), never a database error from the foreign key.
 async fn official_engine(
     connection: &mut PgConnection,
     organization: ResolvedOrg,
+    engine: Option<Uuid>,
 ) -> Result<Option<Uuid>, RepoError> {
     Ok(sqlx::query_scalar(
-        "SELECT e.id FROM engine e JOIN engine_meta m ON m.engine_id = e.id \
-         WHERE e.organization_id = $1 AND e.kind = 'meta_cloud' AND m.access_key_enc IS NOT NULL",
+        "SELECT d.id FROM (SELECT e.id, m.access_key_enc FROM engine e \
+                           JOIN engine_meta m ON m.engine_id = e.id \
+                           WHERE e.organization_id = $1 AND e.kind = 'meta_cloud' \
+                             AND ($2::uuid IS NULL OR e.id = $2) \
+                           ORDER BY (m.account_name = 'main') DESC, e.created_at, e.id \
+                           LIMIT 1 FOR SHARE OF m) d \
+         WHERE d.access_key_enc IS NOT NULL",
     )
     .bind(organization.id())
+    .bind(engine)
     .fetch_optional(&mut *connection)
     .await?)
 }
@@ -882,7 +895,9 @@ pub async fn lock_phone_number_id(
 }
 
 /// Adds a number of the official engine (decision 0057): its alias, its telephone and the phone
-/// number id Meta gave it, unpaired until Meta registers it. One security write.
+/// number id Meta gave it, unpaired until Meta registers it. One security write. It goes to the
+/// account the single-account paths serve (see [`super::meta::get`]); [`add_official_to`] names
+/// the account.
 ///
 /// # Errors
 /// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
@@ -898,8 +913,70 @@ pub async fn add_official(
     phone_number_id: &str,
     now: i64,
 ) -> Result<OfficialOutcome, RepoError> {
+    add_official_in(
+        pool,
+        mark,
+        organization,
+        admin,
+        key,
+        alias,
+        phone,
+        phone_number_id,
+        None,
+        now,
+    )
+    .await
+}
+
+/// [`add_official`] to the official account `engine`: the number uses that account's keys and no
+/// other's. [`OfficialOutcome::NoEngine`] when the organization has no such account or it has no
+/// access key yet.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+#[allow(clippy::too_many_arguments)]
+pub async fn add_official_to(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    key: &OrganizationKey,
+    alias: &NumberAlias,
+    phone: &Phone,
+    phone_number_id: &str,
+    engine: Uuid,
+    now: i64,
+) -> Result<OfficialOutcome, RepoError> {
+    add_official_in(
+        pool,
+        mark,
+        organization,
+        admin,
+        key,
+        alias,
+        phone,
+        phone_number_id,
+        Some(engine),
+        now,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn add_official_in(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    key: &OrganizationKey,
+    alias: &NumberAlias,
+    phone: &Phone,
+    phone_number_id: &str,
+    engine: Option<Uuid>,
+    now: i64,
+) -> Result<OfficialOutcome, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
-    let Some(engine) = official_engine(write.connection(), organization).await? else {
+    let Some(engine) = official_engine(write.connection(), organization, engine).await? else {
         write.rollback().await?;
         return Ok(OfficialOutcome::NoEngine);
     };
@@ -1017,7 +1094,9 @@ pub async fn registered(
 /// phone number id and loses its session of WAHA; it is unpaired until Meta registers it. The
 /// records of who gives a Hermes orders (decision 0051) that name its telephone go in the same
 /// write (decision 6 of the user); the caller runs it only after Meta registered the number.
-/// Returns the session of WAHA it had, for the caller to stop.
+/// Returns the session of WAHA it had, for the caller to stop. The number goes to the account the
+/// single-account paths serve (see [`super::meta::get`]); [`move_to_official_of`] names the
+/// account.
 ///
 /// # Errors
 /// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
@@ -1031,8 +1110,62 @@ pub async fn move_to_official(
     phone_number_id: &str,
     now: i64,
 ) -> Result<(OfficialOutcome, Option<SessionName>), RepoError> {
+    move_to_official_in(
+        pool,
+        mark,
+        organization,
+        admin,
+        alias,
+        phone_number_id,
+        None,
+        now,
+    )
+    .await
+}
+
+/// [`move_to_official`] to the official account `engine`: the number then uses that account's
+/// keys and no other's. [`OfficialOutcome::NoEngine`] when the organization has no such account
+/// or it has no access key yet.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+#[allow(clippy::too_many_arguments)]
+pub async fn move_to_official_of(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    alias: &NumberAlias,
+    phone_number_id: &str,
+    engine: Uuid,
+    now: i64,
+) -> Result<(OfficialOutcome, Option<SessionName>), RepoError> {
+    move_to_official_in(
+        pool,
+        mark,
+        organization,
+        admin,
+        alias,
+        phone_number_id,
+        Some(engine),
+        now,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn move_to_official_in(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    alias: &NumberAlias,
+    phone_number_id: &str,
+    engine: Option<Uuid>,
+    now: i64,
+) -> Result<(OfficialOutcome, Option<SessionName>), RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
-    let Some(engine) = official_engine(write.connection(), organization).await? else {
+    let Some(engine) = official_engine(write.connection(), organization, engine).await? else {
         write.rollback().await?;
         return Ok((OfficialOutcome::NoEngine, None));
     };
@@ -1246,18 +1379,24 @@ pub async fn official_reads(
         .collect())
 }
 
-/// The official numbers of the organization that are not removed.
+/// The official numbers of the account `engine` that are not removed: what supervision reads
+/// with that account's key.
 ///
 /// # Errors
 /// [`RepoError::Database`] when the database refuses.
-pub async fn official(pool: &PgPool, organization: ResolvedOrg) -> Result<Vec<Number>, RepoError> {
+pub async fn official_of(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    engine: Uuid,
+) -> Result<Vec<Number>, RepoError> {
     let rows: Vec<Row> = sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
-        " FROM number WHERE organization_id = $1 AND phone_number_id IS NOT NULL \
-          AND removed_at IS NULL ORDER BY created_at"
+        " FROM number WHERE organization_id = $1 AND engine_id = $2 \
+          AND phone_number_id IS NOT NULL AND removed_at IS NULL ORDER BY created_at"
     ))
     .bind(organization.id())
+    .bind(engine)
     .fetch_all(pool)
     .await?;
     numbers(rows)

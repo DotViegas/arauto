@@ -14,6 +14,7 @@ NUMBER      unpaired -> pairing -> connected <-> reconnecting
 NOTICE      pending -> sent -> confirmed
             exits: expired, discarded
 SETUP STEP  pending -> observed_ok | observed_failed | ticked      (official engine)
+SILENCE     not silent -> silent -> ended                            (connector, approved replies mode)
 ```
 
 Every deadline uses only the clock of the hub.
@@ -257,6 +258,8 @@ the message archive.
 - Only a check the admin asks for, a tick or a changed value changes a step: opening the guide, or reloading it, never asks Meta (a read changes nothing).
 - Each row keeps the step, the state, the name of a fixed sentence of the program (never a text of Meta), the time of the check, and who ticked it and when. No key, secret, verify value, PIN or code.
 - The verify value has its own small life, not a step: **made** (the hub draws it, shows it once, keeps only a digest, valid 15 minutes) -> **spent** (the first correct verify call from Meta) or **expired** (15 minutes; it is replaced by making another). Outside its time every verify call gets the same empty answer and changes nothing.
+- **Per account** (05/12/2026, [decision 0061](decisoes/0061-mais-de-uma-conta-oficial.md), proposal, built, tested against a fake Meta, not tried on a real Meta account): the rows of this table belong to an engine, so each official account has its own steps, its own verify value and its own progress. Another account starts at its first step.
+- **The stage Number.** After the setup (missions 1 to 13), mission 14 is a choice between two ways: a new number (missions 14 to 17, 17 in all) and the move of a WAHA number (14 to 18, 18 in all). The count is 17 until the move is leaned to, and 18 after. Reaching a mission is checked again on every request: no mission past 14 without the setup done and the facts it carries (the alias, the number added, the time of the move). **Where each way's state lives:** in the address of the page, not in the database, until the number row is written (at mission 15 or 16 of a new number, at mission 17 of the move); an address cannot skip a mission.
 - The states of an official **number** are in section 9.
 
 ## 9. Official number (29/11/2026)
@@ -277,3 +280,33 @@ the message archive.
 - **Two more alerts that are not states** (29/11/2026): `official_quality_dropped` (the quality goes from green to yellow or red, or from yellow to red; once per change, with the number and the quality) and `official_template_paused` (a cached template becomes paused or disabled; once per change, with the template's name, language and state).
 - **The move** is not a state: it is one audited write that gives the number row to the official engine and keeps its alias, accesses and chat lines; in the same write it ends the WhatsApp command chats of the Hermes whose record names the number ([07](07-telas.md), T10). It happens after Meta registered the number, so a refusal by Meta moves nothing ([07](07-telas.md), T10, mission 17).
 - **Not guaranteed.** The codes and what each one means were read in Meta's documentation, not seen on a real account ([meta-cloud-fatos](../referencia/meta-cloud-fatos.md), section 8). The state a number has in the hub can lag Meta's by up to the 5 minutes of the supervision.
+
+## 10. Official account: the labels (05/12/2026)
+
+**Proposal, built, covered by tests against a fake Meta, not tried on a real Meta account** ([decision 0061](decisoes/0061-mais-de-uma-conta-oficial.md)). An official account has no stored state: three labels are computed each time they are shown.
+
+| Label | When |
+|---|---|
+| **Keys refused** | A live number of the account is in the state `keys refused` (section 9), or the step `access_key` was observed failed. |
+| **Ready** | Not the one above, and the guide resumes at the choice of the number: missions 1 to 13 are done, a template Meta approved included. |
+| **Setting up** | Otherwise, with the mission where the guide resumes. |
+
+- The command and the panel say "ready" by the same rule: the steps are done and a template Meta approved is in the cache.
+- **The alert "keys refused" of an account** is raised once, while unseen, by the setup check or the supervision when Meta refuses the keys of that account.
+
+## 11. Silence of a chat in the connector (05/12/2026)
+
+**Proposal, built, covered by tests against a fake hub and a fake Hermes, not tried on a real Hermes** ([decision 0060](decisoes/0060-modo-de-respostas-aprovadas.md); the file in [11](11-conector.md), section 2). The state lives in the connector, in `silence.json`, one entry for each chat: the chat identifier, when the silence started and when the chat last had a message. It exists only in the approved replies mode.
+
+| From | To | Who triggers it |
+|---|---|---|
+| not silent | **silent** | A hand-over after its reply went out, or the goodbye reply sent without error. The end is `silence_days` after now. |
+| silent | **silent**, later end | A notice of that chat of the file's number arrives: it is swallowed, confirmed to the hub as handled, and the end moves to `silence_days` after it. |
+| silent | **ended** | Now is past the end. The entry is dropped on the next write. |
+| silent | **not silent** | Only by editing the file by hand, or `leave`, which erases it. |
+
+- A send to a silent chat is refused with AR-705. The dedupe of notices comes before the silence.
+- Writes go one at a time in a process and the file is read again at each use, so a new leader sees what the old one wrote.
+- **Fails closed.** A file that is corrupt or cannot be read refuses every approved reply and hand-over (AR-701), and `arauto_status` says so. A notice of the file's number is then not swallowed.
+- **Cap.** At most 10,000 chats, after the ended ones are dropped; above it, a call that would start a silence is refused (AR-709) before anything is sent.
+- **Not guaranteed.** Whoever can write in the connector's folder can end a silence; a notice swallowed during a silence is lost for the Hermes.

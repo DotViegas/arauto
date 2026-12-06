@@ -21,6 +21,7 @@ mod world;
 mod role;
 
 mod access;
+mod accounts;
 mod connect;
 mod database;
 mod entry;

@@ -1673,7 +1673,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("stage|Connect", "कनेक्ट"),
     ("stage|Test", "टेस्ट"),
     ("stage|Ready", "तैयार"),
-    ("stage|Move", "बदलाव"),
     ("Before you start", "शुरू करने से पहले"),
     (
         "Find your company's business portfolio",
@@ -1719,10 +1718,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Check that your company is verified by Meta",
         "जाँचें कि आपकी कंपनी Meta से सत्यापित है",
-    ),
-    (
-        "Have the campaign template approved",
-        "कैंपेन का टेम्पलेट मंज़ूर करवाएँ",
     ),
     (
         "Check that everything is ready, and confirm the move",
@@ -2013,10 +2008,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paste them in Arauto", "इन्हें Arauto में पेस्ट करें"),
     ("Paste it in Arauto", "इसे Arauto में पेस्ट करें"),
     ("Check with Meta", "Meta से जाँचें"),
-    (
-        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
-        "Arauto आपको 18 छोटे मिशनों में Meta के ज़रिए ले जाता है। हर मिशन Meta की सटीक स्क्रीन खोलता है, बताता है कि क्या कॉपी करना है और कहाँ पेस्ट करना है, और तुरंत जाँच लेता है।",
-    ),
     ("You need", "आपको चाहिए"),
     (
         "Admin access to your company's business portfolio on Meta (Facebook).",
@@ -2029,10 +2020,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Your own phone, for the test message (mission 8).",
         "आपका अपना फ़ोन, टेस्ट संदेश के लिए (मिशन 8)।",
-    ),
-    (
-        "Only for the last stage: the phone of the number you will move.",
-        "सिर्फ़ आख़िरी चरण के लिए: उस नंबर का फ़ोन जिसे आप बदलने वाले हैं।",
     ),
     (
         "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
@@ -2071,10 +2058,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "नया ऐप बनाएँ, चाहे आपकी कंपनी के पास पहले से एक हो। एक ऐप अपनी WhatsApp इवेंट सिर्फ़ एक पते पर भेजता है: किसी दूसरे सिस्टम के ऐप को Arauto की ओर मोड़ने से वह सिस्टम कट जाएगा।",
     ),
     ("Open Create app", "ऐप बनाएँ खोलें"),
-    (
-        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
-        "{a}: एक नाम (जैसे \"Arauto\") और अपना ईमेल लिखें। {b}।",
-    ),
     ("Meta|App details", "App details"),
     ("Meta|Next", "Next"),
     ("{a}: choose {b}. {c}.", "{a}: {b} चुनें। {c}।"),
@@ -2218,20 +2201,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "32 वर्ण, Show दबाने तक छिपे रहते हैं।",
     ),
     (
-        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
-        "यह कुंजी Arauto के लिए नहीं है। Arauto सिर्फ़ टेम्पलेट भेजता है; उन्हें आपका कोई दूसरा सिस्टम बनाता है, और उसे अपनी कुंजी चाहिए। Arauto में उसके लिए कोई फ़ील्ड नहीं है।",
-    ),
-    (
         "{a} → {b}: another system user, with another name.",
         "{a} → {b}: दूसरा सिस्टम यूज़र, दूसरे नाम के साथ।",
-    ),
-    (
-        "{a}: the same accounts, with {b}.",
-        "{a}: वही अकाउंट, {b} के साथ।",
-    ),
-    (
-        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
-        "{a}: सिर्फ़ {manage}। {send} को बंद रखें: वह सिस्टम टेम्पलेट बनाता है, भेजता नहीं।",
     ),
     (
         "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
@@ -2239,20 +2210,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("When it is done", "पूरा होने पर"),
     (
-        "I made it and gave it to the team of the templates system",
-        "मैंने इसे बनाया और टेम्पलेट सिस्टम की टीम को दे दिया",
-    ),
-    (
         "Arauto cannot see this key: your tick is what it keeps.",
         "Arauto यह कुंजी नहीं देख सकता: वह सिर्फ़ आपका निशान रखता है।",
-    ),
-    (
-        "Two keys, two systems: if one leaks, the other still holds.",
-        "दो कुंजियाँ, दो सिस्टम: एक लीक हो जाए तो दूसरी सुरक्षित रहती है।",
-    ),
-    (
-        "The same kind of long key as in mission 4.",
-        "मिशन 4 जैसी ही लंबी कुंजी।",
     ),
     ("Copy", "कॉपी करें"),
     ("Open the app's Configuration", "ऐप का Configuration खोलें"),
@@ -2438,10 +2397,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("done", "हो गया"),
     ("current", "मौजूदा"),
     ("left", "बाकी"),
-    (
-        "{n} missions in {stages} stages",
-        "{stages} चरणों में {n} मिशन",
-    ),
     ("Mission {n} of {all}", "{all} में से मिशन {n}"),
     ("{done} done · {left} left", "{done} हो गए · {left} बाकी"),
     ("Stop here", "यहीं रुकें"),
@@ -2461,7 +2416,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "बंद करें: आपकी प्रगति सुरक्षित रहती है",
     ),
     ("Mission {n}", "मिशन {n}"),
-    ("setting up", "सेटअप हो रहा है"),
     ("not set", "सेट नहीं"),
     ("Meta test number", "Meta का टेस्ट नंबर"),
     ("official · Meta", "आधिकारिक · Meta"),
@@ -2552,16 +2506,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paused", "रुका हुआ"),
     ("Disabled", "बंद"),
     (
-        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
-        "आपका कैंपेन चलाने वाला सिस्टम टेम्पलेट बनाता है; Meta उसकी समीक्षा करता है। Arauto सिर्फ़ Meta से सूची पढ़ता है और मंज़ूर टेम्पलेट भेजता है।",
-    ),
-    (
         "Templates Meta has for this account",
         "इस अकाउंट के लिए Meta के पास मौजूद टेम्पलेट",
-    ),
-    (
-        "No template yet. When the template system creates one, it shows here.",
-        "अभी कोई टेम्पलेट नहीं है। जब टेम्पलेट सिस्टम कोई बनाएगा, वह यहाँ दिखेगा।",
     ),
     ("Category", "श्रेणी"),
     (
@@ -2604,14 +2550,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "App published: you said it is done (mission 10).",
         "ऐप पब्लिश हो गया: आपने कहा कि यह हो गया (मिशन 10)।",
-    ),
-    (
-        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
-        "डिस्प्ले नाम: नंबर जुड़ने पर Meta इसे जाँचता है; आप आगे बढ़ सकते हैं (मिशन 11)।",
-    ),
-    (
-        "Campaign template approved (mission 13).",
-        "कैंपेन का टेम्पलेट मंज़ूर (मिशन 13)।",
     ),
     (
         "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
@@ -3025,10 +2963,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "खाली फ़ील्ड के साथ मिशन 4 खोलता है। मिशन 5 ऐप की गुप्त कुंजी के लिए यही करता है।",
     ),
     ("Setup guide", "सेटअप गाइड"),
-    (
-        "The 18 missions and what Meta says now.",
-        "18 मिशन और Meta अभी क्या कहता है।",
-    ),
     ("Register again", "फिर से रजिस्टर करें"),
     (
         "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
@@ -3277,5 +3211,224 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "आपके यह विंडो खोलने के बाद {alias} बदल गया। कुछ भी सहेजा नहीं गया। विंडो अब वही दिखा रही है जो सहेजा हुआ है: अपना बदलाव फिर से करें।",
+    ),
+    // official accounts (more than one Meta account per organization)
+    ("stage|Number", "नंबर"),
+    ("Have a template approved", "टेम्पलेट मंज़ूर करवाएँ"),
+    (
+        "This business portfolio is already the account {account}. Use the account {account}, or another portfolio. Nothing was saved.",
+        "यह बिज़नेस पोर्टफ़ोलियो पहले से अकाउंट {account} है। अकाउंट {account} का इस्तेमाल करें, या कोई दूसरा पोर्टफ़ोलियो चुनें। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "This app already belongs to the account {account}. Make a new app for this account (mission 2): an app sends its WhatsApp events to one address only. Nothing was saved.",
+        "यह ऐप पहले से अकाउंट {account} का है। इस अकाउंट के लिए नया ऐप बनाएँ (मिशन 2): एक ऐप अपनी WhatsApp इवेंट सिर्फ़ एक पते पर भेजता है। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "This Messaging account already belongs to the account {account}. Nothing was saved.",
+        "यह मैसेजिंग अकाउंट पहले से अकाउंट {account} का है। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "This test number already belongs to the account {account}. Nothing was saved.",
+        "यह टेस्ट नंबर पहले से अकाउंट {account} का है। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32, starting with a letter or a digit.",
+        "छोटे अक्षर, अंक, हाइफ़न और अंडरस्कोर, अधिकतम 32, किसी अक्षर या अंक से शुरू।",
+    ),
+    (
+        "Use only lowercase letters, digits, hyphen and underscore. Nothing was saved.",
+        "सिर्फ़ छोटे अक्षर, अंक, हाइफ़न और अंडरस्कोर का इस्तेमाल करें। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "Arauto guides you through Meta in short missions: 13 to set up the account, then 4 or 5 to add a number. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto आपको छोटे मिशनों में Meta के ज़रिए ले जाता है: अकाउंट सेट करने के लिए 13, फिर नंबर जोड़ने के लिए 4 या 5। हर मिशन Meta की सटीक स्क्रीन खोलता है, बताता है कि क्या कॉपी करना है और कहाँ पेस्ट करना है, और तुरंत जाँच लेता है।",
+    ),
+    (
+        "Only for the last stage: a telephone for the new number, or the phone of the number you will move.",
+        "सिर्फ़ आख़िरी चरण के लिए: नए नंबर का फ़ोन, या उस नंबर का फ़ोन जिसे आप बदलने वाले हैं।",
+    ),
+    ("Name this account", "इस अकाउंट को नाम दें"),
+    ("Account name", "अकाउंट का नाम"),
+    (
+        "The name {name} is already used by another account. Nothing was saved.",
+        "नाम {name} किसी दूसरे अकाउंट में पहले से इस्तेमाल हो रहा है। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "Saved. This account is called {name}.",
+        "सहेजा गया। इस अकाउंट का नाम {name} है।",
+    ),
+    (
+        "{a}: type a name (for example “Arauto {account}”) and your e-mail. {b}.",
+        "{a}: एक नाम (जैसे “Arauto {account}”) और अपना ईमेल लिखें। {b}।",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours may create them, and it needs its own key. Arauto has no field for it. If no other system creates templates for this account, tick it and go on.",
+        "यह कुंजी Arauto के लिए नहीं है। Arauto सिर्फ़ टेम्पलेट भेजता है; उन्हें आपका कोई दूसरा सिस्टम बना सकता है, और उसे अपनी कुंजी चाहिए। Arauto में उसके लिए कोई फ़ील्ड नहीं है। अगर इस अकाउंट के लिए कोई दूसरा सिस्टम टेम्पलेट नहीं बनाता, तो इस पर निशान लगाएँ और आगे बढ़ें।",
+    ),
+    ("{a}: only {manage}.", "{a}: सिर्फ़ {manage}।"),
+    (
+        "I made it and gave it to the team of the templates system, or no other system creates templates",
+        "मैंने इसे बनाया और टेम्पलेट सिस्टम की टीम को दे दिया, या कोई दूसरा सिस्टम टेम्पलेट नहीं बनाता",
+    ),
+    (
+        "Create the template in WhatsApp Manager. Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "WhatsApp Manager में टेम्पलेट बनाएँ। Meta उसकी समीक्षा करता है। Arauto सिर्फ़ Meta से सूची पढ़ता है और मंज़ूर टेम्पलेट भेजता है।",
+    ),
+    (
+        "No template yet. When you create it in WhatsApp Manager, it shows here.",
+        "अभी कोई टेम्पलेट नहीं है। WhatsApp Manager में बनाने पर वह यहाँ दिखेगा।",
+    ),
+    (
+        "Display name: Meta has not verified it yet; you can go on (mission 11).",
+        "डिस्प्ले नाम: Meta ने अभी सत्यापित नहीं किया; आप आगे बढ़ सकते हैं (मिशन 11)।",
+    ),
+    ("Template approved (mission 13).", "टेम्पलेट मंज़ूर (मिशन 13)।"),
+    ("Choose how to add the number", "नंबर जोड़ने का तरीका चुनें"),
+    ("Ready, and name the number", "तैयार, और नंबर को नाम दें"),
+    (
+        "13 missions to set up the account, then 4 or 5 to add a number",
+        "अकाउंट सेट करने के लिए 13 मिशन, फिर नंबर जोड़ने के लिए 4 या 5",
+    ),
+    (
+        "{done} done of {all} · choose how to add the number",
+        "{all} में से {done} हो गए · नंबर जोड़ने का तरीका चुनें",
+    ),
+    ("{done} done · 1 left", "{done} हो गए · 1 बाकी"),
+    (
+        "The next mission opens when the name is saved.",
+        "नाम सहेजे जाने पर अगला मिशन खुलेगा।",
+    ),
+    ("Choose one to go on.", "आगे बढ़ने के लिए एक चुनें।"),
+    ("Official account · {name}", "आधिकारिक अकाउंट · {name}"),
+    ("Official account", "आधिकारिक अकाउंट"),
+    ("Meta account", "Meta अकाउंट"),
+    (
+        "The 17 missions and what Meta says now.",
+        "17 मिशन और Meta अभी क्या कहता है।",
+    ),
+    ("A new number", "एक नया नंबर"),
+    (
+        "A telephone that is not on WhatsApp on any phone, or that you can take out of it.",
+        "ऐसा फ़ोन नंबर जो किसी भी फ़ोन पर WhatsApp में नहीं है, या जिसे आप उससे हटा सकते हैं।",
+    ),
+    ("Move a number from WAHA", "WAHA से एक नंबर बदलें"),
+    (
+        "The number leaves WAHA and the WhatsApp app on the phone; its old conversations stay behind.",
+        "नंबर WAHA और फ़ोन के WhatsApp ऐप से हट जाता है; उसकी पुरानी बातचीत पीछे रह जाती है।",
+    ),
+    (
+        "The account {name} is ready. Now add the number people will write to.",
+        "अकाउंट {name} तैयार है। अब वह नंबर जोड़ें जिस पर लोग लिखेंगे।",
+    ),
+    ("How do you add the number?", "आप नंबर कैसे जोड़ना चाहते हैं?"),
+    (
+        "Next: 5 missions to move the number.",
+        "आगे: नंबर बदलने के लिए 5 मिशन।",
+    ),
+    (
+        "The account {name} is ready for a number. Before that:",
+        "अकाउंट {name} नंबर के लिए तैयार है। उससे पहले:",
+    ),
+    ("Name the number", "नंबर को नाम दें"),
+    ("Alias of the new number", "नए नंबर का उपनाम"),
+    (
+        "Saved. The number will be called {alias}.",
+        "सहेजा गया। नंबर का नाम {alias} होगा।",
+    ),
+    (
+        "Arauto uses the code once and keeps it nowhere.",
+        "Arauto कोड को एक बार इस्तेमाल करता है और उसे कहीं नहीं रखता।",
+    ),
+    (
+        "Found the number of {alias}: {phone}.",
+        "{alias} का नंबर मिल गया: {phone}।",
+    ),
+    ("Found the number of {alias}.", "{alias} का नंबर मिल गया।"),
+    (
+        "Next, Arauto registers it.",
+        "इसके बाद Arauto इसे रजिस्टर करता है।",
+    ),
+    (
+        "Meta refused the registration (code {code}). Check the 6 digits and register again. Nothing was saved.",
+        "Meta ने रजिस्ट्रेशन अस्वीकार कर दिया (कोड {code})। 6 अंक जाँचें और दोबारा रजिस्टर करें। कुछ भी सहेजा नहीं गया।",
+    ),
+    (
+        "{alias} is on the account {account}: it uses its keys and its templates.",
+        "{alias} अकाउंट {account} पर है: यह उसकी कुंजियों और उसके टेम्पलेट का इस्तेमाल करता है।",
+    ),
+    (
+        "When Meta approves the display name later, Arauto tells you in the alerts: register again, with the same PIN, for people to see the name.",
+        "जब Meta बाद में डिस्प्ले नाम मंज़ूर करेगा, तो Arauto अलर्ट में बताएगा: उसी PIN से दोबारा रजिस्टर करें, ताकि लोग नाम देख सकें।",
+    ),
+    (
+        "Your message arrived and Arauto's answer reached you. The number is in the list as official · Meta · {account}, Connected, with no Hermes with access yet.",
+        "आपका संदेश पहुँचा और Arauto का जवाब आप तक आया। नंबर सूची में आधिकारिक · Meta · {account}, कनेक्टेड के रूप में है, और अभी किसी Hermes की पहुँच नहीं है।",
+    ),
+    (
+        "Write any word to {alias} ({phone}) on WhatsApp.",
+        "WhatsApp पर {alias} ({phone}) को कोई भी शब्द लिखें।",
+    ),
+    ("Ready", "तैयार"),
+    ("Removed the account {name}.", "अकाउंट {name} हटा दिया गया।"),
+    ("1 number", "1 नंबर"),
+    ("{n} numbers", "{n} नंबर"),
+    ("Official accounts", "आधिकारिक अकाउंट"),
+    ("Account", "अकाउंट"),
+    ("Add a number", "नंबर जोड़ें"),
+    (
+        "Each account has its own business portfolio, app, keys and webhook address. A number uses only the keys of its account.",
+        "हर अकाउंट का अपना बिज़नेस पोर्टफ़ोलियो, ऐप, कुंजियाँ और वेबहुक का पता होता है। एक नंबर सिर्फ़ अपने अकाउंट की कुंजियों का इस्तेमाल करता है।",
+    ),
+    ("Set up another Meta account", "एक और Meta अकाउंट सेट करें"),
+    ("{n} of {all}", "{all} में से {n}"),
+    ("Official account · Meta", "आधिकारिक अकाउंट · Meta"),
+    (
+        "Opens mission 4 of this account with an empty field.",
+        "इस अकाउंट का मिशन 4 खाली फ़ील्ड के साथ खोलता है।",
+    ),
+    (
+        "The missions of this account and what Meta says now.",
+        "इस अकाउंट के मिशन और Meta अभी क्या कहता है।",
+    ),
+    ("Remove account", "अकाउंट हटाएँ"),
+    (
+        "Remove its numbers first: {name} has 1 number.",
+        "पहले इसके नंबर हटाएँ: {name} में 1 नंबर है।",
+    ),
+    (
+        "Remove its numbers first: {name} has {n} numbers.",
+        "पहले इसके नंबर हटाएँ: {name} में {n} नंबर हैं।",
+    ),
+    (
+        "Asks you to type the account name.",
+        "आपसे अकाउंट का नाम टाइप करवाता है।",
+    ),
+    (
+        "A number that was removed still names this account, so it cannot be removed. Nothing was changed.",
+        "हटाया गया एक नंबर अब भी इस अकाउंट का नाम रखता है, इसलिए इसे हटाया नहीं जा सकता। कुछ नहीं बदला।",
+    ),
+    ("Remove the account {name}?", "अकाउंट {name} हटाएँ?"),
+    (
+        "Its keys and app secret are erased from Arauto. Meta keeps the portfolio, the app and the Messaging account: delete them there if you want.",
+        "इसकी कुंजियाँ और ऐप की गुप्त कुंजी Arauto से मिटा दी जाती हैं। Meta में पोर्टफ़ोलियो, ऐप और मैसेजिंग अकाउंट बने रहते हैं: चाहें तो उन्हें वहाँ डिलीट करें।",
+    ),
+    (
+        "Type the account name to confirm",
+        "पुष्टि के लिए अकाउंट का नाम टाइप करें",
+    ),
+    (
+        "The name typed is not the name of this account. Nothing was changed.",
+        "टाइप किया गया नाम इस अकाउंट का नाम नहीं है। कुछ नहीं बदला।",
+    ),
+    ("official · Meta · {account}", "आधिकारिक · Meta · {account}"),
+    ("1 ready", "1 तैयार"),
+    ("{n} ready", "{n} तैयार"),
+    ("1 setting up", "1 सेटअप हो रहा है"),
+    ("{n} setting up", "{n} सेटअप हो रहे हैं"),
+    ("1 with keys refused", "1 की कुंजियाँ अस्वीकृत"),
+    ("{n} with keys refused", "{n} की कुंजियाँ अस्वीकृत"),
+    (
+        "Meta refused the keys of the account {account} (mission 4).",
+        "Meta ने अकाउंट {account} की कुंजियाँ अस्वीकार कर दीं (मिशन 4)।",
     ),
 ];

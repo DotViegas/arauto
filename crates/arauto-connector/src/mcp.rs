@@ -6,7 +6,7 @@
 //! | `initialize` | The version asked, when this server speaks it, else the newest it speaks ([`PROTOCOL_VERSIONS`]); the capability `tools` with `listChanged`; the name and the version of the program. A second one is an error. |
 //! | `notifications/initialized` | Nothing. From then on, a change of the list of tools is told with `notifications/tools/list_changed`. |
 //! | `ping` | `{}`, at any moment. |
-//! | `tools/list` | The tools of the catalog that are released: by the session, or by the last session (`state.json`), and `arauto_status` always. Names and descriptions come from the catalog compiled here, never from the hub. |
+//! | `tools/list` | The tools of the catalog that are released: by the session, or by the last session (`state.json`), and `arauto_status` always. Names and descriptions come from the catalog compiled here, never from the hub. In the approved replies mode (`crate::approved`) the free send and modify tools are left out and the three tools of the connector come last. |
 //! | `tools/call` | The content as `structuredContent` and as its text. A refusal of the hub or of the connector is a result with `isError` and the fixed phrase `AR-xxx: ...` of the catalog. A tool that is not in the catalog is the error `-32602`. |
 //! | `notifications/cancelled` | The call gets no answer. It is not cut: a call half written would break the channel. |
 //! | Any other method | `-32601`. A notification of any method never gets an answer. |
@@ -22,6 +22,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::sync::Arc;
 use std::time::Duration;
 
 use arauto_protocol::errors::{ErrorCode, RetryAfter};
@@ -35,6 +36,7 @@ use serde_json::{Map, Value, json};
 use tokio::io::{AsyncBufRead, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, watch};
 
+use crate::approved::{self, Approved, LocalSpec, Mode};
 use crate::rpc::{self, Id, Incoming, Lines, Params, Read, RpcError};
 
 /// The versions of MCP this server speaks, the newest first: the revisions with the handshake
@@ -70,6 +72,11 @@ pub(crate) trait Backend: Sync {
 
     /// Calls `tool` with `args`, through the channel of the leader.
     fn call(&self, tool: ToolName, args: Payload) -> impl Future<Output = CallOutcome> + Send;
+
+    /// The approved replies mode of this process: off unless the folder holds the file.
+    fn approved(&self) -> Arc<Approved> {
+        Arc::default()
+    }
 }
 
 impl Backend for crate::runtime::Connector {
@@ -84,6 +91,10 @@ impl Backend for crate::runtime::Connector {
     async fn call(&self, tool: ToolName, args: Payload) -> CallOutcome {
         crate::runtime::Connector::call(self, tool.as_str(), args.into_map()).await
     }
+
+    fn approved(&self) -> Arc<Approved> {
+        crate::runtime::Connector::approved(self)
+    }
 }
 
 /// Why the server returned.
@@ -97,31 +108,62 @@ pub(crate) enum Ended {
     Stopped,
 }
 
+/// A tool of the list: one of the catalog, or one of the three of the approved replies mode.
+#[derive(Clone, Copy)]
+enum Tool {
+    Catalog(&'static ToolSpec),
+    Local(&'static LocalSpec),
+}
+
+impl Tool {
+    const fn name(self) -> &'static str {
+        match self {
+            Tool::Catalog(spec) => spec.name,
+            Tool::Local(spec) => spec.name,
+        }
+    }
+}
+
 /// The tools the client sees, in the order of the catalog: the ones `released` names that this
-/// connector knows, and the ones that are always there.
-fn listed(released: &[ToolName]) -> Vec<&'static ToolSpec> {
+/// connector knows, and the ones that are always there, without the ones `mode` hides; then
+/// the tools of the connector that `mode` lists, once the hub released the sending of text (the
+/// same rule as the other WhatsApp tools: before the approval only `arauto_status` shows).
+fn listed(released: &[ToolName], mode: &Mode) -> Vec<Tool> {
     CATALOG
         .iter()
         .filter(|spec| {
-            spec.family == ToolFamily::Always
-                || released.iter().any(|tool| tool.as_str() == spec.name)
+            (spec.family == ToolFamily::Always
+                || released.iter().any(|tool| tool.as_str() == spec.name))
+                && !mode.hides(spec)
         })
+        .map(Tool::Catalog)
+        .chain(
+            mode.local_tools()
+                .iter()
+                .filter(|_| approved::local_released(released))
+                .map(Tool::Local),
+        )
         .collect()
 }
 
-fn names(listed: &[&'static ToolSpec]) -> Vec<&'static str> {
-    listed.iter().map(|spec| spec.name).collect()
+fn names(listed: &[Tool]) -> Vec<&'static str> {
+    listed.iter().map(|tool| tool.name()).collect()
 }
 
-fn tools_result(listed: &[&'static ToolSpec]) -> Value {
+fn tools_result(listed: &[Tool]) -> Value {
     let tools: Vec<Value> = listed
         .iter()
-        .map(|spec| {
-            json!({
+        .map(|tool| match tool {
+            Tool::Catalog(spec) => json!({
                 "name": spec.name,
                 "description": spec.description,
                 "inputSchema": spec.input_schema(),
-            })
+            }),
+            Tool::Local(spec) => json!({
+                "name": spec.name,
+                "description": spec.description,
+                "inputSchema": spec.input_schema(),
+            }),
         })
         .collect();
     json!({ "tools": tools })
@@ -168,15 +210,34 @@ fn refusal(code: ErrorCode, retry_after: Option<RetryAfter>) -> Value {
 
 /// One call, from the arguments to its result. The arguments are checked against the catalog
 /// before anything leaves: what passes is a few KiB at most, far below the limit of a message.
+/// A tool the mode hides is refused here, whatever list the client holds.
 async fn call_tool<B: Backend>(
     backend: &B,
-    spec: &'static ToolSpec,
+    mode: &Mode,
+    tool: Tool,
     args: Map<String, Value>,
 ) -> Value {
-    if ToolCall::parse(spec.name, &args).is_err() {
-        return refusal(ErrorCode::Ar711, None);
-    }
-    match backend.call(spec.tool_name(), Payload::new(args)).await {
+    let tool_name = match tool {
+        Tool::Catalog(spec) => {
+            if mode.hides(spec) {
+                return refusal(ErrorCode::Ar701, None);
+            }
+            if ToolCall::parse(spec.name, &args).is_err() {
+                return refusal(ErrorCode::Ar711, None);
+            }
+            spec.tool_name()
+        }
+        Tool::Local(spec) => {
+            if approved::parse_local(spec.name, &args).is_none() {
+                return refusal(ErrorCode::Ar711, None);
+            }
+            let Some(name) = spec.tool_name() else {
+                return refusal(ErrorCode::Ar711, None);
+            };
+            name
+        }
+    };
+    match backend.call(tool_name, Payload::new(args)).await {
         CallOutcome::Ok(content) => success(content),
         CallOutcome::Refused { code, retry_after } => refusal(code, retry_after),
     }
@@ -202,7 +263,7 @@ enum Action {
     /// Start this call.
     Call {
         id: Id,
-        spec: &'static ToolSpec,
+        tool: Tool,
         args: Map<String, Value>,
     },
 }
@@ -210,6 +271,8 @@ enum Action {
 /// The state of the conversation.
 struct Server<'a, B> {
     backend: &'a B,
+    /// The approved replies mode, as the process read it at its start.
+    approved: Arc<Approved>,
     phase: Phase,
     /// The calls in progress, and whether each was cancelled.
     in_flight: HashMap<Id, bool>,
@@ -223,6 +286,7 @@ impl<'a, B: Backend> Server<'a, B> {
     fn new(backend: &'a B) -> Self {
         Self {
             backend,
+            approved: backend.approved(),
             phase: Phase::Fresh,
             in_flight: HashMap::new(),
             shown: Vec::new(),
@@ -275,7 +339,7 @@ impl<'a, B: Backend> Server<'a, B> {
         let version = negotiate(requested);
         self.phase = Phase::Initialized;
         let mut changes = self.backend.watch_tools();
-        self.shown = names(&listed(&changes.borrow_and_update()));
+        self.shown = names(&listed(&changes.borrow_and_update(), self.approved.mode()));
         self.changes = Some(changes);
         tracing::info!(version, "the client of MCP initialized the server of tools");
         Ok(initialize_result(version))
@@ -287,7 +351,7 @@ impl<'a, B: Backend> Server<'a, B> {
         if params.get("cursor").is_some_and(|cursor| !cursor.is_null()) {
             return Err(RpcError::INVALID_CURSOR);
         }
-        let listed = listed(&self.backend.tools());
+        let listed = listed(&self.backend.tools(), self.approved.mode());
         self.shown = names(&listed);
         Ok(tools_result(&listed))
     }
@@ -304,7 +368,10 @@ impl<'a, B: Backend> Server<'a, B> {
             Some(Value::Object(args)) => args,
             Some(_) => return Action::Write(rpc::error(Some(&id), RpcError::INVALID_PARAMS)),
         };
-        let Some(spec) = tools::find(&name) else {
+        let found = tools::find(&name)
+            .map(Tool::Catalog)
+            .or_else(|| self.approved.mode().local(&name).map(Tool::Local));
+        let Some(tool) = found else {
             return Action::Write(rpc::error(Some(&id), RpcError::UNKNOWN_TOOL));
         };
         if self.in_flight.contains_key(&id) {
@@ -314,7 +381,7 @@ impl<'a, B: Backend> Server<'a, B> {
             return Action::Write(rpc::result(&id, refusal(ErrorCode::Ar710, None)));
         }
         self.in_flight.insert(id.clone(), false);
-        Action::Call { id, spec, args }
+        Action::Call { id, tool, args }
     }
 
     fn notification(&mut self, method: &str, params: Params) {
@@ -348,7 +415,7 @@ impl<'a, B: Backend> Server<'a, B> {
         let Some(changes) = self.changes.as_mut() else {
             return Action::None;
         };
-        let now = names(&listed(&changes.borrow_and_update()));
+        let now = names(&listed(&changes.borrow_and_update(), self.approved.mode()));
         if now == self.shown {
             return Action::None;
         }
@@ -437,9 +504,10 @@ where
                     break Ended::Output;
                 }
             }
-            Action::Call { id, spec, args } => {
+            Action::Call { id, tool, args } => {
+                let approved = Arc::clone(&server.approved);
                 calls.push(Box::pin(async move {
-                    let result = call_tool(backend, spec, args).await;
+                    let result = call_tool(backend, approved.mode(), tool, args).await;
                     (id, result)
                 }));
             }

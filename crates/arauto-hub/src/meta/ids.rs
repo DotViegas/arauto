@@ -163,6 +163,63 @@ impl MetaId {
     }
 }
 
+/// The name of the account an organization has from before the second one, and of the account
+/// the single-account paths (the panel, the command without `--account`) serve.
+pub const MAIN_ACCOUNT: &str = "main";
+
+/// The name of an official account (decision 0061): the format of an alias, 1 to 32 characters of
+/// `a-z 0-9 _ -`, the first a letter or a digit. Unique in the organization.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct AccountName(String);
+
+/// The text is not the name of an account.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the name of an account has from 1 to 32 characters of a-z 0-9 _ -, the first not _ or -")]
+pub struct AccountNameError;
+
+impl AccountName {
+    /// Checks the length and the characters.
+    ///
+    /// # Errors
+    /// [`AccountNameError`] when the text is empty, too long or has another character.
+    pub fn parse(text: &str) -> Result<Self, AccountNameError> {
+        let bytes = text.as_bytes();
+        let allowed =
+            |b: &u8| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'_' || *b == b'-';
+        let first = bytes
+            .first()
+            .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+        if bytes.len() > 32 || !first || !bytes.iter().all(allowed) {
+            return Err(AccountNameError);
+        }
+        Ok(Self(text.to_owned()))
+    }
+
+    /// The name `main`.
+    #[must_use]
+    pub fn main() -> Self {
+        Self(MAIN_ACCOUNT.to_owned())
+    }
+
+    /// The text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for AccountName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "AccountName({})", self.0)
+    }
+}
+
+impl fmt::Display for AccountName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 impl fmt::Debug for MetaId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "MetaId({})", self.0)

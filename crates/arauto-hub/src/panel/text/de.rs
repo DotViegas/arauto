@@ -1757,7 +1757,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("stage|Connect", "Verbinden"),
     ("stage|Test", "Test"),
     ("stage|Ready", "Bereit"),
-    ("stage|Move", "Umzug"),
     ("Before you start", "Bevor Sie anfangen"),
     (
         "Find your company's business portfolio",
@@ -1806,10 +1805,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Check that your company is verified by Meta",
         "Prüfen, dass Ihre Firma von Meta verifiziert ist",
-    ),
-    (
-        "Have the campaign template approved",
-        "Die Kampagnenvorlage genehmigen lassen",
     ),
     (
         "Check that everything is ready, and confirm the move",
@@ -2124,10 +2119,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paste them in Arauto", "Fügen Sie sie in Arauto ein"),
     ("Paste it in Arauto", "Fügen Sie ihn in Arauto ein"),
     ("Check with Meta", "Mit Meta prüfen"),
-    (
-        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
-        "Arauto führt Sie in 18 kurzen Missionen durch Meta. Jede öffnet den genauen Bildschirm von Meta, sagt Ihnen, was Sie kopieren und wo Sie es einfügen sollen, und prüft es sofort.",
-    ),
     ("You need", "Sie brauchen"),
     (
         "Admin access to your company's business portfolio on Meta (Facebook).",
@@ -2140,10 +2131,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Your own phone, for the test message (mission 8).",
         "Ihr eigenes Handy, für die Testnachricht (Mission 8).",
-    ),
-    (
-        "Only for the last stage: the phone of the number you will move.",
-        "Nur für die letzte Etappe: das Handy der Nummer, die Sie umziehen wollen.",
     ),
     (
         "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
@@ -2182,10 +2169,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Legen Sie eine neue App an, auch wenn Ihre Firma schon eine hat. Eine App sendet ihre WhatsApp-Ereignisse nur an eine Adresse: Würden Sie die App eines anderen Systems auf Arauto richten, wäre dieses System abgeschnitten.",
     ),
     ("Open Create app", "App erstellen öffnen"),
-    (
-        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
-        "{a}: Geben Sie einen Namen (zum Beispiel „Arauto“) und Ihre E-Mail-Adresse ein. {b}.",
-    ),
     ("Meta|App details", "App details"),
     ("Meta|Next", "Next"),
     ("{a}: choose {b}. {c}.", "{a}: Wählen Sie {b}. {c}."),
@@ -2341,20 +2324,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "32 Zeichen, verborgen, bis Sie auf Anzeigen klicken.",
     ),
     (
-        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
-        "Dieser Schlüssel ist nicht für Arauto. Arauto sendet die Vorlagen nur; ein anderes System von Ihnen erstellt sie und braucht einen eigenen Schlüssel. Arauto hat kein Feld dafür.",
-    ),
-    (
         "{a} → {b}: another system user, with another name.",
         "{a} → {b}: ein anderer Systemnutzer, mit einem anderen Namen.",
-    ),
-    (
-        "{a}: the same accounts, with {b}.",
-        "{a}: dieselben Konten, mit {b}.",
-    ),
-    (
-        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
-        "{a}: nur {manage}. Lassen Sie {send} aus: Dieses System erstellt Vorlagen, es sendet nicht.",
     ),
     (
         "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
@@ -2362,20 +2333,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("When it is done", "Wenn es erledigt ist"),
     (
-        "I made it and gave it to the team of the templates system",
-        "Ich habe ihn erstellt und dem Team des Vorlagensystems übergeben",
-    ),
-    (
         "Arauto cannot see this key: your tick is what it keeps.",
         "Arauto kann diesen Schlüssel nicht sehen: Es behält nur Ihr Häkchen.",
-    ),
-    (
-        "Two keys, two systems: if one leaks, the other still holds.",
-        "Zwei Schlüssel, zwei Systeme: Wenn einer durchsickert, bleibt der andere sicher.",
-    ),
-    (
-        "The same kind of long key as in mission 4.",
-        "Dieselbe Art langer Schlüssel wie in Mission 4.",
     ),
     ("Copy", "Kopieren"),
     (
@@ -2570,10 +2529,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("done", "erledigt"),
     ("current", "aktuell"),
     ("left", "offen"),
-    (
-        "{n} missions in {stages} stages",
-        "{n} Missionen in {stages} Etappen",
-    ),
     ("Mission {n} of {all}", "Mission {n} von {all}"),
     (
         "{done} done · {left} left",
@@ -2596,7 +2551,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Schließen: Ihr Fortschritt bleibt erhalten",
     ),
     ("Mission {n}", "Mission {n}"),
-    ("setting up", "in Einrichtung"),
     ("not set", "nicht festgelegt"),
     ("Meta test number", "Testnummer von Meta"),
     ("official · Meta", "offiziell · Meta"),
@@ -2687,16 +2641,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paused", "Pausiert"),
     ("Disabled", "Deaktiviert"),
     (
-        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
-        "Das System, das Ihre Kampagne ausführt, erstellt die Vorlage; Meta prüft sie. Arauto liest nur die Liste bei Meta und sendet genehmigte Vorlagen.",
-    ),
-    (
         "Templates Meta has for this account",
         "Vorlagen, die Meta für dieses Konto hat",
-    ),
-    (
-        "No template yet. When the template system creates one, it shows here.",
-        "Noch keine Vorlage. Wenn das Vorlagensystem eine erstellt, erscheint sie hier.",
     ),
     ("Category", "Kategorie"),
     (
@@ -2739,14 +2685,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "App published: you said it is done (mission 10).",
         "App veröffentlicht: Sie haben gesagt, dass es erledigt ist (Mission 10).",
-    ),
-    (
-        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
-        "Anzeigename: Meta prüft ihn, wenn die Nummer hinzugefügt wird; Sie können weitermachen (Mission 11).",
-    ),
-    (
-        "Campaign template approved (mission 13).",
-        "Kampagnenvorlage genehmigt (Mission 13).",
     ),
     (
         "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
@@ -3181,10 +3119,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Öffnet Mission 4 mit leerem Feld. Mission 5 macht dasselbe für das App-Geheimnis.",
     ),
     ("Setup guide", "Einrichtungsanleitung"),
-    (
-        "The 18 missions and what Meta says now.",
-        "Die 18 Missionen und was Meta jetzt sagt.",
-    ),
     ("Register again", "Erneut registrieren"),
     (
         "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
@@ -3442,5 +3376,248 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "{alias} wurde geändert, nachdem Sie dieses Fenster geöffnet haben. Es wurde nichts gespeichert. Das Fenster zeigt jetzt den gespeicherten Stand: Nehmen Sie Ihre Änderung erneut vor.",
+    ),
+    // official accounts (more than one Meta account per organization)
+    ("stage|Number", "Nummer"),
+    ("Have a template approved", "Eine Vorlage genehmigen lassen"),
+    (
+        "This business portfolio is already the account {account}. Use the account {account}, or another portfolio. Nothing was saved.",
+        "Dieses Unternehmensportfolio ist bereits das Konto {account}. Verwenden Sie das Konto {account} oder ein anderes Portfolio. Es wurde nichts gespeichert.",
+    ),
+    (
+        "This app already belongs to the account {account}. Make a new app for this account (mission 2): an app sends its WhatsApp events to one address only. Nothing was saved.",
+        "Diese App gehört bereits zum Konto {account}. Erstellen Sie eine neue App für dieses Konto (Mission 2): Eine App sendet ihre WhatsApp-Ereignisse nur an eine Adresse. Es wurde nichts gespeichert.",
+    ),
+    (
+        "This Messaging account already belongs to the account {account}. Nothing was saved.",
+        "Dieses Nachrichtenkonto gehört bereits zum Konto {account}. Es wurde nichts gespeichert.",
+    ),
+    (
+        "This test number already belongs to the account {account}. Nothing was saved.",
+        "Diese Testnummer gehört bereits zum Konto {account}. Es wurde nichts gespeichert.",
+    ),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32, starting with a letter or a digit.",
+        "Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich, bis zu 32, beginnend mit einem Buchstaben oder einer Ziffer.",
+    ),
+    (
+        "Use only lowercase letters, digits, hyphen and underscore. Nothing was saved.",
+        "Verwenden Sie nur Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich. Es wurde nichts gespeichert.",
+    ),
+    (
+        "Arauto guides you through Meta in short missions: 13 to set up the account, then 4 or 5 to add a number. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto führt Sie in kurzen Missionen durch Meta: 13 zum Einrichten des Kontos, danach 4 oder 5 zum Hinzufügen einer Nummer. Jede öffnet den genauen Bildschirm von Meta, sagt Ihnen, was Sie kopieren und wo Sie es einfügen sollen, und prüft es sofort.",
+    ),
+    (
+        "Only for the last stage: a telephone for the new number, or the phone of the number you will move.",
+        "Nur für die letzte Etappe: ein Telefon für die neue Nummer oder das Telefon der Nummer, die Sie umziehen.",
+    ),
+    ("Name this account", "Geben Sie diesem Konto einen Namen"),
+    ("Account name", "Kontoname"),
+    (
+        "The name {name} is already used by another account. Nothing was saved.",
+        "Der Name {name} wird bereits von einem anderen Konto verwendet. Es wurde nichts gespeichert.",
+    ),
+    (
+        "Saved. This account is called {name}.",
+        "Gespeichert. Dieses Konto heißt {name}.",
+    ),
+    (
+        "{a}: type a name (for example “Arauto {account}”) and your e-mail. {b}.",
+        "{a}: Geben Sie einen Namen (zum Beispiel „Arauto {account}“) und Ihre E-Mail-Adresse ein. {b}.",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours may create them, and it needs its own key. Arauto has no field for it. If no other system creates templates for this account, tick it and go on.",
+        "Dieser Schlüssel ist nicht für Arauto. Arauto sendet die Vorlagen nur; ein anderes System von Ihnen kann sie erstellen und braucht einen eigenen Schlüssel. Arauto hat kein Feld dafür. Wenn kein anderes System Vorlagen für dieses Konto erstellt, setzen Sie das Häkchen und machen Sie weiter.",
+    ),
+    ("{a}: only {manage}.", "{a}: nur {manage}."),
+    (
+        "I made it and gave it to the team of the templates system, or no other system creates templates",
+        "Ich habe ihn erstellt und dem Team des Vorlagensystems übergeben, oder kein anderes System erstellt Vorlagen",
+    ),
+    (
+        "Create the template in WhatsApp Manager. Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "Erstellen Sie die Vorlage im WhatsApp Manager. Meta prüft sie. Arauto liest nur die Liste von Meta und sendet genehmigte Vorlagen.",
+    ),
+    (
+        "No template yet. When you create it in WhatsApp Manager, it shows here.",
+        "Noch keine Vorlage. Wenn Sie sie im WhatsApp Manager erstellen, erscheint sie hier.",
+    ),
+    (
+        "Display name: Meta has not verified it yet; you can go on (mission 11).",
+        "Anzeigename: Meta hat ihn noch nicht verifiziert; Sie können weitermachen (Mission 11).",
+    ),
+    (
+        "Template approved (mission 13).",
+        "Vorlage genehmigt (Mission 13).",
+    ),
+    (
+        "Choose how to add the number",
+        "Wählen Sie, wie Sie die Nummer hinzufügen",
+    ),
+    (
+        "Ready, and name the number",
+        "Bereit, und benennen Sie die Nummer",
+    ),
+    (
+        "13 missions to set up the account, then 4 or 5 to add a number",
+        "13 Missionen zum Einrichten des Kontos, danach 4 oder 5 zum Hinzufügen einer Nummer",
+    ),
+    (
+        "{done} done of {all} · choose how to add the number",
+        "{done} von {all} erledigt · wählen Sie, wie Sie die Nummer hinzufügen",
+    ),
+    ("{done} done · 1 left", "{done} erledigt · 1 offen"),
+    (
+        "The next mission opens when the name is saved.",
+        "Die nächste Mission öffnet sich, sobald der Name gespeichert ist.",
+    ),
+    (
+        "Choose one to go on.",
+        "Wählen Sie eine Option, um weiterzumachen.",
+    ),
+    ("Official account · {name}", "Offizielles Konto · {name}"),
+    ("Official account", "Offizielles Konto"),
+    ("Meta account", "Meta-Konto"),
+    (
+        "The 17 missions and what Meta says now.",
+        "Die 17 Missionen und was Meta jetzt sagt.",
+    ),
+    ("A new number", "Eine neue Nummer"),
+    (
+        "A telephone that is not on WhatsApp on any phone, or that you can take out of it.",
+        "Eine Telefonnummer, die auf keinem Telefon bei WhatsApp ist oder die Sie dort entfernen können.",
+    ),
+    ("Move a number from WAHA", "Eine Nummer von WAHA umziehen"),
+    (
+        "The number leaves WAHA and the WhatsApp app on the phone; its old conversations stay behind.",
+        "Die Nummer verlässt WAHA und die WhatsApp-App auf dem Telefon; ihre alten Unterhaltungen bleiben zurück.",
+    ),
+    (
+        "The account {name} is ready. Now add the number people will write to.",
+        "Das Konto {name} ist bereit. Fügen Sie jetzt die Nummer hinzu, an die die Leute schreiben.",
+    ),
+    (
+        "How do you add the number?",
+        "Wie möchten Sie die Nummer hinzufügen?",
+    ),
+    (
+        "Next: 5 missions to move the number.",
+        "Als Nächstes: 5 Missionen, um die Nummer umzuziehen.",
+    ),
+    (
+        "The account {name} is ready for a number. Before that:",
+        "Das Konto {name} ist bereit für eine Nummer. Vorher:",
+    ),
+    ("Name the number", "Benennen Sie die Nummer"),
+    ("Alias of the new number", "Alias der neuen Nummer"),
+    (
+        "Saved. The number will be called {alias}.",
+        "Gespeichert. Die Nummer heißt künftig {alias}.",
+    ),
+    (
+        "Arauto uses the code once and keeps it nowhere.",
+        "Arauto verwendet den Code einmal und speichert ihn nirgends.",
+    ),
+    (
+        "Found the number of {alias}: {phone}.",
+        "Nummer von {alias} gefunden: {phone}.",
+    ),
+    (
+        "Found the number of {alias}.",
+        "Nummer von {alias} gefunden.",
+    ),
+    (
+        "Next, Arauto registers it.",
+        "Als Nächstes registriert Arauto sie.",
+    ),
+    (
+        "Meta refused the registration (code {code}). Check the 6 digits and register again. Nothing was saved.",
+        "Meta hat die Registrierung abgelehnt (Code {code}). Prüfen Sie die 6 Ziffern und registrieren Sie erneut. Es wurde nichts gespeichert.",
+    ),
+    (
+        "{alias} is on the account {account}: it uses its keys and its templates.",
+        "{alias} gehört zum Konto {account}: Die Nummer verwendet dessen Schlüssel und Vorlagen.",
+    ),
+    (
+        "When Meta approves the display name later, Arauto tells you in the alerts: register again, with the same PIN, for people to see the name.",
+        "Wenn Meta den Anzeigenamen später genehmigt, sagt Arauto es Ihnen in den Warnungen: Registrieren Sie erneut, mit derselben PIN, damit die Leute den Namen sehen.",
+    ),
+    (
+        "Your message arrived and Arauto's answer reached you. The number is in the list as official · Meta · {account}, Connected, with no Hermes with access yet.",
+        "Ihre Nachricht ist angekommen und die Antwort von Arauto hat Sie erreicht. Die Nummer steht in der Liste als offiziell · Meta · {account}, Verbunden, noch ohne Hermes mit Zugriff.",
+    ),
+    (
+        "Write any word to {alias} ({phone}) on WhatsApp.",
+        "Schreiben Sie irgendein Wort an {alias} ({phone}) auf WhatsApp.",
+    ),
+    ("Ready", "Bereit"),
+    ("Removed the account {name}.", "Konto {name} entfernt."),
+    ("1 number", "1 Nummer"),
+    ("{n} numbers", "{n} Nummern"),
+    ("Official accounts", "Offizielle Konten"),
+    ("Account", "Konto"),
+    ("Add a number", "Nummer hinzufügen"),
+    (
+        "Each account has its own business portfolio, app, keys and webhook address. A number uses only the keys of its account.",
+        "Jedes Konto hat sein eigenes Unternehmensportfolio, seine eigene App, eigene Schlüssel und eine eigene Webhook-Adresse. Eine Nummer verwendet nur die Schlüssel ihres Kontos.",
+    ),
+    (
+        "Set up another Meta account",
+        "Ein weiteres Meta-Konto einrichten",
+    ),
+    ("{n} of {all}", "{n} von {all}"),
+    ("Official account · Meta", "Offizielles Konto · Meta"),
+    (
+        "Opens mission 4 of this account with an empty field.",
+        "Öffnet Mission 4 dieses Kontos mit leerem Feld.",
+    ),
+    (
+        "The missions of this account and what Meta says now.",
+        "Die Missionen dieses Kontos und was Meta jetzt sagt.",
+    ),
+    ("Remove account", "Konto entfernen"),
+    (
+        "Remove its numbers first: {name} has 1 number.",
+        "Entfernen Sie zuerst seine Nummern: {name} hat 1 Nummer.",
+    ),
+    (
+        "Remove its numbers first: {name} has {n} numbers.",
+        "Entfernen Sie zuerst seine Nummern: {name} hat {n} Nummern.",
+    ),
+    (
+        "Asks you to type the account name.",
+        "Verlangt die Eingabe des Kontonamens.",
+    ),
+    (
+        "A number that was removed still names this account, so it cannot be removed. Nothing was changed.",
+        "Eine entfernte Nummer nennt dieses Konto noch, daher kann es nicht entfernt werden. Es wurde nichts geändert.",
+    ),
+    ("Remove the account {name}?", "Konto {name} entfernen?"),
+    (
+        "Its keys and app secret are erased from Arauto. Meta keeps the portfolio, the app and the Messaging account: delete them there if you want.",
+        "Seine Schlüssel und das App-Geheimnis werden aus Arauto gelöscht. Meta behält das Portfolio, die App und das Nachrichtenkonto: Löschen Sie sie dort, wenn Sie möchten.",
+    ),
+    (
+        "Type the account name to confirm",
+        "Geben Sie zur Bestätigung den Kontonamen ein",
+    ),
+    (
+        "The name typed is not the name of this account. Nothing was changed.",
+        "Der eingegebene Name ist nicht der Name dieses Kontos. Es wurde nichts geändert.",
+    ),
+    (
+        "official · Meta · {account}",
+        "offiziell · Meta · {account}",
+    ),
+    ("1 ready", "1 bereit"),
+    ("{n} ready", "{n} bereit"),
+    ("1 setting up", "1 in Einrichtung"),
+    ("{n} setting up", "{n} in Einrichtung"),
+    ("1 with keys refused", "1 mit abgelehnten Schlüsseln"),
+    ("{n} with keys refused", "{n} mit abgelehnten Schlüsseln"),
+    (
+        "Meta refused the keys of the account {account} (mission 4).",
+        "Meta hat die Schlüssel des Kontos {account} abgelehnt (Mission 4).",
     ),
 ];

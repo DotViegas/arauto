@@ -161,6 +161,17 @@ impl AlertDetails {
         self
     }
 
+    /// The name of an official account, when it is one: the program restricts it to
+    /// `a-z 0-9 _ -`, so it is data of the admin's own and never markup. Anything else is left
+    /// out.
+    #[must_use]
+    pub(crate) fn account(mut self, name: &str) -> Self {
+        if crate::meta::ids::AccountName::parse(name).is_ok() {
+            self.0.insert("account".to_owned(), name.into());
+        }
+        self
+    }
+
     /// The identifier of a row.
     #[must_use]
     pub(crate) fn id(mut self, key: &'static str, value: Uuid) -> Self {
@@ -239,6 +250,25 @@ pub(crate) async fn unseen_about_number(
     .bind(organization.id())
     .bind(kind.as_str())
     .bind(number.as_hyphenated().to_string())
+    .fetch_one(connection)
+    .await
+}
+
+/// Whether an alert of this kind about the official account named `account` is still unseen:
+/// Meta refusing the keys of the account again does not repeat it.
+pub(crate) async fn unseen_about_account(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    kind: AlertKind,
+    account: &str,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert WHERE organization_id = $1 AND kind = $2 \
+                        AND seen_at IS NULL AND details->>'account' = $3)",
+    )
+    .bind(organization.id())
+    .bind(kind.as_str())
+    .bind(account)
     .fetch_one(connection)
     .await
 }

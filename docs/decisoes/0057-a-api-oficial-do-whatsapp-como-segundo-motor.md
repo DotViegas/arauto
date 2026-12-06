@@ -94,3 +94,7 @@ Missions 0 to 18 in seven circles, in the panel and in the command, with progres
 - **The webhook on the port of the connectors.** It would share their connection budget and change `docs/04`; a listener of its own does not.
 - **One engine per organization.** It cannot hold WAHA and the official engine at once; the rule is one per organization and kind.
 - **Waiting to build the guide with the sending engine.** The admin would have to start on Meta only after everything was built, and Meta's own reviews would start later; two parts let Meta's reviews run while the sending engine is built.
+
+## Note of 05/12/2026 (decision 0061)
+
+"One engine per organization and kind", in this decision, now holds only for WAHA. An organization may have one or more official accounts, each an engine of kind `meta_cloud` with a name (the first is named `main`), its own keys, webhook address, setup steps, templates and events, and Meta's ids unique across the whole hub ([decision 0061](0061-mais-de-uma-conta-oficial.md), proposal, built, tested against a fake Meta, not tried on a real Meta account). Wherever this decision speaks of "the" key or "the" account, it means the key or the account of that engine. Nothing else in this decision changes.

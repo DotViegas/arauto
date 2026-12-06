@@ -1745,7 +1745,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("stage|Connect", "Связь"),
     ("stage|Test", "Тест"),
     ("stage|Ready", "Готово"),
-    ("stage|Move", "Перенос"),
     ("Before you start", "Прежде чем начать"),
     (
         "Find your company's business portfolio",
@@ -1794,10 +1793,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Check that your company is verified by Meta",
         "Проверить, что ваша компания верифицирована в Meta",
-    ),
-    (
-        "Have the campaign template approved",
-        "Получить одобрение шаблона кампании",
     ),
     (
         "Check that everything is ready, and confirm the move",
@@ -2097,10 +2092,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paste them in Arauto", "Вставьте их в Arauto"),
     ("Paste it in Arauto", "Вставьте его в Arauto"),
     ("Check with Meta", "Проверить в Meta"),
-    (
-        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
-        "Arauto проведёт вас по Meta за 18 коротких миссий. Каждая открывает нужный экран Meta, говорит, что скопировать и куда вставить, и сразу проверяет.",
-    ),
     ("You need", "Вам понадобится"),
     (
         "Admin access to your company's business portfolio on Meta (Facebook).",
@@ -2113,10 +2104,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Your own phone, for the test message (mission 8).",
         "Ваш собственный телефон для тестового сообщения (миссия 8).",
-    ),
-    (
-        "Only for the last stage: the phone of the number you will move.",
-        "Только для последнего этапа: телефон с номером, который вы переносите.",
     ),
     (
         "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
@@ -2155,10 +2142,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Создайте новое приложение, даже если у вашей компании уже есть одно. Приложение отправляет свои события WhatsApp только на один адрес: если направить на Arauto приложение другой системы, та система будет отключена.",
     ),
     ("Open Create app", "Открыть «Создать приложение»"),
-    (
-        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
-        "{a}: введите имя (например, «Arauto») и свой e-mail. {b}.",
-    ),
     ("Meta|App details", "App details"),
     ("Meta|Next", "Next"),
     ("{a}: choose {b}. {c}.", "{a}: выберите {b}. {c}."),
@@ -2311,20 +2294,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "32 символа, скрыты, пока вы не нажмёте «Показать».",
     ),
     (
-        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
-        "Этот ключ не для Arauto. Arauto только отправляет шаблоны; их создаёт другая ваша система, и ей нужен собственный ключ. Для него у Arauto нет поля.",
-    ),
-    (
         "{a} → {b}: another system user, with another name.",
         "{a} → {b}: другой системный пользователь, с другим именем.",
-    ),
-    (
-        "{a}: the same accounts, with {b}.",
-        "{a}: те же аккаунты, с {b}.",
-    ),
-    (
-        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
-        "{a}: только {manage}. Не отмечайте {send}: эта система создаёт шаблоны, а не отправляет.",
     ),
     (
         "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
@@ -2332,20 +2303,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("When it is done", "Когда закончите"),
     (
-        "I made it and gave it to the team of the templates system",
-        "Я создал(а) ключ и передал(а) его команде системы шаблонов",
-    ),
-    (
         "Arauto cannot see this key: your tick is what it keeps.",
         "Arauto не видит этот ключ: он хранит только вашу галочку.",
-    ),
-    (
-        "Two keys, two systems: if one leaks, the other still holds.",
-        "Два ключа, две системы: если один утечёт, другой останется защищён.",
-    ),
-    (
-        "The same kind of long key as in mission 4.",
-        "Такой же длинный ключ, как в миссии 4.",
     ),
     ("Copy", "Копировать"),
     (
@@ -2534,10 +2493,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("done", "готово"),
     ("current", "текущая"),
     ("left", "осталось"),
-    (
-        "{n} missions in {stages} stages",
-        "Миссий: {n}, этапов: {stages}",
-    ),
     ("Mission {n} of {all}", "Миссия {n} из {all}"),
     (
         "{done} done · {left} left",
@@ -2560,7 +2515,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Закрыть: ваш прогресс сохранится",
     ),
     ("Mission {n}", "Миссия {n}"),
-    ("setting up", "настраивается"),
     ("not set", "не задан"),
     ("Meta test number", "Тестовый номер Meta"),
     ("official · Meta", "официальный · Meta"),
@@ -2654,16 +2608,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paused", "Приостановлен"),
     ("Disabled", "Отключён"),
     (
-        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
-        "Шаблон создаёт система, которая запускает вашу кампанию; Meta его проверяет. Arauto только читает список у Meta и отправляет одобренные шаблоны.",
-    ),
-    (
         "Templates Meta has for this account",
         "Шаблоны Meta для этого аккаунта",
-    ),
-    (
-        "No template yet. When the template system creates one, it shows here.",
-        "Шаблонов пока нет. Когда система шаблонов создаст один, он появится здесь.",
     ),
     ("Category", "Категория"),
     (
@@ -2706,14 +2652,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "App published: you said it is done (mission 10).",
         "Приложение опубликовано: вы сказали, что это сделано (миссия 10).",
-    ),
-    (
-        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
-        "Отображаемое имя: Meta проверяет его, когда номер добавлен; можно продолжать (миссия 11).",
-    ),
-    (
-        "Campaign template approved (mission 13).",
-        "Шаблон кампании одобрен (миссия 13).",
     ),
     (
         "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
@@ -3142,10 +3080,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Открывает миссию 4 с пустым полем. Миссия 5 делает то же для секрета приложения.",
     ),
     ("Setup guide", "Руководство по настройке"),
-    (
-        "The 18 missions and what Meta says now.",
-        "18 миссий и то, что Meta говорит сейчас.",
-    ),
     ("Register again", "Зарегистрировать снова"),
     (
         "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
@@ -3400,5 +3334,242 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "{alias} был изменён после того, как вы открыли это окно. Ничего не сохранено. Теперь окно показывает сохранённое: внесите изменение заново.",
+    ),
+    // official accounts (more than one Meta account per organization)
+    ("stage|Number", "Номер"),
+    ("Have a template approved", "Получить одобрение шаблона"),
+    (
+        "This business portfolio is already the account {account}. Use the account {account}, or another portfolio. Nothing was saved.",
+        "Это бизнес-портфолио уже является аккаунтом {account}. Используйте аккаунт {account} или другое портфолио. Ничего не сохранено.",
+    ),
+    (
+        "This app already belongs to the account {account}. Make a new app for this account (mission 2): an app sends its WhatsApp events to one address only. Nothing was saved.",
+        "Это приложение уже принадлежит аккаунту {account}. Создайте для этого аккаунта новое приложение (миссия 2): приложение отправляет свои события WhatsApp только на один адрес. Ничего не сохранено.",
+    ),
+    (
+        "This Messaging account already belongs to the account {account}. Nothing was saved.",
+        "Этот аккаунт для сообщений уже принадлежит аккаунту {account}. Ничего не сохранено.",
+    ),
+    (
+        "This test number already belongs to the account {account}. Nothing was saved.",
+        "Этот тестовый номер уже принадлежит аккаунту {account}. Ничего не сохранено.",
+    ),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32, starting with a letter or a digit.",
+        "Строчные буквы, цифры, дефис и подчёркивание, до 32 символов, начиная с буквы или цифры.",
+    ),
+    (
+        "Use only lowercase letters, digits, hyphen and underscore. Nothing was saved.",
+        "Используйте только строчные буквы, цифры, дефис и подчёркивание. Ничего не сохранено.",
+    ),
+    (
+        "Arauto guides you through Meta in short missions: 13 to set up the account, then 4 or 5 to add a number. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto проведёт вас по Meta короткими миссиями: 13, чтобы настроить аккаунт, затем 4 или 5, чтобы добавить номер. Каждая открывает нужный экран Meta, говорит, что скопировать и куда вставить, и сразу проверяет.",
+    ),
+    (
+        "Only for the last stage: a telephone for the new number, or the phone of the number you will move.",
+        "Только для последнего этапа: телефон для нового номера или телефон с номером, который вы переносите.",
+    ),
+    ("Name this account", "Дайте имя этому аккаунту"),
+    ("Account name", "Имя аккаунта"),
+    (
+        "The name {name} is already used by another account. Nothing was saved.",
+        "Имя {name} уже используется другим аккаунтом. Ничего не сохранено.",
+    ),
+    (
+        "Saved. This account is called {name}.",
+        "Сохранено. Этот аккаунт называется {name}.",
+    ),
+    (
+        "{a}: type a name (for example “Arauto {account}”) and your e-mail. {b}.",
+        "{a}: введите имя (например, «Arauto {account}») и свой e-mail. {b}.",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours may create them, and it needs its own key. Arauto has no field for it. If no other system creates templates for this account, tick it and go on.",
+        "Этот ключ не для Arauto. Arauto только отправляет шаблоны; их может создавать другая ваша система, и ей нужен собственный ключ. Для него у Arauto нет поля. Если для этого аккаунта шаблоны не создаёт никакая другая система, поставьте галочку и продолжайте.",
+    ),
+    ("{a}: only {manage}.", "{a}: только {manage}."),
+    (
+        "I made it and gave it to the team of the templates system, or no other system creates templates",
+        "Я создал(а) ключ и передал(а) его команде системы шаблонов, или шаблоны не создаёт никакая другая система",
+    ),
+    (
+        "Create the template in WhatsApp Manager. Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "Создайте шаблон в WhatsApp Manager. Meta его проверит. Arauto только читает список из Meta и отправляет одобренные шаблоны.",
+    ),
+    (
+        "No template yet. When you create it in WhatsApp Manager, it shows here.",
+        "Шаблонов пока нет. Когда вы создадите шаблон в WhatsApp Manager, он появится здесь.",
+    ),
+    (
+        "Display name: Meta has not verified it yet; you can go on (mission 11).",
+        "Отображаемое имя: Meta ещё не проверила его; можно продолжать (миссия 11).",
+    ),
+    (
+        "Template approved (mission 13).",
+        "Шаблон одобрен (миссия 13).",
+    ),
+    (
+        "Choose how to add the number",
+        "Выберите, как добавить номер",
+    ),
+    ("Ready, and name the number", "Всё готово: дайте имя номеру"),
+    (
+        "13 missions to set up the account, then 4 or 5 to add a number",
+        "13 миссий, чтобы настроить аккаунт, затем 4 или 5, чтобы добавить номер",
+    ),
+    (
+        "{done} done of {all} · choose how to add the number",
+        "Выполнено: {done} из {all} · выберите, как добавить номер",
+    ),
+    ("{done} done · 1 left", "Выполнено: {done} · осталось: 1"),
+    (
+        "The next mission opens when the name is saved.",
+        "Следующая миссия откроется, когда имя будет сохранено.",
+    ),
+    (
+        "Choose one to go on.",
+        "Выберите один вариант, чтобы продолжить.",
+    ),
+    ("Official account · {name}", "Официальный аккаунт · {name}"),
+    ("Official account", "Официальный аккаунт"),
+    ("Meta account", "Аккаунт Meta"),
+    (
+        "The 17 missions and what Meta says now.",
+        "17 миссий и то, что Meta говорит сейчас.",
+    ),
+    ("A new number", "Новый номер"),
+    (
+        "A telephone that is not on WhatsApp on any phone, or that you can take out of it.",
+        "Телефонный номер, которого нет в WhatsApp ни на одном телефоне или который можно оттуда убрать.",
+    ),
+    ("Move a number from WAHA", "Перенести номер из WAHA"),
+    (
+        "The number leaves WAHA and the WhatsApp app on the phone; its old conversations stay behind.",
+        "Номер уходит из WAHA и из приложения WhatsApp на телефоне; его старые переписки остаются на прежнем месте.",
+    ),
+    (
+        "The account {name} is ready. Now add the number people will write to.",
+        "Аккаунт {name} готов. Теперь добавьте номер, на который будут писать люди.",
+    ),
+    (
+        "How do you add the number?",
+        "Как вы хотите добавить номер?",
+    ),
+    (
+        "Next: 5 missions to move the number.",
+        "Далее: 5 миссий, чтобы перенести номер.",
+    ),
+    (
+        "The account {name} is ready for a number. Before that:",
+        "Аккаунт {name} готов к добавлению номера. Сначала:",
+    ),
+    ("Name the number", "Дайте имя номеру"),
+    ("Alias of the new number", "Псевдоним нового номера"),
+    (
+        "Saved. The number will be called {alias}.",
+        "Сохранено. Номер будет называться {alias}.",
+    ),
+    (
+        "Arauto uses the code once and keeps it nowhere.",
+        "Arauto использует код один раз и нигде его не хранит.",
+    ),
+    (
+        "Found the number of {alias}: {phone}.",
+        "Найден номер {alias}: {phone}.",
+    ),
+    ("Found the number of {alias}.", "Найден номер {alias}."),
+    (
+        "Next, Arauto registers it.",
+        "Затем Arauto его зарегистрирует.",
+    ),
+    (
+        "Meta refused the registration (code {code}). Check the 6 digits and register again. Nothing was saved.",
+        "Meta отклонила регистрацию (код {code}). Проверьте 6 цифр и зарегистрируйте номер снова. Ничего не сохранено.",
+    ),
+    (
+        "{alias} is on the account {account}: it uses its keys and its templates.",
+        "{alias} относится к аккаунту {account}: использует его ключи и его шаблоны.",
+    ),
+    (
+        "When Meta approves the display name later, Arauto tells you in the alerts: register again, with the same PIN, for people to see the name.",
+        "Когда Meta позже одобрит отображаемое имя, Arauto сообщит об этом в оповещениях: зарегистрируйтесь снова с тем же PIN, чтобы люди видели имя.",
+    ),
+    (
+        "Your message arrived and Arauto's answer reached you. The number is in the list as official · Meta · {account}, Connected, with no Hermes with access yet.",
+        "Ваше сообщение пришло, и ответ Arauto дошёл до вас. Номер в списке отображается как официальный · Meta · {account}, Подключён, пока без Hermes с доступом.",
+    ),
+    (
+        "Write any word to {alias} ({phone}) on WhatsApp.",
+        "Напишите любое слово на {alias} ({phone}) в WhatsApp.",
+    ),
+    ("Ready", "Готово"),
+    ("Removed the account {name}.", "Аккаунт {name} удалён."),
+    ("1 number", "1 номер"),
+    ("{n} numbers", "Номеров: {n}"),
+    ("Official accounts", "Официальные аккаунты"),
+    ("Account", "Аккаунт"),
+    ("Add a number", "Добавить номер"),
+    (
+        "Each account has its own business portfolio, app, keys and webhook address. A number uses only the keys of its account.",
+        "У каждого аккаунта свои бизнес-портфолио, приложение, ключи и адрес вебхука. Номер использует только ключи своего аккаунта.",
+    ),
+    (
+        "Set up another Meta account",
+        "Настроить другой аккаунт Meta",
+    ),
+    ("{n} of {all}", "{n} из {all}"),
+    ("Official account · Meta", "Официальный аккаунт · Meta"),
+    (
+        "Opens mission 4 of this account with an empty field.",
+        "Открывает миссию 4 этого аккаунта с пустым полем.",
+    ),
+    (
+        "The missions of this account and what Meta says now.",
+        "Миссии этого аккаунта и то, что Meta говорит сейчас.",
+    ),
+    ("Remove account", "Удалить аккаунт"),
+    (
+        "Remove its numbers first: {name} has 1 number.",
+        "Сначала удалите его номера: у {name} 1 номер.",
+    ),
+    (
+        "Remove its numbers first: {name} has {n} numbers.",
+        "Сначала удалите его номера: у {name} номеров: {n}.",
+    ),
+    (
+        "Asks you to type the account name.",
+        "Просит ввести имя аккаунта.",
+    ),
+    (
+        "A number that was removed still names this account, so it cannot be removed. Nothing was changed.",
+        "Удалённый номер всё ещё указывает на этот аккаунт, поэтому аккаунт нельзя удалить. Ничего не изменено.",
+    ),
+    ("Remove the account {name}?", "Удалить аккаунт {name}?"),
+    (
+        "Its keys and app secret are erased from Arauto. Meta keeps the portfolio, the app and the Messaging account: delete them there if you want.",
+        "Его ключи и секрет приложения стираются из Arauto. Meta сохраняет бизнес-портфолио, приложение и аккаунт для сообщений: при желании удалите их там.",
+    ),
+    (
+        "Type the account name to confirm",
+        "Введите имя аккаунта для подтверждения",
+    ),
+    (
+        "The name typed is not the name of this account. Nothing was changed.",
+        "Введённое имя не совпадает с именем этого аккаунта. Ничего не изменено.",
+    ),
+    (
+        "official · Meta · {account}",
+        "официальный · Meta · {account}",
+    ),
+    ("1 ready", "Готово: 1"),
+    ("{n} ready", "Готово: {n}"),
+    ("1 setting up", "Настраивается: 1"),
+    ("{n} setting up", "Настраивается: {n}"),
+    ("1 with keys refused", "С отклонёнными ключами: 1"),
+    ("{n} with keys refused", "С отклонёнными ключами: {n}"),
+    (
+        "Meta refused the keys of the account {account} (mission 4).",
+        "Meta отклонила ключи аккаунта {account} (миссия 4).",
     ),
 ];

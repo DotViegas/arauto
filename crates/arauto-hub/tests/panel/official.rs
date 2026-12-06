@@ -127,10 +127,10 @@ async fn the_guide_is_only_for_a_session_and_a_page_never_asks_meta() {
         resumed.contains("Create a new app, only for Arauto"),
         "{resumed}"
     );
-    assert!(resumed.contains("Mission 2 of 18"), "{resumed}");
+    assert!(resumed.contains("Mission 2 of 17"), "{resumed}");
     let list = rig.get("/whatsapps").await.text();
     assert!(
-        list.contains("Continue setup") && list.contains("Mission 2 of 18"),
+        list.contains("Continue setup") && list.contains("Mission 2 of 17"),
         "{list}"
     );
     assert!(rig.meta.seen().is_empty(), "a page asked Meta");
@@ -420,13 +420,28 @@ impl MoveRig {
         self.rig.get(path).await
     }
 
+    /// A form of the guide. The forms of the missions of a move carry the way, as the page
+    /// puts it in them.
     async fn post(&self, path: &str, body: &str) -> arauto_testkit::http::Response {
-        self.rig.post(path, body).await
+        let moving = [
+            "phone-check",
+            "request-code",
+            "verify-code",
+            "register",
+            "answer",
+        ]
+        .iter()
+        .any(|name| path == format!("/whatsapps/official/{name}"));
+        if moving {
+            self.rig.post(path, &format!("{body}&p=move")).await
+        } else {
+            self.rig.post(path, body).await
+        }
     }
 
     /// The setup of the guide: ids, keys, checks and ticks; the steps only Meta's events light
     /// are written as the webhook would have; the test message answered only when `answered`.
-    async fn setup(&self, answered: bool) {
+    pub(crate) async fn setup(&self, answered: bool) {
         use arauto_hub::admin::meta::PastedIds;
         use arauto_hub::meta::setup::Step;
         let world = &self.rig.world;
@@ -623,13 +638,21 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
     );
     let window = rig.get("/whatsapps/actions?alias=balcao").await.text();
     assert!(window.contains("Move to the official API"), "{window}");
-    assert!(window.contains("m=14&amp;alias=balcao"), "{window}");
+    assert!(
+        window.contains("m=14&amp;p=move&amp;alias=balcao"),
+        "{window}"
+    );
 
     // 14: the choice, the start, the window that asks.
-    let choose = rig.get("/whatsapps/official?m=14").await.text();
-    assert!(choose.contains("m=14&amp;alias=balcao"), "{choose}");
+    let choice = rig.get("/whatsapps/official?m=14").await.text();
+    assert!(choice.contains("Move a number from WAHA"), "{choice}");
+    let choose = rig.get("/whatsapps/official?m=14&p=move").await.text();
+    assert!(
+        choose.contains("m=14&amp;a=main&amp;p=move&amp;alias=balcao"),
+        "{choose}"
+    );
     let start = rig
-        .get("/whatsapps/official?m=14&alias=balcao")
+        .get("/whatsapps/official?m=14&p=move&alias=balcao")
         .await
         .text();
     assert!(start.contains("Start the move"), "{start}");
@@ -657,7 +680,7 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
     assert_eq!(confirmed.status, 303, "{}", confirmed.text());
     assert_eq!(
         confirmed.header("location"),
-        Some("/whatsapps/official?m=15&alias=balcao")
+        Some("/whatsapps/official?m=15&a=main&p=move&alias=balcao")
     );
     // A number that is no number of this hub moves nowhere.
     let ghost = rig
@@ -670,7 +693,7 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
 
     // 15: the tick and the wait.
     let tick = rig
-        .get("/whatsapps/official?m=15&alias=balcao")
+        .get("/whatsapps/official?m=15&p=move&alias=balcao")
         .await
         .text();
     assert!(tick.contains("I deleted the WhatsApp account"), "{tick}");
@@ -683,7 +706,10 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
         .await;
     assert_eq!(deleted.status, 303);
     let location = deleted.header("location").unwrap().to_owned();
-    assert!(location.contains("m=15&alias=balcao&since="), "{location}");
+    assert!(
+        location.contains("m=15&a=main&p=move&alias=balcao&since="),
+        "{location}"
+    );
     let waiting = rig.get(&location).await.text();
     assert!(waiting.contains("data-seconds=\""), "{waiting}");
     assert!(
@@ -798,13 +824,14 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
             .await
             .contains(&format!("\"phone_number_id\":\"{MOVED_ID}\""))
     );
+    // A ready account with no number has no row of its own: nothing official in the list yet.
     assert_eq!(
         rig.get("/whatsapps")
             .await
             .text()
             .matches("tag kind\">official · Meta")
             .count(),
-        1
+        0
     );
     rig.meta.with(|state| state.refuse_all = None);
 
@@ -817,7 +844,10 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
     assert_eq!(moved.status, 200, "{}", moved.text());
     let page = moved.text();
     assert!(page.contains("is official now"), "{page}");
-    assert!(page.contains("m=18&amp;alias=balcao&amp;since="), "{page}");
+    assert!(
+        page.contains("m=18&amp;a=main&amp;p=move&amp;alias=balcao&amp;since="),
+        "{page}"
+    );
     assert!(!page.contains(PIN), "{page}");
     let kept = rig.kept().await;
     assert!(
@@ -828,16 +858,16 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
     // No page carries it afterwards, and the list says the number is official.
     for path in [
         "/whatsapps",
-        "/whatsapps/official?m=17&alias=balcao",
-        "/whatsapps/official?m=16&alias=balcao",
+        "/whatsapps/official?m=17&p=move&alias=balcao",
+        "/whatsapps/official?m=16&p=move&alias=balcao",
     ] {
         let text = rig.get(path).await.text();
         assert!(!text.contains(PIN), "{path}");
     }
     let list = rig.get("/whatsapps").await.text();
     assert_eq!(
-        list.matches("tag kind\">official · Meta").count(),
-        2,
+        list.matches("tag kind\">official · Meta · main").count(),
+        1,
         "{list}"
     );
     let window = rig.get("/whatsapps/actions?alias=balcao").await.text();
@@ -845,7 +875,7 @@ async fn the_move_asks_the_alias_and_moves_the_number_only_after_meta_registers_
 
     // 18: waiting for a real message; an answer to a chat that is not there is refused.
     let last = rig
-        .get("/whatsapps/official?m=18&alias=balcao&since=1")
+        .get("/whatsapps/official?m=18&p=move&alias=balcao&since=1")
         .await
         .text();
     assert!(last.contains("Write any word to"), "{last}");
@@ -953,7 +983,7 @@ async fn an_official_row_says_its_quality_its_shared_limit_and_the_state_of_its_
     .unwrap();
     let list = rig.get("/whatsapps").await.text();
     assert!(
-        list.contains("<span class=\"tag kind\">official · Meta</span>"),
+        list.contains("<span class=\"tag kind\">official · Meta · main</span>"),
         "{list}"
     );
     assert!(
@@ -1176,7 +1206,7 @@ async fn mission_18_is_done_from_the_archive_and_a_second_answer_sends_nothing()
     let (contact, key, number) = moved_with_a_message(&rig).await;
     let world = &rig.rig.world;
     let form = format!("alias=balcao&chat={contact}&since=1");
-    let page = "/whatsapps/official?m=18&alias=balcao&since=1";
+    let page = "/whatsapps/official?m=18&p=move&alias=balcao&since=1";
 
     // The message that came in, and another text of the number, are no answer.
     {
@@ -1219,7 +1249,7 @@ async fn mission_18_is_done_from_the_archive_and_a_second_answer_sends_nothing()
     assert_eq!(rig.posts("/messages"), 1, "one answer, not two");
 
     // A reload, with or without the address that carries the move, shows it done.
-    for path in [page, "/whatsapps/official?m=18&alias=balcao"] {
+    for path in [page, "/whatsapps/official?m=18&p=move&alias=balcao"] {
         let reloaded = rig.get(path).await.text();
         assert!(
             reloaded.contains("balcao is official"),
@@ -1258,9 +1288,9 @@ async fn an_answer_already_in_the_archive_shows_mission_18_done_with_no_new_mess
     let rig = move_rig().await;
     let (contact, key, number) = moved_with_a_message(&rig).await;
     let world = &rig.rig.world;
-    let page = "/whatsapps/official?m=18&alias=balcao";
+    let page = "/whatsapps/official?m=18&p=move&alias=balcao";
     assert!(
-        rig.get("/whatsapps/official?m=18&alias=balcao&since=1")
+        rig.get("/whatsapps/official?m=18&p=move&alias=balcao&since=1")
             .await
             .text()
             .contains("Send an answer")
@@ -1290,7 +1320,7 @@ async fn an_answer_already_in_the_archive_shows_mission_18_done_with_no_new_mess
     assert_eq!(rig.posts("/messages"), 0, "nothing was sent");
     // An alias the hub does not have shows no such state.
     let other = rig
-        .get("/whatsapps/official?m=18&alias=nobody")
+        .get("/whatsapps/official?m=18&p=move&alias=nobody")
         .await
         .text();
     assert!(!other.contains("is official"), "{other}");

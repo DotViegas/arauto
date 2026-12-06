@@ -1739,7 +1739,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("stage|Connect", "接続"),
     ("stage|Test", "テスト"),
     ("stage|Ready", "準備"),
-    ("stage|Move", "移行"),
     ("Before you start", "始める前に"),
     (
         "Find your company's business portfolio",
@@ -1788,10 +1787,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Check that your company is verified by Meta",
         "会社が Meta で認証済みであることを確認する",
-    ),
-    (
-        "Have the campaign template approved",
-        "キャンペーン用テンプレートを承認してもらう",
     ),
     (
         "Check that everything is ready, and confirm the move",
@@ -2091,10 +2086,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paste them in Arauto", "Arauto に貼り付ける"),
     ("Paste it in Arauto", "Arauto に貼り付ける"),
     ("Check with Meta", "Meta と照合する"),
-    (
-        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
-        "Arauto は、18 個の短いミッションで Meta の操作を案内します。各ミッションは Meta の該当画面を開き、何をコピーしてどこに貼り付けるかを示し、その場で確認します。",
-    ),
     ("You need", "必要なもの"),
     (
         "Admin access to your company's business portfolio on Meta (Facebook).",
@@ -2107,10 +2098,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Your own phone, for the test message (mission 8).",
         "ご自身のスマートフォン（テストメッセージ用、ミッション 8）。",
-    ),
-    (
-        "Only for the last stage: the phone of the number you will move.",
-        "最後のステージのみ: 移行する番号のスマートフォン。",
     ),
     (
         "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
@@ -2149,10 +2136,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "会社にすでにアプリがあっても、新しいアプリを作成してください。アプリは WhatsApp のイベントを 1 つのアドレスにしか送信しません。別のシステムのアプリを Arauto に向けると、そのシステムが切断されます。",
     ),
     ("Open Create app", "「アプリを作成」を開く"),
-    (
-        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
-        "{a}: 名前（例: 「Arauto」）とメールアドレスを入力します。{b}。",
-    ),
     ("Meta|App details", "App details"),
     ("Meta|Next", "Next"),
     ("{a}: choose {b}. {c}.", "{a}: {b} を選びます。{c}。"),
@@ -2302,20 +2285,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "32 文字。「表示」をクリックするまで隠されています。",
     ),
     (
-        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
-        "このキーは Arauto 用ではありません。Arauto はテンプレートを送信するだけで、作成は別のシステムが行い、そのシステムには専用のキーが必要です。Arauto にはそのためのフィールドがありません。",
-    ),
-    (
         "{a} → {b}: another system user, with another name.",
         "{a} → {b}: 別のシステムユーザー（別の名前）。",
-    ),
-    (
-        "{a}: the same accounts, with {b}.",
-        "{a}: 同じアカウントで、{b}。",
-    ),
-    (
-        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
-        "{a}: {manage} のみ。{send} はオフのままにします。そのシステムはテンプレートを作成するだけで、送信しません。",
     ),
     (
         "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
@@ -2323,20 +2294,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("When it is done", "完了したら"),
     (
-        "I made it and gave it to the team of the templates system",
-        "作成して、テンプレートシステムのチームに渡しました",
-    ),
-    (
         "Arauto cannot see this key: your tick is what it keeps.",
         "Arauto はこのキーを見られません。保存するのはあなたのチェックだけです。",
-    ),
-    (
-        "Two keys, two systems: if one leaks, the other still holds.",
-        "2 つのキー、2 つのシステム: 片方が漏れても、もう片方は守られます。",
-    ),
-    (
-        "The same kind of long key as in mission 4.",
-        "ミッション 4 と同じ種類の長いキー。",
     ),
     ("Copy", "コピー"),
     (
@@ -2525,10 +2484,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("done", "完了"),
     ("current", "現在"),
     ("left", "残り"),
-    (
-        "{n} missions in {stages} stages",
-        "{stages} ステージ、{n} ミッション",
-    ),
     ("Mission {n} of {all}", "ミッション {n} / {all}"),
     ("{done} done · {left} left", "完了 {done} · 残り {left}"),
     ("Stop here", "ここで止める"),
@@ -2545,7 +2500,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Close: your progress is kept", "閉じる: 進捗は保存されます"),
     ("Mission {n}", "ミッション {n}"),
-    ("setting up", "設定中"),
     ("not set", "未設定"),
     ("Meta test number", "Meta のテスト用番号"),
     ("official · Meta", "公式 · Meta"),
@@ -2636,16 +2590,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paused", "一時停止"),
     ("Disabled", "無効"),
     (
-        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
-        "キャンペーンを実行するシステムがテンプレートを作成し、Meta が審査します。Arauto は Meta から一覧を読み取り、承認済みのテンプレートを送るだけです。",
-    ),
-    (
         "Templates Meta has for this account",
         "このアカウントに対して Meta が持つテンプレート",
-    ),
-    (
-        "No template yet. When the template system creates one, it shows here.",
-        "テンプレートはまだありません。テンプレートのシステムが作成すると、ここに表示されます。",
     ),
     ("Category", "カテゴリ"),
     (
@@ -2685,14 +2631,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "App published: you said it is done (mission 10).",
         "アプリを公開: 完了したとのことです（ミッション 10）。",
-    ),
-    (
-        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
-        "表示名: 番号を追加すると Meta が確認します。先に進めます（ミッション 11）。",
-    ),
-    (
-        "Campaign template approved (mission 13).",
-        "キャンペーン用テンプレートを承認済み（ミッション 13）。",
     ),
     (
         "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
@@ -3118,10 +3056,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "空のフィールドでミッション 4 を開きます。ミッション 5 は、アプリシークレットについて同じことをします。",
     ),
     ("Setup guide", "セットアップガイド"),
-    (
-        "The 18 missions and what Meta says now.",
-        "18 のミッションと、Meta が今言っていること。",
-    ),
     ("Register again", "再登録"),
     (
         "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
@@ -3379,5 +3313,239 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "このウィンドウを開いた後に {alias} が変更されました。何も保存されていません。ウィンドウには保存済みの内容が表示されています。もう一度変更してください。",
+    ),
+    // official accounts (more than one Meta account per organization)
+    ("stage|Number", "番号"),
+    ("Have a template approved", "テンプレートを承認してもらう"),
+    (
+        "This business portfolio is already the account {account}. Use the account {account}, or another portfolio. Nothing was saved.",
+        "このビジネスポートフォリオはすでにアカウント {account} です。アカウント {account} を使うか、別のポートフォリオを使ってください。何も保存されていません。",
+    ),
+    (
+        "This app already belongs to the account {account}. Make a new app for this account (mission 2): an app sends its WhatsApp events to one address only. Nothing was saved.",
+        "このアプリはすでにアカウント {account} に属しています。このアカウント用に新しいアプリを作成してください（ミッション 2）。1 つのアプリが WhatsApp のイベントを送れるアドレスは 1 つだけです。何も保存されていません。",
+    ),
+    (
+        "This Messaging account already belongs to the account {account}. Nothing was saved.",
+        "このメッセージングアカウントはすでにアカウント {account} に属しています。何も保存されていません。",
+    ),
+    (
+        "This test number already belongs to the account {account}. Nothing was saved.",
+        "このテスト用の番号はすでにアカウント {account} に属しています。何も保存されていません。",
+    ),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32, starting with a letter or a digit.",
+        "英小文字、数字、ハイフン、アンダースコアで最大 32 文字。英小文字または数字で始めてください。",
+    ),
+    (
+        "Use only lowercase letters, digits, hyphen and underscore. Nothing was saved.",
+        "英小文字、数字、ハイフン、アンダースコアだけを使ってください。何も保存されていません。",
+    ),
+    (
+        "Arauto guides you through Meta in short missions: 13 to set up the account, then 4 or 5 to add a number. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto は短いミッションで Meta の操作を案内します。アカウントの設定に 13 個、そのあと番号の追加に 4 〜 5 個です。各ミッションでは Meta の該当する画面を開き、何をコピーしてどこに貼り付けるかを示し、その場で確認します。",
+    ),
+    (
+        "Only for the last stage: a telephone for the new number, or the phone of the number you will move.",
+        "最後のステージでのみ必要です。新しい番号用の電話、または移行する番号の電話。",
+    ),
+    ("Name this account", "このアカウントに名前を付ける"),
+    ("Account name", "アカウント名"),
+    (
+        "The name {name} is already used by another account. Nothing was saved.",
+        "名前 {name} はすでに別のアカウントで使われています。何も保存されていません。",
+    ),
+    (
+        "Saved. This account is called {name}.",
+        "保存しました。このアカウントの名前は {name} です。",
+    ),
+    (
+        "{a}: type a name (for example “Arauto {account}”) and your e-mail. {b}.",
+        "{a}: 名前（例:「Arauto {account}」）とメールアドレスを入力します。{b}。",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours may create them, and it needs its own key. Arauto has no field for it. If no other system creates templates for this account, tick it and go on.",
+        "このキーは Arauto 用ではありません。Arauto はテンプレートを送信するだけで、作成は別のシステムが行う場合があり、そのシステムには専用のキーが必要です。Arauto にはそのためのフィールドがありません。このアカウントのテンプレートを作成する別のシステムがない場合は、チェックを入れて先へ進んでください。",
+    ),
+    ("{a}: only {manage}.", "{a}: {manage} のみ。"),
+    (
+        "I made it and gave it to the team of the templates system, or no other system creates templates",
+        "作成して、テンプレートシステムのチームに渡しました。または、テンプレートを作成する別のシステムはありません",
+    ),
+    (
+        "Create the template in WhatsApp Manager. Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "テンプレートは WhatsApp Manager で作成します。Meta が審査します。Arauto は Meta から一覧を読み取り、承認済みのテンプレートを送るだけです。",
+    ),
+    (
+        "No template yet. When you create it in WhatsApp Manager, it shows here.",
+        "テンプレートはまだありません。WhatsApp Manager で作成すると、ここに表示されます。",
+    ),
+    (
+        "Display name: Meta has not verified it yet; you can go on (mission 11).",
+        "表示名: Meta はまだ確認していません。先へ進めます（ミッション 11）。",
+    ),
+    (
+        "Template approved (mission 13).",
+        "テンプレートが承認されました（ミッション 13）。",
+    ),
+    ("Choose how to add the number", "番号の追加方法を選ぶ"),
+    ("Ready, and name the number", "準備完了、番号に名前を付ける"),
+    (
+        "13 missions to set up the account, then 4 or 5 to add a number",
+        "アカウントの設定に 13 ミッション、そのあと番号の追加に 4 〜 5 ミッション",
+    ),
+    (
+        "{done} done of {all} · choose how to add the number",
+        "{all} 件中 {done} 件完了 · 番号の追加方法を選ぶ",
+    ),
+    ("{done} done · 1 left", "完了 {done} · 残り 1"),
+    (
+        "The next mission opens when the name is saved.",
+        "名前を保存すると、次のミッションが開きます。",
+    ),
+    (
+        "Choose one to go on.",
+        "先へ進むには、どちらか 1 つを選んでください。",
+    ),
+    ("Official account · {name}", "公式アカウント · {name}"),
+    ("Official account", "公式アカウント"),
+    ("Meta account", "Meta アカウント"),
+    (
+        "The 17 missions and what Meta says now.",
+        "17 個のミッションと、Meta の現在の状況。",
+    ),
+    ("A new number", "新しい番号"),
+    (
+        "A telephone that is not on WhatsApp on any phone, or that you can take out of it.",
+        "どの電話の WhatsApp にも登録されていない電話番号、またはそこから外せる電話番号。",
+    ),
+    ("Move a number from WAHA", "WAHA から番号を移行"),
+    (
+        "The number leaves WAHA and the WhatsApp app on the phone; its old conversations stay behind.",
+        "番号は WAHA と電話の WhatsApp アプリから外れます。以前の会話は元の場所に残ります。",
+    ),
+    (
+        "The account {name} is ready. Now add the number people will write to.",
+        "アカウント {name} の準備ができました。次に、相手が連絡してくる番号を追加します。",
+    ),
+    (
+        "How do you add the number?",
+        "番号をどのように追加しますか？",
+    ),
+    (
+        "Next: 5 missions to move the number.",
+        "次: 番号を移行する 5 つのミッション。",
+    ),
+    (
+        "The account {name} is ready for a number. Before that:",
+        "アカウント {name} は番号を追加できる状態です。その前に:",
+    ),
+    ("Name the number", "番号に名前を付ける"),
+    ("Alias of the new number", "新しい番号の別名"),
+    (
+        "Saved. The number will be called {alias}.",
+        "保存しました。この番号の別名は {alias} になります。",
+    ),
+    (
+        "Arauto uses the code once and keeps it nowhere.",
+        "Arauto はコードを 1 回だけ使い、どこにも保存しません。",
+    ),
+    (
+        "Found the number of {alias}: {phone}.",
+        "{alias} の番号が見つかりました: {phone}。",
+    ),
+    (
+        "Found the number of {alias}.",
+        "{alias} の番号が見つかりました。",
+    ),
+    ("Next, Arauto registers it.", "次に、Arauto が登録します。"),
+    (
+        "Meta refused the registration (code {code}). Check the 6 digits and register again. Nothing was saved.",
+        "Meta が登録を拒否しました（コード {code}）。6 桁を確認して、もう一度登録してください。何も保存されていません。",
+    ),
+    (
+        "{alias} is on the account {account}: it uses its keys and its templates.",
+        "{alias} はアカウント {account} にあり、そのキーとテンプレートを使います。",
+    ),
+    (
+        "When Meta approves the display name later, Arauto tells you in the alerts: register again, with the same PIN, for people to see the name.",
+        "後で Meta が表示名を承認すると、Arauto がアラートでお知らせします。相手に名前が表示されるよう、同じ PIN でもう一度登録してください。",
+    ),
+    (
+        "Your message arrived and Arauto's answer reached you. The number is in the list as official · Meta · {account}, Connected, with no Hermes with access yet.",
+        "メッセージが届き、Arauto の返信もあなたに届きました。番号は一覧に 公式 · Meta · {account}、接続済み、アクセス権のある Hermes はまだなし、として表示されます。",
+    ),
+    (
+        "Write any word to {alias} ({phone}) on WhatsApp.",
+        "WhatsApp で {alias}（{phone}）に何か一言送ってください。",
+    ),
+    ("Ready", "準備完了"),
+    (
+        "Removed the account {name}.",
+        "アカウント {name} を削除しました。",
+    ),
+    ("1 number", "番号 1 件"),
+    ("{n} numbers", "番号 {n} 件"),
+    ("Official accounts", "公式アカウント"),
+    ("Account", "アカウント"),
+    ("Add a number", "番号を追加"),
+    (
+        "Each account has its own business portfolio, app, keys and webhook address. A number uses only the keys of its account.",
+        "各アカウントには、専用のビジネスポートフォリオ、アプリ、キー、Webhook のアドレスがあります。番号は自分のアカウントのキーだけを使います。",
+    ),
+    ("Set up another Meta account", "別の Meta アカウントを設定"),
+    ("{n} of {all}", "{n} / {all}"),
+    ("Official account · Meta", "公式アカウント · Meta"),
+    (
+        "Opens mission 4 of this account with an empty field.",
+        "このアカウントのミッション 4 を、空のフィールドで開きます。",
+    ),
+    (
+        "The missions of this account and what Meta says now.",
+        "このアカウントのミッションと、Meta の現在の状況。",
+    ),
+    ("Remove account", "アカウントを削除"),
+    (
+        "Remove its numbers first: {name} has 1 number.",
+        "先にこのアカウントの番号を削除してください。{name} には番号が 1 件あります。",
+    ),
+    (
+        "Remove its numbers first: {name} has {n} numbers.",
+        "先にこのアカウントの番号を削除してください。{name} には番号が {n} 件あります。",
+    ),
+    (
+        "Asks you to type the account name.",
+        "アカウント名の入力を求めます。",
+    ),
+    (
+        "A number that was removed still names this account, so it cannot be removed. Nothing was changed.",
+        "削除済みの番号がまだこのアカウントを参照しているため、削除できません。何も変更していません。",
+    ),
+    (
+        "Remove the account {name}?",
+        "アカウント {name} を削除しますか？",
+    ),
+    (
+        "Its keys and app secret are erased from Arauto. Meta keeps the portfolio, the app and the Messaging account: delete them there if you want.",
+        "アカウントのキーとアプリシークレットは Arauto から消去されます。Meta にはビジネスポートフォリオ、アプリ、メッセージングアカウントが残ります。必要なら Meta 側で削除してください。",
+    ),
+    (
+        "Type the account name to confirm",
+        "確認のため、アカウント名を入力してください",
+    ),
+    (
+        "The name typed is not the name of this account. Nothing was changed.",
+        "入力した名前は、このアカウントの名前ではありません。何も変更していません。",
+    ),
+    ("official · Meta · {account}", "公式 · Meta · {account}"),
+    ("1 ready", "準備完了 1"),
+    ("{n} ready", "準備完了 {n}"),
+    ("1 setting up", "設定中 1"),
+    ("{n} setting up", "設定中 {n}"),
+    ("1 with keys refused", "キー拒否 1"),
+    ("{n} with keys refused", "キー拒否 {n}"),
+    (
+        "Meta refused the keys of the account {account} (mission 4).",
+        "Meta がアカウント {account} のキーを拒否しました（ミッション 4）。",
     ),
 ];

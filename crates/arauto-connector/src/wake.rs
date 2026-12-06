@@ -430,6 +430,17 @@ impl Waker {
                 return AckOutcome::Duplicate;
             }
         }
+        // A chat in silence (approved replies mode, decision 0060) wakes nothing: the hub is told
+        // the notice was handled, and the Hermes never sees it, now or later.
+        if let Notice::Whatsapp { number, chat, .. } = &checked
+            && settings
+                .approved
+                .swallow(number.as_str(), chat.as_str())
+                .await
+        {
+            self.remember(home, id).await;
+            return AckOutcome::Accepted;
+        }
         // A wait of `await-reply` for this peer takes no place in the ceiling and needs no key:
         // a Hermes without one is still told.
         if let Notice::Peer { from, .. } = &checked {
@@ -468,7 +479,13 @@ impl Waker {
         let follow = matches!(checked, Notice::Whatsapp { order: true, .. })
             && agreed >= crate::steps::STEP_PROTOCOL;
         let (accepted, started) = self
-            .call_and_record_keeping(target, id, &phrase(&checked), session, follow)
+            .call_and_record_keeping(
+                target,
+                id,
+                &settings.approved.phrase(&checked),
+                session,
+                follow,
+            )
             .await;
         if !accepted {
             return AckOutcome::Failed;
@@ -572,10 +589,6 @@ impl Waker {
         #[cfg(not(feature = "testing"))]
         let _ = (accepted, settings);
     }
-}
-
-fn phrase(notice: &Notice) -> String {
-    notice.phrase()
 }
 
 #[cfg(test)]
@@ -1228,5 +1241,225 @@ mod tests {
         // Without a key the body is today's: only `input`.
         let plain = String::from_utf8(request(&target, id, "x", None)).unwrap();
         assert!(!plain.contains("session_id"));
+    }
+
+    // ------------------------------------------------------------- approved replies mode
+
+    const SILENT_CHAT: &str = "22222222-2222-4222-8222-222222222222";
+    const OTHER_CHAT: &str = "33333333-3333-4333-8333-333333333333";
+
+    /// A folder with a valid `approved-replies.json` for the number `balcao`, and the settings
+    /// of a process that read it.
+    fn in_the_mode() -> (tempfile::TempDir, Home, Settings) {
+        let (dir, home) = home();
+        let file = serde_json::json!({
+            "version": 1,
+            "number": "balcao",
+            "replies": [{"id": "R01", "text": "Hello."}, {"id": "R02", "text": "Bye."}],
+            "hand_over_reply": "R01",
+            "goodbye_reply": "R02",
+            "owner": {
+                "chat": "11111111-1111-4111-8111-111111111111",
+                "template": "owner_notice",
+                "language": "en_US"
+            },
+            "silence_days": 7
+        });
+        std::fs::write(home.approved_replies_file(), file.to_string()).unwrap();
+        let settings = Settings::default().with_approved_from(&home);
+        (dir, home, settings)
+    }
+
+    fn notice_of(id: u128, number: &str, chat: &str) -> NoticeMsg {
+        serde_json::from_value(serde_json::json!({
+            "id": Uuid::from_u128(id).as_hyphenated().to_string(),
+            "kind": "whatsapp", "number": number, "chat": chat, "count": 1
+        }))
+        .unwrap()
+    }
+
+    fn silence_file_with(home: &Home, chat: &str, last: u64) {
+        let file = serde_json::json!({
+            "v": 1,
+            "chats": [{"chat": chat, "started": last, "last": last}]
+        });
+        std::fs::write(home.silence_file(), file.to_string()).unwrap();
+    }
+
+    fn now_s() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs()
+    }
+
+    #[tokio::test]
+    async fn a_notice_of_a_chat_in_silence_is_accepted_and_wakes_nothing() {
+        let (_dir, home, settings) = in_the_mode();
+        silence_file_with(&home, SILENT_CHAT, now_s());
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let message = notice_of(0x71, "balcao", SILENT_CHAT);
+        let outcome = waker
+            .handle(&home, &message, &settings, &Listing::Never, 3)
+            .await;
+        assert_eq!(outcome, AckOutcome::Accepted);
+        assert!(asked.lock().unwrap().is_empty());
+        // The identifier is kept as handled: a repeat is a duplicate, and the hub's id is on disk.
+        assert_eq!(
+            store::read_handled(&home),
+            [Uuid::from_u128(0x71)],
+            "the hub's notice id is recorded"
+        );
+        let again = waker
+            .handle(&home, &message, &settings, &Listing::Never, 3)
+            .await;
+        assert_eq!(again, AckOutcome::Duplicate);
+        // Neither the ceiling nor the last result of the local API moved.
+        assert!(waker.waking().last.is_none());
+    }
+
+    #[tokio::test]
+    async fn the_dedupe_comes_before_the_silence() {
+        let (_dir, home, settings) = in_the_mode();
+        let (target, _asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let message = notice_of(0x72, "balcao", OTHER_CHAT);
+        assert_eq!(
+            waker
+                .handle(&home, &message, &settings, &Listing::Never, 3)
+                .await,
+            AckOutcome::Accepted
+        );
+        // Now the chat is silent, and the same notice comes again: it is a duplicate, as before.
+        silence_file_with(&home, OTHER_CHAT, now_s());
+        assert_eq!(
+            waker
+                .handle(&home, &message, &settings, &Listing::Never, 3)
+                .await,
+            AckOutcome::Duplicate
+        );
+    }
+
+    #[tokio::test]
+    async fn a_silence_that_ended_or_another_chat_or_number_wakes_with_the_sentence_of_the_mode() {
+        let (_dir, home, settings) = in_the_mode();
+        let ended = now_s() - 8 * 86_400;
+        silence_file_with(&home, SILENT_CHAT, ended);
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        for (id, number, chat) in [
+            (0x73, "balcao", SILENT_CHAT),
+            (0x74, "balcao", OTHER_CHAT),
+            (0x75, "another", SILENT_CHAT),
+        ] {
+            let message = notice_of(id, number, chat);
+            let outcome = waker
+                .handle(&home, &message, &settings, &Listing::Never, 3)
+                .await;
+            assert_eq!(outcome, AckOutcome::Accepted);
+        }
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.len(), 3);
+        let first = body_of(&asked[0])["input"].as_str().unwrap().to_owned();
+        assert!(first.contains("whatsapp_send_approved_reply"), "{first}");
+        assert!(first.contains("whatsapp_hand_over"));
+        assert!(first.contains("whatsapp_read_chat"));
+        assert!(first.contains("Never answer with free text"));
+        assert!(!first.contains("whatsapp_send_text"));
+        assert!(first.contains(SILENT_CHAT) && first.contains("\"balcao\""));
+        // Another number keeps the usual sentence: the mode is for the number of the file.
+        let usual = notice_of(0x75, "another", SILENT_CHAT).validate().unwrap();
+        assert_eq!(body_of(&asked[2])["input"], usual.phrase());
+        assert!(!first.contains(" continues your conversation"));
+    }
+
+    /// F3: a notice with a session key keeps the line of decision 0054 beside the sentence of
+    /// the mode, and the key goes only in the session of the run.
+    #[tokio::test]
+    async fn the_sentence_of_the_mode_keeps_the_line_of_the_session() {
+        let (_dir, home, settings) = in_the_mode();
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let key = "arauto-wa1-6335221bb43b84c8931d4447bc2a89f739f1fc9e08d205886c855b0e34a1edb4";
+        let message: NoticeMsg = serde_json::from_value(serde_json::json!({
+            "id": Uuid::from_u128(0x79).as_hyphenated().to_string(),
+            "kind": "whatsapp", "number": "balcao", "chat": OTHER_CHAT, "count": 1,
+            "session": key
+        }))
+        .unwrap();
+        let outcome = waker
+            .handle(&home, &message, &settings, &Listing::Never, 3)
+            .await;
+        assert_eq!(outcome, AckOutcome::Accepted);
+        let asked = asked.lock().unwrap();
+        let body = body_of(&asked[0]);
+        let input = body["input"].as_str().unwrap();
+        assert!(
+            input.contains(
+                "This run continues your conversation with this chat: its earlier turns, if any, \
+                 are in your history."
+            ),
+            "{input}"
+        );
+        assert!(input.contains("whatsapp_send_approved_reply") && !input.contains(key));
+        assert_eq!(body["session_id"], key);
+    }
+
+    /// F6: with a file that is not valid the notice wakes with a sentence that says the sends
+    /// are off, never the usual one that points to `whatsapp_send_text`.
+    #[tokio::test]
+    async fn with_a_file_that_is_not_valid_the_wake_does_not_point_to_send_text() {
+        let (_dir, home) = home();
+        std::fs::write(home.approved_replies_file(), b"{}").unwrap();
+        let settings = Settings::default().with_approved_from(&home);
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let message = notice_of(0x7a, "balcao", OTHER_CHAT);
+        let outcome = waker
+            .handle(&home, &message, &settings, &Listing::Never, 3)
+            .await;
+        assert_eq!(outcome, AckOutcome::Accepted);
+        let asked = asked.lock().unwrap();
+        let input = body_of(&asked[0])["input"].as_str().unwrap().to_owned();
+        assert!(!input.contains("whatsapp_send_text"), "{input}");
+        assert!(
+            input.contains("until its approved replies file is fixed"),
+            "{input}"
+        );
+    }
+
+    #[tokio::test]
+    async fn without_the_mode_the_sentence_and_the_silence_file_change_nothing() {
+        let (_dir, home) = home();
+        // A silence file left over from another time means nothing without the mode.
+        silence_file_with(&home, SILENT_CHAT, now_s());
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let message = notice_of(0x76, "balcao", SILENT_CHAT);
+        let settings = Settings::default().with_approved_from(&home);
+        let outcome = waker
+            .handle(&home, &message, &settings, &Listing::Never, 3)
+            .await;
+        assert_eq!(outcome, AckOutcome::Accepted);
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.len(), 1);
+        assert_eq!(
+            body_of(&asked[0])["input"],
+            message.validate().unwrap().phrase()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_peer_notice_is_untouched_by_the_mode() {
+        let (_dir, home, settings) = in_the_mode();
+        let (target, asked) = fake_api().await;
+        let waker = Waker::new(Some(target));
+        let (message, notice) = peer_notice(0x77, "ana");
+        let outcome = waker
+            .handle(&home, &message, &settings, &Listing::Never, 3)
+            .await;
+        assert_eq!(outcome, AckOutcome::Accepted);
+        assert_eq!(body_of(&asked.lock().unwrap()[0])["input"], notice.phrase());
     }
 }

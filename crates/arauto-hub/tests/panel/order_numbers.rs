@@ -396,7 +396,7 @@ async fn the_move_chooser_shows_an_order_number_with_r2_and_the_move_check_refus
         "balcao takes orders for {}. Set it to Public service before moving it to the official API. Nothing was changed.",
         agent.name
     );
-    let chooser = mv.rig.get("/whatsapps/official?m=14").await.text();
+    let chooser = mv.rig.get("/whatsapps/official?m=14&p=move").await.text();
     assert!(chooser.contains(&r2), "{chooser}");
     assert!(chooser.contains("aria-disabled=\"true\""), "{chooser}");
     let checked = mv

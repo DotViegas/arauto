@@ -6,6 +6,7 @@
 //! | [`Connector`] | The connector of a process, leader of its folder or a copy that forwards to the leader: calls, tools, status. |
 //! | [`join()`], [`register()`], [`leave()`], [`report()`] | The commands `join`, `register`, `leave` and `status`, as functions. |
 //! | [`cli`] | The command line, its fixed texts and its exit codes; `mcp` serves MCP over stdio, in the versions of [`PROTOCOL_VERSIONS`]. |
+//! | `approved` | The approved replies mode: the file, the three tools of the connector, the silence (decision 0060). |
 //! | [`reply`] | `await-reply`: the field `to_get_the_reply`, the fixed lines of the command and its client (decision 0048). |
 //! | [`catalog`] | What the connector says: the codes of the catalog and the local problems. |
 //! | [`Home`], [`HubAddress`], [`Hermes`], [`Settings`] | The folder, the address of the hub, the command of Hermes, the waits. |
@@ -22,6 +23,7 @@
 #![forbid(unsafe_code)]
 
 mod address;
+mod approved;
 mod ask;
 mod attempt;
 mod backoff;

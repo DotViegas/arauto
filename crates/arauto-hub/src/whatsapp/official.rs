@@ -241,17 +241,23 @@ impl Call<'_> {
         Err(failure.into())
     }
 
-    /// The official engine, once the number serves calls: connected; restricted is AR-722.
+    /// The official account of this number, once the number serves calls: connected; restricted
+    /// is AR-722. The key is the one of the engine the number belongs to, never another account's
+    /// (decision 0061).
     async fn meta(&self) -> Result<Meta, Refusal> {
         match self.access.number.state {
             NumberState::Connected => {}
             NumberState::Restricted => return Err(ErrorCode::Ar722.into()),
             _ => return Err(ErrorCode::Ar702.into()),
         }
-        let engine = repo::meta::get(self.hub.pool(), self.organization)
-            .await
-            .map_err(|error| failed(&error, "the official engine could not be read"))?
-            .ok_or(ErrorCode::Ar703)?;
+        let engine = repo::meta::get_account(
+            self.hub.pool(),
+            self.organization,
+            self.access.number.engine_id,
+        )
+        .await
+        .map_err(|error| failed(&error, "the official engine could not be read"))?
+        .ok_or(ErrorCode::Ar703)?;
         let key = engine
             .access_key(self.hub.vault())
             .map_err(|error| failed(&error, "the key of the official engine did not open"))?
@@ -278,7 +284,7 @@ impl Call<'_> {
             repo::number::official_limits(self.hub.pool(), self.organization, number.id)
                 .await
                 .map_err(|error| failed(&error, "the limits of a number could not be read"))?;
-        let engine = repo::meta::get(self.hub.pool(), self.organization)
+        let engine = repo::meta::get_account(self.hub.pool(), self.organization, number.engine_id)
             .await
             .map_err(|error| failed(&error, "the official engine could not be read"))?;
         let approved = match &engine {

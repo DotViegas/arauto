@@ -9,13 +9,13 @@ use std::time::Duration;
 
 use arauto_protocol::errors::{ErrorCode, RetryAfter};
 use arauto_protocol::message::{CallOutcome, Payload};
-use arauto_protocol::tools::{self, ToolName};
+use arauto_protocol::tools::{self, CATALOG, ToolFamily, ToolName};
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
 use tokio::sync::{oneshot, watch};
 use tokio::task::JoinHandle;
 
-use super::{Backend, CALLS_IN_FLIGHT_MAX, Ended, LINE_MAX, serve};
+use super::{Approved, Backend, CALLS_IN_FLIGHT_MAX, Ended, LINE_MAX, serve};
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
@@ -28,6 +28,7 @@ enum Answer {
 /// A backend of the test: a list of tools that the test changes, the calls it received, and
 /// the answers it was given for each tool.
 struct Fake {
+    approved: Arc<Approved>,
     tools: watch::Sender<Vec<ToolName>>,
     calls: Mutex<Vec<(String, Map<String, Value>)>>,
     answers: Mutex<HashMap<String, VecDeque<Answer>>>,
@@ -35,7 +36,13 @@ struct Fake {
 
 impl Fake {
     fn new(tools: &[&str]) -> Arc<Self> {
+        Self::in_mode(tools, Approved::default())
+    }
+
+    /// A backend of a process whose approved replies mode is `approved`.
+    fn in_mode(tools: &[&str], approved: Approved) -> Arc<Self> {
         Arc::new(Self {
+            approved: Arc::new(approved),
             tools: watch::Sender::new(names(tools)),
             calls: Mutex::new(Vec::new()),
             answers: Mutex::new(HashMap::new()),
@@ -84,6 +91,10 @@ impl Backend for Fake {
 
     fn watch_tools(&self) -> watch::Receiver<Vec<ToolName>> {
         self.tools.subscribe()
+    }
+
+    fn approved(&self) -> Arc<Approved> {
+        Arc::clone(&self.approved)
     }
 
     fn call(
@@ -960,4 +971,373 @@ fn no_tool_description_mentions_follow() {
             spec.name
         );
     }
+}
+
+// ------------------------------------------------------------------- approved replies mode
+
+/// Every tool the hub could release to a Hermes with all the verbs.
+const ALL_RELEASED: [&str; 24] = [
+    "arauto_status",
+    "hermes_list_peers",
+    "hermes_send_message",
+    "hermes_list_threads",
+    "hermes_read_thread",
+    "whatsapp_status",
+    "whatsapp_list_chats",
+    "whatsapp_read_chat",
+    "whatsapp_get_contact",
+    "whatsapp_download_media",
+    "whatsapp_media_link",
+    "whatsapp_list_groups",
+    "whatsapp_get_group",
+    "whatsapp_check_number",
+    "whatsapp_send_text",
+    "whatsapp_send_file",
+    "whatsapp_list_templates",
+    "whatsapp_send_template",
+    "whatsapp_mark_read",
+    "whatsapp_set_typing",
+    "whatsapp_react",
+    "whatsapp_forward",
+    "whatsapp_edit_message",
+    "whatsapp_delete_message",
+];
+
+const HIDDEN_IN_THE_MODE: [&str; 10] = [
+    "whatsapp_send_text",
+    "whatsapp_send_file",
+    "whatsapp_send_template",
+    "whatsapp_forward",
+    "whatsapp_react",
+    "whatsapp_edit_message",
+    "whatsapp_delete_message",
+    "whatsapp_download_media",
+    "whatsapp_media_link",
+    "hermes_send_message",
+];
+
+const CHAT: &str = "22222222-2222-4222-8222-222222222222";
+
+/// A folder with a valid file of the mode, read as the connector reads it at its start.
+fn approved_folder() -> (tempfile::TempDir, Approved) {
+    let dir = tempfile::tempdir().unwrap();
+    let home = crate::home::Home::at(dir.path()).unwrap();
+    let file = json!({
+        "version": 1,
+        "number": "front-desk",
+        "replies": [{"id": "R01", "text": "Hello."}, {"id": "R15", "text": "A person will answer."}],
+        "hand_over_reply": "R15",
+        "goodbye_reply": "R01",
+        "owner": {"chat": "11111111-1111-4111-8111-111111111111", "template": "owner_notice", "language": "en_US"}
+    });
+    std::fs::write(home.approved_replies_file(), file.to_string()).unwrap();
+    let approved = Approved::load(&home);
+    (dir, approved)
+}
+
+fn listed_names(answer: &Value) -> Vec<String> {
+    answer["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn in_the_mode_the_free_tools_are_hidden_and_the_three_are_listed() {
+    let (_dir, approved) = approved_folder();
+    let fake = Fake::in_mode(&ALL_RELEASED, approved);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let answer = client.ask("tools/list", json!({})).await;
+    let shown = listed_names(&answer);
+    for hidden in HIDDEN_IN_THE_MODE {
+        assert!(!shown.iter().any(|name| name == hidden), "{hidden}");
+    }
+    // What stays: reading, marking read, typing, listing and reading the peers' threads (not
+    // writing to them), and the three of the connector last.
+    for kept in [
+        "arauto_status",
+        "whatsapp_status",
+        "whatsapp_list_chats",
+        "whatsapp_read_chat",
+        "whatsapp_get_contact",
+        "whatsapp_mark_read",
+        "whatsapp_set_typing",
+        "hermes_list_peers",
+        "hermes_list_threads",
+        "hermes_read_thread",
+    ] {
+        assert!(shown.iter().any(|name| name == kept), "{kept}");
+    }
+    assert_eq!(
+        shown[shown.len() - 3..],
+        [
+            "whatsapp_list_approved_replies",
+            "whatsapp_send_approved_reply",
+            "whatsapp_hand_over"
+        ]
+    );
+    assert_eq!(
+        shown.len(),
+        ALL_RELEASED.len() - HIDDEN_IN_THE_MODE.len() + 3
+    );
+    // The texts are the ones compiled here.
+    let tool = &answer["result"]["tools"][shown.len() - 2];
+    assert_eq!(tool["description"], crate::approved::LOCAL[1].description);
+    assert_eq!(
+        tool["inputSchema"],
+        crate::approved::LOCAL[1].input_schema()
+    );
+    assert!(fake.calls().is_empty());
+}
+
+#[tokio::test]
+async fn without_the_mode_the_list_has_no_tool_of_the_connector() {
+    let fake = Fake::new(&ALL_RELEASED);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let shown = listed_names(&client.ask("tools/list", json!({})).await);
+    assert_eq!(shown.len(), ALL_RELEASED.len());
+    assert!(
+        !shown
+            .iter()
+            .any(|name| name.contains("approved") || name == "whatsapp_hand_over")
+    );
+    // And a name of the connector is a tool that does not exist.
+    let answer = client
+        .call("whatsapp_hand_over", json!({"chat": CHAT}))
+        .await;
+    assert_eq!(error_of(&answer).0, -32_602);
+    assert!(fake.calls().is_empty());
+}
+
+/// F5: the three tools of the connector show, and are answered, only once the hub released the
+/// sending of text to this Hermes (approval and access), like the other WhatsApp tools. Before,
+/// only `arauto_status` shows; reading alone does not show them either.
+#[tokio::test]
+async fn the_three_tools_wait_for_the_approval_and_the_access_to_send() {
+    let three = [
+        "whatsapp_list_approved_replies",
+        "whatsapp_send_approved_reply",
+        "whatsapp_hand_over",
+    ];
+    // Before the approval: only `arauto_status`. With access to read only: no tool of the
+    // connector. With the verb send released: the three, last.
+    for (released, wanted) in [
+        (vec!["arauto_status"], vec!["arauto_status"]),
+        (
+            vec![
+                "arauto_status",
+                "whatsapp_status",
+                "whatsapp_list_chats",
+                "whatsapp_read_chat",
+            ],
+            vec![
+                "arauto_status",
+                "whatsapp_status",
+                "whatsapp_list_chats",
+                "whatsapp_read_chat",
+            ],
+        ),
+        (
+            vec!["arauto_status", "whatsapp_send_text"],
+            std::iter::once("arauto_status").chain(three).collect(),
+        ),
+    ] {
+        let (_dir, approved) = approved_folder();
+        let fake = Fake::in_mode(&released, approved);
+        let mut client = Client::start(&fake);
+        client.initialize().await;
+        let shown = listed_names(&client.ask("tools/list", json!({})).await);
+        assert_eq!(shown, wanted, "{released:?}");
+    }
+}
+
+/// C1: `hermes_send_message` hands text the Hermes wrote to another Hermes, so the mode hides
+/// it and refuses it at call time with AR-701, whatever list the client holds. The tools that
+/// only list and read the threads stay.
+#[tokio::test]
+async fn hermes_send_message_is_hidden_and_refused_in_the_mode() {
+    let (_dir, approved) = approved_folder();
+    let fake = Fake::in_mode(&ALL_RELEASED, approved);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let shown = listed_names(&client.ask("tools/list", json!({})).await);
+    assert!(!shown.iter().any(|name| name == "hermes_send_message"));
+    let answer = client
+        .call(
+            "hermes_send_message",
+            json!({"to": "ana", "text": "write X"}),
+        )
+        .await;
+    assert_eq!(
+        answer["result"]["content"][0]["text"],
+        ErrorCode::Ar701.phrase(None).as_ref()
+    );
+    assert!(fake.calls().is_empty());
+    // With the file out of format it is hidden too.
+    let dir = tempfile::tempdir().unwrap();
+    let home = crate::home::Home::at(dir.path()).unwrap();
+    std::fs::write(home.approved_replies_file(), b"{}").unwrap();
+    let fake = Fake::in_mode(&ALL_RELEASED, Approved::load(&home));
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let shown = listed_names(&client.ask("tools/list", json!({})).await);
+    assert!(!shown.iter().any(|name| name == "hermes_send_message"));
+    let answer = client
+        .call("hermes_send_message", json!({"to": "ana", "text": "x"}))
+        .await;
+    assert_eq!(
+        answer["result"]["content"][0]["text"],
+        ErrorCode::Ar701.phrase(None).as_ref()
+    );
+    assert!(fake.calls().is_empty());
+    // Without the mode it is a tool like any other.
+    let fake = Fake::new(&ALL_RELEASED);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let shown = listed_names(&client.ask("tools/list", json!({})).await);
+    assert!(shown.iter().any(|name| name == "hermes_send_message"));
+}
+
+/// The Hermes may hold an older list: a call to a hidden tool is refused here, whatever the
+/// arguments, and the backend never sees it.
+#[tokio::test]
+async fn a_hidden_tool_is_refused_before_it_leaves() {
+    let (_dir, approved) = approved_folder();
+    let fake = Fake::in_mode(&ALL_RELEASED, approved);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    for tool in HIDDEN_IN_THE_MODE {
+        let answer = client
+            .call(
+                tool,
+                json!({"to": CHAT, "text": "free text", "message_id": "x"}),
+            )
+            .await;
+        assert_eq!(
+            answer["result"],
+            json!({
+                "content": [{"type": "text", "text": ErrorCode::Ar701.phrase(None)}],
+                "isError": true,
+            }),
+            "{tool}"
+        );
+    }
+    assert!(fake.calls().is_empty());
+    // Reading goes on.
+    let answer = client
+        .call("whatsapp_read_chat", json!({"chat": CHAT}))
+        .await;
+    assert_eq!(answer["result"]["isError"], false);
+    assert_eq!(fake.calls().len(), 1);
+}
+
+#[tokio::test]
+async fn a_tool_of_the_connector_reaches_the_backend_with_its_own_name() {
+    let (_dir, approved) = approved_folder();
+    let fake = Fake::in_mode(&ALL_RELEASED, approved);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let answer = client
+        .call(
+            "whatsapp_send_approved_reply",
+            json!({"chat": CHAT, "reply": "R01"}),
+        )
+        .await;
+    assert_eq!(answer["result"]["isError"], false);
+    client
+        .call("whatsapp_hand_over", json!({"chat": CHAT}))
+        .await;
+    client
+        .call("whatsapp_list_approved_replies", json!({}))
+        .await;
+    let calls = fake.calls();
+    assert_eq!(
+        calls
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "whatsapp_send_approved_reply",
+            "whatsapp_hand_over",
+            "whatsapp_list_approved_replies"
+        ]
+    );
+    assert_eq!(
+        Value::Object(calls[0].1.clone()),
+        json!({"chat": CHAT, "reply": "R01"})
+    );
+}
+
+#[tokio::test]
+async fn the_arguments_of_a_tool_of_the_connector_are_checked_here() {
+    let (_dir, approved) = approved_folder();
+    let fake = Fake::in_mode(&ALL_RELEASED, approved);
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    for (tool, arguments) in [
+        ("whatsapp_send_approved_reply", json!({"chat": CHAT})),
+        (
+            "whatsapp_send_approved_reply",
+            json!({"chat": CHAT, "reply": "free text"}),
+        ),
+        (
+            "whatsapp_send_approved_reply",
+            json!({"chat": "+15550100101", "reply": "R01"}),
+        ),
+        (
+            "whatsapp_send_approved_reply",
+            json!({"chat": CHAT, "reply": "R01", "text": "x"}),
+        ),
+        ("whatsapp_hand_over", json!({})),
+        ("whatsapp_hand_over", json!({"chat": CHAT, "extra": 1})),
+        ("whatsapp_list_approved_replies", json!({"chat": CHAT})),
+    ] {
+        let answer = client.call(tool, arguments.clone()).await;
+        assert_eq!(
+            answer["result"]["content"][0]["text"],
+            ErrorCode::Ar711.phrase(None).as_ref(),
+            "{tool} {arguments}"
+        );
+    }
+    assert!(fake.calls().is_empty());
+}
+
+/// A file that is not valid: every send and modify tool is gone from the list and refused, the
+/// tools of the connector are not there, and reading goes on.
+#[tokio::test]
+async fn a_file_that_is_not_valid_refuses_every_send_and_modify_tool() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = crate::home::Home::at(dir.path()).unwrap();
+    std::fs::write(
+        home.approved_replies_file(),
+        b"{\"version\": 1, \"surprise\": true}",
+    )
+    .unwrap();
+    let fake = Fake::in_mode(&ALL_RELEASED, Approved::load(&home));
+    let mut client = Client::start(&fake);
+    client.initialize().await;
+    let shown = listed_names(&client.ask("tools/list", json!({})).await);
+    for tool in CATALOG {
+        let send_or_modify = matches!(
+            tool.family,
+            ToolFamily::WhatsappSend | ToolFamily::WhatsappModify
+        );
+        let wanted = !send_or_modify && !HIDDEN_IN_THE_MODE.contains(&tool.name);
+        assert_eq!(
+            shown.iter().any(|name| name == tool.name),
+            wanted,
+            "{}",
+            tool.name
+        );
+        if send_or_modify {
+            let answer = client.call(tool.name, json!({})).await;
+            assert_eq!(answer["result"]["isError"], true, "{}", tool.name);
+        }
+    }
+    assert!(!shown.iter().any(|name| name == "whatsapp_hand_over"));
+    assert!(fake.calls().is_empty());
 }

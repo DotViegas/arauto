@@ -10,6 +10,8 @@
 //!     hub.json            address and key of the hub, digest of the invite, local situation
 //!   state.json            the tools of the last session
 //!   woken-runs.json       what join found in platform_toolsets.api_server of Hermes (proposal, 18/11/2026)
+//!   approved-replies.json the approved replies mode, written by whoever installs the Hermes (decision 0060)
+//!   silence.json          the chats in silence of that mode: opaque identifiers and times
 //!   lock                  the lock of the leader
 //!   devices.lock          the lock of the device folders: join, leave and the writes of the leader
 //!   channel.sock          the local socket between the copies (Unix)
@@ -39,6 +41,12 @@ pub(crate) const WAKES_FILE: &str = "wakes.json";
 
 /// What `join` found in the list of tools of the runs of the local API of Hermes.
 pub(crate) const WOKEN_RUNS_FILE: &str = "woken-runs.json";
+
+/// The file that turns the approved replies mode on (decision 0060).
+pub(crate) const APPROVED_REPLIES_FILE: &str = "approved-replies.json";
+
+/// The chats the approved replies mode keeps in silence.
+pub(crate) const SILENCE_FILE: &str = "silence.json";
 
 /// The lock of the device folders. It is not the lock of the leader: `join` takes it while a
 /// leader runs.
@@ -132,6 +140,14 @@ impl Home {
 
     pub(crate) fn woken_runs_file(&self) -> PathBuf {
         self.root.join(WOKEN_RUNS_FILE)
+    }
+
+    pub(crate) fn approved_replies_file(&self) -> PathBuf {
+        self.root.join(APPROVED_REPLIES_FILE)
+    }
+
+    pub(crate) fn silence_file(&self) -> PathBuf {
+        self.root.join(SILENCE_FILE)
     }
 
     pub(crate) fn lock_file(&self) -> PathBuf {

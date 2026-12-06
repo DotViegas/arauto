@@ -187,8 +187,13 @@ enum InstalledCommand {
 
 #[derive(Debug, Subcommand)]
 enum WhatsappCommand {
-    /// The official engine (Meta's Cloud API): its guided setup, step by step.
+    /// The official accounts (Meta's Cloud API): their guided setup, step by step, and their
+    /// numbers.
     Official {
+        /// The official account the command is about. It may be left out when the
+        /// organization has exactly one; with more, it is needed (see `official account list`).
+        #[arg(long, global = true, value_name = "NAME")]
+        account: Option<String>,
         #[command(subcommand)]
         command: OfficialCommand,
     },
@@ -244,6 +249,33 @@ enum OfficialCommand {
     Number {
         #[command(subcommand)]
         command: OfficialNumberCommand,
+    },
+    /// The official accounts of the organization: list them, add one, remove one.
+    Account {
+        #[command(subcommand)]
+        command: OfficialAccountCommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum OfficialAccountCommand {
+    /// Lists the official accounts: their state, their numbers and the next step of each. It
+    /// only reads.
+    List,
+    /// Adds an official account with nothing set. Then set it up with `official --account NAME
+    /// set` and the commands after it.
+    Add {
+        /// The name: lowercase letters, digits, hyphen and underscore, up to 32.
+        name: String,
+    },
+    /// Removes an official account that has no numbers. Its keys and app secret are erased from
+    /// Arauto; Meta keeps the portfolio, the app and the Messaging account.
+    Remove {
+        /// The name of the account.
+        name: String,
+        /// Says that its keys and app secret may be erased.
+        #[arg(long = "erase-keys", required = true)]
+        erase_keys: bool,
     },
 }
 
@@ -1286,8 +1318,8 @@ async fn run_installed(
             }
         }
         InstalledCommand::Whatsapp {
-            command: WhatsappCommand::Official { command },
-        } => run_official(session, storage, command, now).await?,
+            command: WhatsappCommand::Official { account, command },
+        } => run_official(session, storage, account.as_deref(), command, now).await?,
     })
 }
 
@@ -1299,20 +1331,81 @@ fn step_word(word: &str) -> anyhow::Result<Step> {
     })
 }
 
+/// `--account` is refused on the commands that do not use it: `official account list`, `add` and
+/// `remove` name their account (or none) in the command itself, so a different one in the
+/// option would be ignored in silence.
+fn refuse_account_option(account: Option<&str>, command: &OfficialCommand) -> anyhow::Result<()> {
+    if account.is_some() && matches!(command, OfficialCommand::Account { .. }) {
+        anyhow::bail!(
+            "--account does not apply to `official account list`, `add` or `remove`: they name the account themselves (`official account add NAME`, `official account remove NAME`)"
+        );
+    }
+    Ok(())
+}
+
 /// `admin whatsapp official ...`.
 async fn run_official(
     session: &Session,
     storage: &StorageConfig,
+    account: Option<&str>,
     command: OfficialCommand,
     now: i64,
 ) -> anyhow::Result<Report> {
     let vault = vault(storage).await?;
     let webhook_url = WebhookConfig::read_url(&ProcessEnv)?;
     let graph = HttpsGraph::meta();
-    Ok(match command {
-        OfficialCommand::Guide => {
-            meta::guide(&session.meta_guide(&vault, webhook_url.as_ref()).await?)
+    refuse_account_option(account, &command)?;
+    // The accounts themselves are managed without naming one.
+    if let OfficialCommand::Account { command } = command {
+        return Ok(match command {
+            OfficialAccountCommand::List => meta::accounts(&session.meta_accounts().await?),
+            OfficialAccountCommand::Add { name } => {
+                meta::account_added(&session.official_account_add(&vault, &name, now).await?)
+            }
+            OfficialAccountCommand::Remove { name, .. } => {
+                session.official_account_remove(&name, now).await?;
+                meta::account_removed(&name)
+            }
+        });
+    }
+    // The account the command is about: the one named, else the only one. With several and
+    // none named, it asks for one.
+    // The code, the verification and the registration of a number are the number's own: its
+    // account is the one it was added to.
+    let of_the_number = matches!(
+        &command,
+        OfficialCommand::Number {
+            command: OfficialNumberCommand::RequestCode { .. }
+                | OfficialNumberCommand::VerifyCode { .. }
+                | OfficialNumberCommand::Register { .. }
         }
+    );
+    // `--account` on one of these three names the account the number must be in: it is checked
+    // against the number's own, and nothing is sent when it is another. Left out, the number's
+    // own account is used; the account `main` is never chosen for it.
+    let named = if of_the_number {
+        match account {
+            Some(name) => Some(session.meta_account_named(name).await?.engine_id),
+            None => None,
+        }
+    } else {
+        None
+    };
+    let account = if of_the_number {
+        None
+    } else {
+        session
+            .meta_account_for(account)
+            .await?
+            .map(|engine| engine.engine_id)
+    };
+    Ok(match command {
+        OfficialCommand::Account { .. } => unreachable!("handled above"),
+        OfficialCommand::Guide => meta::guide(
+            &session
+                .meta_guide_in(account, &vault, webhook_url.as_ref())
+                .await?,
+        ),
         OfficialCommand::Set {
             portfolio_id,
             app_id,
@@ -1325,34 +1418,46 @@ async fn run_official(
                 account: messaging_account_id.as_deref(),
                 phone_number: phone_number_id.as_deref(),
             };
-            meta::ids_set(&session.meta_set_ids(&vault, &pasted, now).await?)
+            meta::ids_set(
+                &session
+                    .meta_set_ids_in(account, &vault, &pasted, now)
+                    .await?,
+            )
         }
         OfficialCommand::SetKey => {
             let typed = read_secret("Paste the access key of the system user and press Enter: ")?;
-            session.meta_set_key(&vault, &typed, now).await?;
+            session
+                .meta_set_key_in(account, &vault, &typed, now)
+                .await?;
             meta::secret_set("The access key")
         }
         OfficialCommand::SetAppSecret => {
             let typed = read_secret("Paste the app secret and press Enter: ")?;
-            session.meta_set_app_secret(&vault, &typed, now).await?;
+            session
+                .meta_set_app_secret_in(account, &vault, &typed, now)
+                .await?;
             meta::secret_set("The app secret")
         }
         OfficialCommand::Check { step } => {
             let step = step.as_deref().map(step_word).transpose()?;
-            meta::findings(&session.meta_check(&vault, &graph, step, now).await?)
+            meta::findings(
+                &session
+                    .meta_check_in(account, &vault, &graph, step, now)
+                    .await?,
+            )
         }
         OfficialCommand::Webhook => {
             let (issued, address) = session
-                .meta_verify_value(&vault, webhook_url.as_ref(), now)
+                .meta_verify_value_in(account, &vault, webhook_url.as_ref(), now)
                 .await?;
             meta::verify_value(&issued, address.as_deref())
         }
-        OfficialCommand::SubscribeApp => {
-            meta::findings(&[session.meta_subscribe_app(&vault, &graph, now).await?])
-        }
+        OfficialCommand::SubscribeApp => meta::findings(&[session
+            .meta_subscribe_app_in(account, &vault, &graph, now)
+            .await?]),
         OfficialCommand::Tick { step } => {
             let step = step_word(&step)?;
-            session.meta_tick(step, now).await?;
+            session.meta_tick_in(account, step, now).await?;
             meta::ticked(step)
         }
         OfficialCommand::Number { command } => match command {
@@ -1362,7 +1467,7 @@ async fn run_official(
                 phone_number_id,
             } => meta::official_number(
                 &session
-                    .official_add(&vault, &alias, &phone, &phone_number_id, now)
+                    .official_add_in(account, &vault, &alias, &phone, &phone_number_id, now)
                     .await?,
                 "Added",
             ),
@@ -1377,14 +1482,14 @@ async fn run_official(
                     arauto_hub::meta::cloud::CodeMethod::Sms
                 };
                 session
-                    .official_request_code(&vault, &graph, &alias, method, &language)
+                    .official_request_code_in(named, &vault, &graph, &alias, method, &language)
                     .await?;
                 meta::asked("Meta is sending the code to the telephone.")
             }
             OfficialNumberCommand::VerifyCode { alias } => {
                 let typed = read_secret("Type the code the telephone got and press Enter: ")?;
                 session
-                    .official_verify_code(&vault, &graph, &alias, &typed)
+                    .official_verify_code_in(named, &vault, &graph, &alias, &typed)
                     .await?;
                 meta::asked("Meta verified the number.")
             }
@@ -1392,7 +1497,7 @@ async fn run_official(
                 let typed = read_secret("Type the two-step PIN (6 digits) and press Enter: ")?;
                 meta::official_number(
                     &session
-                        .official_register(&vault, &graph, &alias, &typed, now)
+                        .official_register_in(named, &vault, &graph, &alias, &typed, now)
                         .await?,
                     "Registered",
                 )
@@ -1404,7 +1509,8 @@ async fn run_official(
             } => {
                 let typed = read_secret("Type the two-step PIN (6 digits) and press Enter: ")?;
                 let (moved, left) = session
-                    .official_register_and_move(
+                    .official_register_and_move_in(
+                        account,
                         &vault,
                         &graph,
                         &alias,
@@ -1635,6 +1741,113 @@ mod tests {
             "arauto-hub admin check now",
         ] {
             assert!(Cli::try_parse_from(line.split(' ')).is_err(), "{line}");
+        }
+    }
+
+    /// The account a command of the official engine is about, as the command line says it.
+    fn account_of(line: &str) -> Option<String> {
+        let cli = Cli::try_parse_from(line.split(' ')).unwrap();
+        match cli.command {
+            Command::Stored(StoredCommand::Admin {
+                command:
+                    AdminCommand::Installed(InstalledCommand::Whatsapp {
+                        command: WhatsappCommand::Official { account, .. },
+                    }),
+            }) => account,
+            other => panic!("{line}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_official_commands_take_an_account_and_manage_accounts() {
+        for line in [
+            "arauto-hub admin whatsapp official guide",
+            "arauto-hub admin whatsapp official --account branch guide",
+            "arauto-hub admin whatsapp official guide --account branch",
+            "arauto-hub admin whatsapp official --account branch set --app-id 110220330440",
+            "arauto-hub admin whatsapp official --account branch set-key",
+            "arauto-hub admin whatsapp official --account branch set-app-secret",
+            "arauto-hub admin whatsapp official --account branch check",
+            "arauto-hub admin whatsapp official --account branch check app",
+            "arauto-hub admin whatsapp official --account branch webhook",
+            "arauto-hub admin whatsapp official --account branch subscribe-app",
+            "arauto-hub admin whatsapp official --account branch tick payment",
+            "arauto-hub admin whatsapp official --account branch number add counter --phone +15550100101 --phone-number-id 900800700691",
+            "arauto-hub admin whatsapp official number add counter --phone +15550100101 --phone-number-id 900800700691 --account branch",
+            "arauto-hub admin whatsapp official account list",
+            "arauto-hub admin whatsapp official account add branch",
+            "arauto-hub admin whatsapp official account remove branch --erase-keys",
+        ] {
+            let parsed = Cli::try_parse_from(line.split(' '));
+            assert!(parsed.is_ok(), "{line}: {:?}", parsed.err());
+        }
+        // Without the option the account is the only one, so the command line names none.
+        assert_eq!(account_of("arauto-hub admin whatsapp official guide"), None);
+        for line in [
+            "arauto-hub admin whatsapp official --account branch guide",
+            "arauto-hub admin whatsapp official guide --account branch",
+            "arauto-hub admin whatsapp official number add counter --phone +15550100101 --phone-number-id 900800700691 --account branch",
+        ] {
+            assert_eq!(account_of(line).as_deref(), Some("branch"), "{line}");
+        }
+        for line in [
+            // An account is added with a name, and removed only when the keys are said to go.
+            "arauto-hub admin whatsapp official account",
+            "arauto-hub admin whatsapp official account add",
+            "arauto-hub admin whatsapp official account remove branch",
+            "arauto-hub admin whatsapp official account remove --erase-keys",
+            "arauto-hub admin whatsapp official account list branch",
+            "arauto-hub admin whatsapp official --account",
+        ] {
+            assert!(Cli::try_parse_from(line.split(' ')).is_err(), "{line}");
+        }
+    }
+
+    /// The command of a line, as the command line says it.
+    fn official_of(line: &str) -> (Option<String>, OfficialCommand) {
+        let cli = Cli::try_parse_from(line.split(' ')).unwrap();
+        match cli.command {
+            Command::Stored(StoredCommand::Admin {
+                command:
+                    AdminCommand::Installed(InstalledCommand::Whatsapp {
+                        command: WhatsappCommand::Official { account, command },
+                    }),
+            }) => (account, command),
+            other => panic!("{line}: {other:?}"),
+        }
+    }
+
+    /// `--account` on a command that does not use it is refused, not ignored; on the ones that
+    /// do, and on the three commands of a number (which check it against the number's own
+    /// account), it goes on.
+    #[test]
+    fn the_account_option_is_refused_where_it_is_not_used() {
+        for line in [
+            "arauto-hub admin whatsapp official --account branch account list",
+            "arauto-hub admin whatsapp official --account branch account add outpost",
+            "arauto-hub admin whatsapp official --account branch account remove outpost --erase-keys",
+        ] {
+            let (account, command) = official_of(line);
+            let error = refuse_account_option(account.as_deref(), &command).unwrap_err();
+            assert!(
+                error.to_string().contains("--account does not apply"),
+                "{line}: {error}"
+            );
+        }
+        for line in [
+            "arauto-hub admin whatsapp official account list",
+            "arauto-hub admin whatsapp official account add outpost",
+            "arauto-hub admin whatsapp official --account branch guide",
+            "arauto-hub admin whatsapp official --account branch number request-code counter",
+            "arauto-hub admin whatsapp official number verify-code counter --account branch",
+            "arauto-hub admin whatsapp official --account branch number register counter",
+            "arauto-hub admin whatsapp official --account branch number add counter --phone +15550100101 --phone-number-id 900800700691",
+        ] {
+            let (account, command) = official_of(line);
+            assert!(
+                refuse_account_option(account.as_deref(), &command).is_ok(),
+                "{line}"
+            );
         }
     }
 }

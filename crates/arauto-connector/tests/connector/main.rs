@@ -8,6 +8,7 @@
 
 mod support;
 
+mod approved;
 mod channel;
 mod enrollment;
 mod leaving;

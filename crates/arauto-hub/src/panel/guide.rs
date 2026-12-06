@@ -239,7 +239,7 @@ impl Screen {
     }
 }
 
-fn mascot(html: &mut Html, dancing: bool) {
+pub(super) fn mascot(html: &mut Html, dancing: bool) {
     html.raw(if dancing {
         "<div class=\"mascot dancing\" aria-hidden=\"true\">"
     } else {

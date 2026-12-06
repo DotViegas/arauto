@@ -1631,7 +1631,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("stage|Connect", "连接"),
     ("stage|Test", "测试"),
     ("stage|Ready", "就绪"),
-    ("stage|Move", "迁移"),
     ("Before you start", "开始之前"),
     (
         "Find your company's business portfolio",
@@ -1675,7 +1674,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Check that your company is verified by Meta",
         "确认您的公司已通过 Meta 验证",
     ),
-    ("Have the campaign template approved", "让活动模板获得批准"),
     (
         "Check that everything is ready, and confirm the move",
         "确认一切就绪，并确认迁移",
@@ -1956,10 +1954,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paste them in Arauto", "粘贴到 Arauto"),
     ("Paste it in Arauto", "粘贴到 Arauto"),
     ("Check with Meta", "与 Meta 核对"),
-    (
-        "Arauto guides you through Meta in 18 short missions. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
-        "Arauto 通过 18 个简短的任务带您完成 Meta 中的设置。每个任务都会打开 Meta 的确切界面，告诉您要复制什么、粘贴到哪里，并立即检查。",
-    ),
     ("You need", "您需要"),
     (
         "Admin access to your company's business portfolio on Meta (Facebook).",
@@ -1972,10 +1966,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Your own phone, for the test message (mission 8).",
         "您自己的手机，用于测试消息（任务 8）。",
-    ),
-    (
-        "Only for the last stage: the phone of the number you will move.",
-        "仅最后一个阶段需要：您要迁移的号码所在的手机。",
     ),
     (
         "You can stop at any mission. Arauto keeps what you did, and you, or another admin, continue from the first mission not done.",
@@ -2014,10 +2004,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "即使贵公司已经有应用，也请创建一个新应用。一个应用只会把其 WhatsApp 事件发送到一个地址：把其他系统的应用指向 Arauto 会使该系统中断。",
     ),
     ("Open Create app", "打开“创建应用”"),
-    (
-        "{a}: type a name (for example “Arauto”) and your e-mail. {b}.",
-        "{a}：输入名称（例如“Arauto”）和您的电子邮箱。{b}。",
-    ),
     ("Meta|App details", "App details"),
     ("Meta|Next", "Next"),
     ("{a}: choose {b}. {c}.", "{a}：选择 {b}。{c}。"),
@@ -2164,20 +2150,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "32 个字符，点击“显示”前隐藏。",
     ),
     (
-        "This key is not for Arauto. Arauto only sends the templates; another system of yours creates them, and it needs its own key. Arauto has no field for it.",
-        "此密钥不是给 Arauto 的。Arauto 只发送模板；创建模板的是您的另一个系统，它需要自己的密钥。Arauto 没有对应的字段。",
-    ),
-    (
         "{a} → {b}: another system user, with another name.",
         "{a} → {b}：另一个系统用户，使用另一个名称。",
-    ),
-    (
-        "{a}: the same accounts, with {b}.",
-        "{a}：相同的账户，权限为 {b}。",
-    ),
-    (
-        "{a}: only {manage}. Leave {send} off: that system creates templates, it does not send.",
-        "{a}：只选 {manage}。不要勾选 {send}：该系统只创建模板，不发送。",
     ),
     (
         "Give that key to the team of that system, the way they ask. Never paste it in Arauto.",
@@ -2185,20 +2159,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("When it is done", "完成后"),
     (
-        "I made it and gave it to the team of the templates system",
-        "我已创建并交给了模板系统的团队",
-    ),
-    (
         "Arauto cannot see this key: your tick is what it keeps.",
         "Arauto 看不到此密钥：它只保留您的勾选。",
-    ),
-    (
-        "Two keys, two systems: if one leaks, the other still holds.",
-        "两个密钥，两个系统：一个泄露，另一个仍然安全。",
-    ),
-    (
-        "The same kind of long key as in mission 4.",
-        "与任务 4 相同类型的长密钥。",
     ),
     ("Copy", "复制"),
     ("Open the app's Configuration", "打开应用的 Configuration"),
@@ -2384,10 +2346,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("done", "已完成"),
     ("current", "当前"),
     ("left", "剩余"),
-    (
-        "{n} missions in {stages} stages",
-        "{stages} 个阶段共 {n} 个任务",
-    ),
     ("Mission {n} of {all}", "任务 {n}/{all}"),
     ("{done} done · {left} left", "已完成 {done} · 剩余 {left}"),
     ("Stop here", "在此停止"),
@@ -2404,7 +2362,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Close: your progress is kept", "关闭：您的进度会保留"),
     ("Mission {n}", "任务 {n}"),
-    ("setting up", "设置中"),
     ("not set", "未设置"),
     ("Meta test number", "Meta 测试号码"),
     ("official · Meta", "官方 · Meta"),
@@ -2495,16 +2452,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Paused", "已暂停"),
     ("Disabled", "已停用"),
     (
-        "The system that runs your campaign creates the template; Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
-        "运行您活动的系统创建模板，Meta 审核模板。Arauto 只从 Meta 读取列表，并发送已批准的模板。",
-    ),
-    (
         "Templates Meta has for this account",
         "Meta 为此账户提供的模板",
-    ),
-    (
-        "No template yet. When the template system creates one, it shows here.",
-        "还没有模板。模板系统创建后，会显示在这里。",
     ),
     ("Category", "类别"),
     (
@@ -2547,14 +2496,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "App published: you said it is done (mission 10).",
         "应用已发布：您说已经完成（任务 10）。",
-    ),
-    (
-        "Display name: Meta checks it when the number is added; you can go on (mission 11).",
-        "显示名称：添加号码时 Meta 会检查；您可以继续（任务 11）。",
-    ),
-    (
-        "Campaign template approved (mission 13).",
-        "活动模板已批准（任务 13）。",
     ),
     (
         "Green: Arauto saw it at Meta. Ring: you said it is done. Amber: a notice, it does not stop you.",
@@ -2959,10 +2900,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "打开任务 4，字段为空。任务 5 对应用密钥也是如此。",
     ),
     ("Setup guide", "设置指南"),
-    (
-        "The 18 missions and what Meta says now.",
-        "18 个任务，以及 Meta 现在的说法。",
-    ),
     ("Register again", "重新注册"),
     (
         "Meta asks for it after a new display name is approved: type the PIN again, the same as before. Arauto does not keep it.",
@@ -3208,5 +3145,215 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "在您打开此窗口之后，{alias} 已被更改。未保存任何内容。窗口现在显示的是已保存的内容：请重新进行您的更改。",
+    ),
+    // official accounts (more than one Meta account per organization)
+    ("stage|Number", "号码"),
+    ("Have a template approved", "让模板获得批准"),
+    (
+        "This business portfolio is already the account {account}. Use the account {account}, or another portfolio. Nothing was saved.",
+        "此商务资产组合已是账户 {account}。请使用账户 {account}，或选择另一个资产组合。未保存任何内容。",
+    ),
+    (
+        "This app already belongs to the account {account}. Make a new app for this account (mission 2): an app sends its WhatsApp events to one address only. Nothing was saved.",
+        "此应用已属于账户 {account}。请为此账户创建新应用（任务 2）：一个应用只能把它的 WhatsApp 事件发送到一个地址。未保存任何内容。",
+    ),
+    (
+        "This Messaging account already belongs to the account {account}. Nothing was saved.",
+        "此消息账户已属于账户 {account}。未保存任何内容。",
+    ),
+    (
+        "This test number already belongs to the account {account}. Nothing was saved.",
+        "此测试号码已属于账户 {account}。未保存任何内容。",
+    ),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32, starting with a letter or a digit.",
+        "小写字母、数字、连字符和下划线，最多 32 个字符，以字母或数字开头。",
+    ),
+    (
+        "Use only lowercase letters, digits, hyphen and underscore. Nothing was saved.",
+        "只能使用小写字母、数字、连字符和下划线。未保存任何内容。",
+    ),
+    (
+        "Arauto guides you through Meta in short missions: 13 to set up the account, then 4 or 5 to add a number. Each one opens the exact Meta screen, tells you what to copy and where to paste it, and checks it at once.",
+        "Arauto 通过简短的任务带您完成 Meta 中的设置：13 个用于设置账户，然后 4 或 5 个用于添加号码。每个任务都会打开 Meta 的确切界面，告诉您要复制什么、粘贴到哪里，并立即检查。",
+    ),
+    (
+        "Only for the last stage: a telephone for the new number, or the phone of the number you will move.",
+        "仅最后一个阶段需要：新号码所用的电话，或您要迁移的号码所在的手机。",
+    ),
+    ("Name this account", "为此账户命名"),
+    ("Account name", "账户名称"),
+    (
+        "The name {name} is already used by another account. Nothing was saved.",
+        "名称 {name} 已被另一个账户使用。未保存任何内容。",
+    ),
+    (
+        "Saved. This account is called {name}.",
+        "已保存。此账户名为 {name}。",
+    ),
+    (
+        "{a}: type a name (for example “Arauto {account}”) and your e-mail. {b}.",
+        "{a}：输入名称（例如“Arauto {account}”）和您的电子邮箱。{b}。",
+    ),
+    (
+        "This key is not for Arauto. Arauto only sends the templates; another system of yours may create them, and it needs its own key. Arauto has no field for it. If no other system creates templates for this account, tick it and go on.",
+        "此密钥不是给 Arauto 用的。Arauto 只发送模板；您的另一个系统可能会创建模板，它需要自己的密钥。Arauto 没有对应的字段。如果没有其他系统为此账户创建模板，请勾选并继续。",
+    ),
+    ("{a}: only {manage}.", "{a}：仅 {manage}。"),
+    (
+        "I made it and gave it to the team of the templates system, or no other system creates templates",
+        "我已创建并交给了模板系统的团队，或没有其他系统创建模板",
+    ),
+    (
+        "Create the template in WhatsApp Manager. Meta reviews it. Arauto only reads the list from Meta and sends approved templates.",
+        "请在 WhatsApp Manager 中创建模板。Meta 会审核。Arauto 只从 Meta 读取列表并发送已批准的模板。",
+    ),
+    (
+        "No template yet. When you create it in WhatsApp Manager, it shows here.",
+        "还没有模板。在 WhatsApp Manager 中创建后，它会显示在这里。",
+    ),
+    (
+        "Display name: Meta has not verified it yet; you can go on (mission 11).",
+        "显示名称：Meta 尚未验证；您可以继续（任务 11）。",
+    ),
+    ("Template approved (mission 13).", "模板已批准（任务 13）。"),
+    ("Choose how to add the number", "选择添加号码的方式"),
+    ("Ready, and name the number", "就绪，并为号码命名"),
+    (
+        "13 missions to set up the account, then 4 or 5 to add a number",
+        "13 个任务用于设置账户，然后 4 或 5 个用于添加号码",
+    ),
+    (
+        "{done} done of {all} · choose how to add the number",
+        "已完成 {done}/{all} · 选择添加号码的方式",
+    ),
+    ("{done} done · 1 left", "已完成 {done} · 剩余 1"),
+    (
+        "The next mission opens when the name is saved.",
+        "保存名称后，下一个任务才会打开。",
+    ),
+    ("Choose one to go on.", "选择一项以继续。"),
+    ("Official account · {name}", "官方账户 · {name}"),
+    ("Official account", "官方账户"),
+    ("Meta account", "Meta 账户"),
+    (
+        "The 17 missions and what Meta says now.",
+        "17 个任务，以及 Meta 目前的反馈。",
+    ),
+    ("A new number", "新号码"),
+    (
+        "A telephone that is not on WhatsApp on any phone, or that you can take out of it.",
+        "一个未在任何手机上使用 WhatsApp 的电话号码，或者您可以将其从 WhatsApp 中移除的号码。",
+    ),
+    ("Move a number from WAHA", "从 WAHA 迁移号码"),
+    (
+        "The number leaves WAHA and the WhatsApp app on the phone; its old conversations stay behind.",
+        "号码会离开 WAHA 和手机上的 WhatsApp 应用；它的旧对话会留在原处。",
+    ),
+    (
+        "The account {name} is ready. Now add the number people will write to.",
+        "账户 {name} 已就绪。现在添加人们将向其发消息的号码。",
+    ),
+    ("How do you add the number?", "您要如何添加号码？"),
+    (
+        "Next: 5 missions to move the number.",
+        "接下来：5 个任务用于迁移号码。",
+    ),
+    (
+        "The account {name} is ready for a number. Before that:",
+        "账户 {name} 已可添加号码。在此之前：",
+    ),
+    ("Name the number", "为号码命名"),
+    ("Alias of the new number", "新号码的别名"),
+    (
+        "Saved. The number will be called {alias}.",
+        "已保存。号码将被命名为 {alias}。",
+    ),
+    (
+        "Arauto uses the code once and keeps it nowhere.",
+        "Arauto 只使用一次验证码，不会在任何地方保存。",
+    ),
+    (
+        "Found the number of {alias}: {phone}.",
+        "已找到 {alias} 的号码：{phone}。",
+    ),
+    ("Found the number of {alias}.", "已找到 {alias} 的号码。"),
+    ("Next, Arauto registers it.", "接下来，Arauto 会注册它。"),
+    (
+        "Meta refused the registration (code {code}). Check the 6 digits and register again. Nothing was saved.",
+        "Meta 拒绝了注册（代码 {code}）。请检查这 6 位数字并重新注册。未保存任何内容。",
+    ),
+    (
+        "{alias} is on the account {account}: it uses its keys and its templates.",
+        "{alias} 属于账户 {account}：它使用该账户的密钥和模板。",
+    ),
+    (
+        "When Meta approves the display name later, Arauto tells you in the alerts: register again, with the same PIN, for people to see the name.",
+        "以后 Meta 批准显示名称时，Arauto 会在提醒中告知您：请用相同的 PIN 重新注册，这样大家才能看到名称。",
+    ),
+    (
+        "Your message arrived and Arauto's answer reached you. The number is in the list as official · Meta · {account}, Connected, with no Hermes with access yet.",
+        "您的消息已到达，Arauto 的回复也已送达您。该号码在列表中显示为 官方 · Meta · {account}，已连接，暂时还没有 Hermes 拥有访问权限。",
+    ),
+    (
+        "Write any word to {alias} ({phone}) on WhatsApp.",
+        "在 WhatsApp 上给 {alias}（{phone}）发任意一个词。",
+    ),
+    ("Ready", "就绪"),
+    ("Removed the account {name}.", "账户 {name} 已移除。"),
+    ("1 number", "1 个号码"),
+    ("{n} numbers", "{n} 个号码"),
+    ("Official accounts", "官方账户"),
+    ("Account", "账户"),
+    ("Add a number", "添加号码"),
+    (
+        "Each account has its own business portfolio, app, keys and webhook address. A number uses only the keys of its account.",
+        "每个账户都有自己的商务资产组合、应用、密钥和 Webhook 地址。号码只使用其所属账户的密钥。",
+    ),
+    ("Set up another Meta account", "设置另一个 Meta 账户"),
+    ("{n} of {all}", "{n}/{all}"),
+    ("Official account · Meta", "官方账户 · Meta"),
+    (
+        "Opens mission 4 of this account with an empty field.",
+        "为此账户打开任务 4，字段为空。",
+    ),
+    (
+        "The missions of this account and what Meta says now.",
+        "此账户的任务，以及 Meta 目前的反馈。",
+    ),
+    ("Remove account", "移除账户"),
+    (
+        "Remove its numbers first: {name} has 1 number.",
+        "请先移除它的号码：{name} 有 1 个号码。",
+    ),
+    (
+        "Remove its numbers first: {name} has {n} numbers.",
+        "请先移除它的号码：{name} 有 {n} 个号码。",
+    ),
+    ("Asks you to type the account name.", "要求您输入账户名称。"),
+    (
+        "A number that was removed still names this account, so it cannot be removed. Nothing was changed.",
+        "已被移除的号码仍然指向此账户，因此无法移除。未做任何更改。",
+    ),
+    ("Remove the account {name}?", "移除账户 {name}？"),
+    (
+        "Its keys and app secret are erased from Arauto. Meta keeps the portfolio, the app and the Messaging account: delete them there if you want.",
+        "它的密钥和应用密钥会从 Arauto 中清除。Meta 会保留资产组合、应用和消息账户：如有需要，请在那里删除它们。",
+    ),
+    ("Type the account name to confirm", "输入账户名称以确认"),
+    (
+        "The name typed is not the name of this account. Nothing was changed.",
+        "输入的名称不是此账户的名称。未做任何更改。",
+    ),
+    ("official · Meta · {account}", "官方 · Meta · {account}"),
+    ("1 ready", "1 个就绪"),
+    ("{n} ready", "{n} 个就绪"),
+    ("1 setting up", "1 个设置中"),
+    ("{n} setting up", "{n} 个设置中"),
+    ("1 with keys refused", "1 个密钥被拒绝"),
+    ("{n} with keys refused", "{n} 个密钥被拒绝"),
+    (
+        "Meta refused the keys of the account {account} (mission 4).",
+        "Meta 拒绝了账户 {account} 的密钥（任务 4）。",
     ),
 ];

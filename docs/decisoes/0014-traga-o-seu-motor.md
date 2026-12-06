@@ -24,3 +24,7 @@ Arauto does not embed or redistribute the engine. Whoever installs gives the add
 ## Update of 29/11/2026
 
 The second adapter this decision foresaw exists: the official WhatsApp API (Meta's Cloud API), as a second kind of engine ([decision 0057](0057-a-api-oficial-do-whatsapp-como-segundo-motor.md), proposal, built, covered by tests against a fake Meta, **not tried on a real Meta account**). It does not follow the rule of this decision in one point: nothing is brought by whoever installs, because the engine of that kind is a service run by Meta, reached by a fixed host with the keys the admin pastes once. The decision otherwise holds: Arauto does not embed or redistribute WAHA, and WAHA keeps its exact behaviour. The adapter's code is in the `meta` module of the hub and the tools choose by the kind of the number; the trait `WhatsappEngine` is unchanged. This decision's status does not change.
+
+## Note of 05/12/2026
+
+An organization may now have several engines of the kind `meta_cloud`, one for each official account, each with its own keys ([decision 0061](0061-mais-de-uma-conta-oficial.md), proposal, built, tested against a fake Meta, not tried on a real Meta account). WAHA keeps one engine per organization. This decision's status does not change.

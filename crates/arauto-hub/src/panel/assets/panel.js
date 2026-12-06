@@ -303,9 +303,9 @@
   ready(function () {
     var guide = document.getElementById('guide');
     if (!guide || !guide.classList.contains('wide')) return;
-    var asking = document.querySelector('.modal.over-2');
+    var asking = document.querySelector('.modal.over-3') || document.querySelector('.modal.over-2');
     if (asking) {
-      var askingTitle = document.getElementById('c-title');
+      var askingTitle = asking.querySelector('h2');
       if (askingTitle) askingTitle.focus();
       var back = asking.querySelector('a.close');
       document.addEventListener('keydown', function (event) {
@@ -469,5 +469,16 @@
       });
     }
     update();
+  });
+  // The confirmation that asks for a name typed: its button stays off until the text typed is
+  // the name. The hub checks it again on the server.
+  ready(function () {
+    Array.prototype.forEach.call(document.querySelectorAll('input[data-must-match]'), function (input) {
+      var button = input.form && input.form.querySelector('button[data-needs-match]');
+      if (!button) return;
+      function update() { button.disabled = input.value.trim() !== input.getAttribute('data-must-match'); }
+      input.addEventListener('input', update);
+      update();
+    });
   });
 })();
