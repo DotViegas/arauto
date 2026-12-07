@@ -1,6 +1,6 @@
 # 0063 — Waking an agent of another platform with MCP Events
 
-**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026. Draft: not approved word for word yet; no code; nothing tried.
+**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026. Requirements and plan approved by the maintainer on 07/12/2026; the text this decision puts in [04](../04-seguranca-conexao.md) approved by him word for word on 07/12/2026. No code; nothing tried.
 
 ## Asked by the maintainer (07/12/2026)
 
@@ -84,4 +84,4 @@ Against a fake platform with its own verifier of the Standard Webhooks signature
 
 ## Consequences
 
-When the code is built, these change with a dated note: [03](../03-arquitetura.md), [05](../05-modelo-de-ameacas.md), [06](../06-modelo-de-dados.md) (subscription, sealed secret), [07](../07-telas.md), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [10](../10-maquinas-de-estado.md) (the subscription's states), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md) and the [glossary](../glossario.md). [04](../04-seguranca-conexao.md) (C13 and section 4) carries a draft that needs the maintainer's approval word for word.
+When the code is built, these change with a dated note: [03](../03-arquitetura.md), [05](../05-modelo-de-ameacas.md), [06](../06-modelo-de-dados.md) (subscription, sealed secret), [07](../07-telas.md), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [10](../10-maquinas-de-estado.md) (the subscription's states), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md) and the [glossary](../glossario.md). [04](../04-seguranca-conexao.md) (C13 and section 4) carries its text, approved by the maintainer word for word on 07/12/2026.

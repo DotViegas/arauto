@@ -1,6 +1,6 @@
 # 0065 — A note may carry an instruction, judged by the hierarchy
 
-**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026; his answers to the drafts, of the same day, are in. Draft: not approved word for word yet; no code; nothing tried. No pending decision.
+**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026; his answers to the drafts, of the same day, are in. Requirements and plan approved by him on 07/12/2026; the four fixed texts below (eight sentences) and the texts this decision puts in [04](../04-seguranca-conexao.md) and `CLAUDE.md` approved by him word for word on 07/12/2026. No code; nothing tried. No pending decision.
 
 ## Asked by the maintainer (07/12/2026)
 
@@ -30,7 +30,7 @@ Decisions [0005](0005-comando-e-dado-sao-separados.md) and [0032](0032-conversa-
 
 **5. Eight fixed sentences, chosen by `instruction`, `position` and the kind of receiver.** For a Hermes they live in the connector and start the run that the notice wakes. For an agent of another platform they are compiled into the hub's MCP endpoint and go at the head of the result of `arauto_read_thread`, before the new notes ([0062](0062-agentes-de-outra-plataforma.md), item 4). `unplaced` uses the sentence of `below`, naming the case. With `instruction` false, the notice keeps the data sentence of [0048](0048-resposta-na-conversa-que-perguntou.md).
 
-**Draft wording, to be approved word for word.** {count}, {from} and {approver} are validated fields. {where} is one of four fixed phrases: "above you in the org chart", "at your level in the org chart", "below you in the org chart", "not placed in the org chart".
+**Approved word for word by the maintainer on 07/12/2026.** {count}, {from} and {approver} are validated fields. {where} is one of four fixed phrases: "above you in the org chart", "at your level in the org chart", "below you in the org chart", "not placed in the org chart".
 
 *For a Hermes, from above or from the same level:*
 
@@ -105,4 +105,4 @@ Each new security rule has a test that fails when the rule is removed.
 
 ## Consequences
 
-When the code is built, these change with a dated note: [03](../03-arquitetura.md), [05](../05-modelo-de-ameacas.md), [06](../06-modelo-de-dados.md), [07](../07-telas.md), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md) and the [glossary](../glossario.md). Decisions [0005](0005-comando-e-dado-sao-separados.md), [0018](0018-aviso-e-ponteiro.md), [0032](0032-conversa-entre-hermes-no-mvp.md), [0043](0043-organograma-e-niveis.md), [0050](0050-etapa-b-marca-de-seguir.md) and [0058](0058-numeros-que-recebem-ordens.md) carry a dated change. [04](../04-seguranca-conexao.md) (C8 and section 6) carries a draft that needs the maintainer's approval word for word.
+When the code is built, these change with a dated note: [03](../03-arquitetura.md), [05](../05-modelo-de-ameacas.md), [06](../06-modelo-de-dados.md), [07](../07-telas.md), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md) and the [glossary](../glossario.md). Decisions [0005](0005-comando-e-dado-sao-separados.md), [0018](0018-aviso-e-ponteiro.md), [0032](0032-conversa-entre-hermes-no-mvp.md), [0043](0043-organograma-e-niveis.md), [0050](0050-etapa-b-marca-de-seguir.md) and [0058](0058-numeros-que-recebem-ordens.md) carry a dated change. [04](../04-seguranca-conexao.md) (C8 and section 6) carries its text, approved by the maintainer word for word on 07/12/2026.

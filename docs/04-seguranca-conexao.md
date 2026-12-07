@@ -302,7 +302,7 @@ its steps (connector → hub).
 
   *Changed at the maintainer's request of 01/12/2026: wording approved by him on 01/12/2026.*
 
-  *Draft of 07/12/2026: needs the maintainer's approval word for word.*
+  *Approved word for word by the maintainer on 07/12/2026.*
   On 07/12/2026 (decision 0065, proposal) the notice of a note also carries `instruction`, a
   boolean, and `position`, one of four fixed words (`above`, `same`, `below`, `unplaced`). The hub
   puts no text in them; the connector chooses one of its fixed sentences from the two values. For
@@ -515,9 +515,9 @@ Changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. 
 
 What is not guaranteed is in section 6, item 22, and in [05](05-modelo-de-ameacas.md).
 
-### C13. Agents of other platforms (07/12/2026, decision 0062, proposal, draft)
+### C13. Agents of other platforms (07/12/2026, decision 0062, proposal)
 
-*Draft of 07/12/2026: needs the maintainer's approval word for word.*
+*Approved word for word by the maintainer on 07/12/2026.*
 
 **Proposal, not built, not tried on a real platform.** An agent that a person uses on another
 platform, such as an agent on ChatGPT, joins as a line like a Hermes. It has no connector, so this
@@ -571,12 +571,12 @@ What is not guaranteed is in section 6, items 26 to 30, and in [05](05-modelo-de
 | Hub key, organization key, engine credential | Encrypted with the master key, which stays outside the database. |
 | Access key and app secret of an official engine | Encrypted with the master key, in the same request that receives them. Never read back to a person: only the engine adapter opens them. The panel shows only "set" or "not set" and when the platform last accepted them. |
 | Webhook verify value | Drawn by the hub when the admin asks for one in the guide's webhook step. Shown once, in that step, for the admin to paste into the platform's webhook screen. Kept only as a digest, valid for 15 minutes and spent by the first correct check. |
-| OAuth credentials of an agent of another platform (draft, 07/12/2026) | Only the SHA-256 digest of the access credential and of the refresh credential, with the family, the deadline and the state. Never read back to anyone. |
-| Signing secret of an event subscription (draft, 07/12/2026) | Encrypted with the organization key, because it must be read back to sign each delivery. Never read back to a person, shown, logged, audited or returned. Deleted when the subscription is cancelled, expires or the line is revoked. |
+| OAuth credentials of an agent of another platform (proposal, 07/12/2026) | Only the SHA-256 digest of the access credential and of the refresh credential, with the family, the deadline and the state. Never read back to anyone. |
+| Signing secret of an event subscription (proposal, 07/12/2026) | Encrypted with the organization key, because it must be read back to sign each delivery. Never read back to a person, shown, logged, audited or returned. Deleted when the subscription is cancelled, expires or the line is revoked. |
 | Message archive | Encrypted with the organization key. |
 | Outside the database | The master key and the audit mark. |
 
-*Draft of 07/12/2026: needs the maintainer's approval word for word.* The two rows marked as a draft are proposals (decisions 0062 and 0063).
+*Approved word for word by the maintainer on 07/12/2026.* The two rows of 07/12/2026 are proposals (decisions 0062 and 0063).
 
 **In Hermes**, in the folder `~/.arauto`, which only the owner reads: for each device, the identity
 and the most recent credential the connector received, and data with no secret. The complete list is
@@ -602,7 +602,7 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
 8. A Hermes only reaches the numbers that were given to it. Through the channel, a device does
    nothing of an admin: at most it asks for its own closing.
    An agent of another platform also does nothing of an admin through the MCP endpoint (decision
-   0062, proposal). *Draft of 07/12/2026: needs the maintainer's approval word for word.*
+   0062, proposal). *Approved word for word by the maintainer on 07/12/2026.*
 9. On the channel between connector and hub, whoever terminates the TLS on the path only sees
    encrypted data.
 10. Whoever only reads the hub's database cannot pass for a Hermes.
@@ -726,8 +726,8 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     the platform: on a link with a Hermes that serves clients, when the agent serves clients itself,
     and even through a Hermes that serves none but holds such data from before, from another
     agent's note or from a tool outside Arauto; the hub does not read notes (decision 0062,
-    proposal). *Draft of
-    07/12/2026: needs the maintainer's approval word for word.*
+    proposal). *Approved word for word
+    by the maintainer on 07/12/2026.*
 27. **The sentences about an instruction are reminders to an AI, and asking a person depends on the
     models.** An instruction is accepted by default on every link: the fixed sentences chosen by
     `instruction` and `position` tell the receiver to do it unless its operator forbids it or it
@@ -737,25 +737,25 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     admin drew. A compromised hub, or whoever writes to the database, can change the chart or the
     two values. For an agent of another platform, the question goes through a Hermes, whose answer
     the agent cannot tell from one that Hermes wrote on its own. The agent acts with all its own
-    tools and its whole context, and what it did is not undone (decision 0065, proposal). *Draft of
-    07/12/2026: needs the maintainer's approval word for word.*
+    tools and its whole context, and what it did is not undone (decision 0065, proposal). *Approved word for word
+    by the maintainer on 07/12/2026.*
 28. **The event callback is an outbound call to an address the platform chose.** The hub refuses an
     address that is not public and does not follow redirects, but the check has the limits of item
     22: it trusts the system's resolver and the moment of the check. The platform may not call back
     at all, may deliver late or twice, or may limit or stop the woken run, and the hub does not see
     it. The signing secret is readable by the hub by design: whoever holds the hub and the master
-    key can sign events as the hub (decision 0063, proposal). *Draft of 07/12/2026: needs the maintainer's approval word for word.*
+    key can sign events as the hub (decision 0063, proposal). *Approved word for word by the maintainer on 07/12/2026.*
 29. **The profile of an agent is hostile text and can hold what should not be published.** The
     hub filters no content (principle 8), so a client's data or a secret in a profile is not
     stopped; every agent of the organization reads it, and for an agent of another platform it goes
     to that platform. An agent misled by a note may write something false or try to instruct whoever
     reads it. The admin can see and delete a profile, after the fact (decision 0064, proposal).
-    *Draft of 07/12/2026: needs the maintainer's approval word for word.*
+    *Approved word for word by the maintainer on 07/12/2026.*
 30. **The chain of requests depends on what the agent declares.** The hub records, without text, who
     asked what of whom, and checks that the sender received the note or the notice it names as the
     cause; an agent that leaves it out or names another one it also received breaks or bends the
     chain, and a cause outside Arauto is not seen. The record does not show what was asked or done
-    (decision 0066, proposal). *Draft of 07/12/2026: needs the maintainer's approval word for word.*
+    (decision 0066, proposal). *Approved word for word by the maintainer on 07/12/2026.*
 
 ## 7. To be proven before implementing
 
@@ -785,4 +785,4 @@ no way to wake Hermes through it, and the hub would have to be an authorization 
 serve, later on, agents that only query.
 Since 07/12/2026 (decision 0062, proposal), OAuth is the sign-in of agents of other platforms, not
 of Hermes: for them the admin's approval in a panel session plays the role of the typed code, and
-the credentials are kept as digests, rotated with reuse detection. *Draft of 07/12/2026: needs the maintainer's approval word for word.*
+the credentials are kept as digests, rotated with reuse detection. *Approved word for word by the maintainer on 07/12/2026.*

@@ -1,6 +1,6 @@
 # 0064 — The directory and each agent's own profile
 
-**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026. Draft: not approved word for word yet; no code; nothing tried.
+**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026. Requirements and plan approved by the maintainer on 07/12/2026; the text this decision puts in [04](../04-seguranca-conexao.md) approved by him word for word on 07/12/2026. No code; nothing tried.
 
 ## Asked by the maintainer (07/12/2026)
 
@@ -59,4 +59,4 @@ Until now nothing about an agent leaves it: a Hermes learns of its peers through
 
 ## Consequences
 
-When the code is built, these change with a dated note: [03](../03-arquitetura.md), [05](../05-modelo-de-ameacas.md), [06](../06-modelo-de-dados.md), [07](../07-telas.md), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md) and the [glossary](../glossario.md). The text of the README that says that an agent cannot leak what it cannot reach stays; a sentence may be added, with the maintainer's approval, to say that the profile is the one thing an agent publishes about itself. [04](../04-seguranca-conexao.md) (section 6) carries a draft that needs his approval word for word.
+When the code is built, these change with a dated note: [03](../03-arquitetura.md), [05](../05-modelo-de-ameacas.md), [06](../06-modelo-de-dados.md), [07](../07-telas.md), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md) and the [glossary](../glossario.md). The text of the README that says that an agent cannot leak what it cannot reach stays; a sentence may be added, with the maintainer's approval, to say that the profile is the one thing an agent publishes about itself. [04](../04-seguranca-conexao.md) (section 6) carries its text, approved by him word for word on 07/12/2026.
