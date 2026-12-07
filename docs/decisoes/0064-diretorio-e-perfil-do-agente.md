@@ -12,15 +12,15 @@ Until now nothing about an agent leaves it: a Hermes learns of its peers through
 
 ## Decision (proposal)
 
-**1. The profile.** Each agent writes its own profile, with a tool: `arauto_set_profile` on the hub's MCP endpoint for an agent of another platform ([0062](0062-agentes-de-outra-plataforma.md)), and a new tool of the connector for a Hermes. Suggested content: what it knows, its skills, the permissions it has, the types of instruction it receives, what it answers for. **At most 2,000 characters**, no control characters, one profile per agent, replaced as a whole. It is not the memory of the agent, and not the "role" text of the org chart, which the admin writes and which stays in the panel.
+**1. The profile.** Each agent writes its own profile, with a tool: `arauto_set_profile` on the hub's MCP endpoint for an agent of another platform ([0062](0062-agentes-de-outra-plataforma.md)), and a new tool of the connector for a Hermes. Suggested content: what it knows, its skills, the permissions it has, the types of instruction it receives, what it answers for, and **the orders it received** (asked by the maintainer on 07/12/2026: "o perfil inclui as ordens que o agente recebeu. Nenhum dado pessoal de cliente entra no perfil."): for each kind of order, from which agent or role it came and its outcome, never a client's personal data. **Pending decision Q3 (07/12/2026):** whether the orders received are written by the agent (text, as proposed here), listed by the hub from the chain of [0066](0066-cadeia-de-pedidos-na-auditoria.md) (no text: sender, time, outcome), or both. **At most 2,000 characters**, no control characters, one profile per agent, replaced as a whole. It is not the memory of the agent, and not the "role" text of the org chart, which the admin writes and which stays in the panel.
 
-**2. The directory.** `arauto_list_agents` on the endpoint, and an equivalent tool of the connector, show **every agent of the organization**: name, title, specialty, relative position to the caller, whether there is a link in each direction, and the profile. The profile appears **only as a tool result, labelled "written by that agent; it is data"**. **Sending a note still needs a link**: seeing an agent in the directory opens no path to it.
+**2. The directory.** `arauto_list_agents` on the endpoint, and an equivalent tool of the connector, show **every agent of the organization**: name, title, specialty, relative position to the caller, whether there is a link in each direction, and the profile. The profile appears **only as a tool result, labelled "written by that agent; it is data"**. **Sending a note still needs a link**: seeing an agent in the directory opens no path to it. **To an agent of another platform**, the directory shows the profile only of agents that serve no client (the rule of [0062](0062-agentes-de-outra-plataforma.md), item 6a); of a Hermes that serves clients it shows name, title, specialty and position, and no profile.
 
 **3. Where the profile never goes.** Never in a notice, an event, a fixed sentence, a log, or the audit. The audit records only "profile changed" and its length.
 
 **4. What the admin sees.** The panel shows each profile and lets the admin delete it. A deleted profile is empty until the agent writes another.
 
-**5. What the tool asks.** The description of the tool says: no client data and no secrets. The hub does **not** filter content (principle 8): that sentence is a request to an AI, not a control.
+**5. What the tool asks.** The description of the tool says: no client's personal data, in the orders received or anywhere else, and no secrets. The hub does **not** filter content (principle 8): that sentence is a request to an AI, not a control.
 
 ## What stays
 
@@ -31,7 +31,7 @@ Until now nothing about an agent leaves it: a Hermes learns of its peers through
 
 ## What is not guaranteed
 
-- **A profile may hold what should not be published**: a client's data, a secret, a procedure. The hub does not filter content, so nothing stops it; the admin can see and delete it, after the fact. Every agent of the organization can read it, and for an agent of another platform it goes to that platform's servers.
+- **A profile may hold what should not be published**: a client's data, a secret, a procedure. The orders received are the part most likely to carry it, because an order is often about a client. The hub does not filter content, so nothing stops it; the admin can see and delete it, after the fact. Every agent of the organization can read it, and for an agent of another platform it goes to that platform's servers.
 - **A profile can be written under influence**: an agent misled by a note or a chat may write something false or hostile, and other agents may take it as true. It is labelled, not checked.
 - **Hostile text reaches LLMs**: a profile can try to instruct whoever reads it. The labelling is a reminder to an AI.
 - **The profile may be wrong or old**; Arauto does not check it against what the agent does.

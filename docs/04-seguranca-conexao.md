@@ -305,7 +305,7 @@ its steps (connector → hub).
   *Draft of 07/12/2026: needs the maintainer's approval word for word.*
   On 07/12/2026 (decision 0065, proposal) the notice of a note also carries `instruction`, a
   boolean, and `position`, one of four fixed words (`above`, `same`, `below`, `unplaced`). The hub
-  puts no text in them; the connector chooses one of four fixed sentences from the two values. For
+  puts no text in them; the connector chooses one of its fixed sentences from the two values. For
   an agent of another platform, which has no connector, the hub's MCP endpoint holds the fixed
   sentences and the descriptions of its tools, compiled into the hub, and the MCP event that wakes
   it is a pointer with the same fixed fields (`from`, `thread_id`, `count`, `instruction` and
@@ -545,6 +545,16 @@ kind of line.
   signing secret of a subscription is born at the platform, arrives from machine to machine, is
   sealed with the organization key (it must be read back to sign), and is never shown, logged,
   audited or returned (decision 0063).
+- **No link with a Hermes that serves clients.** A client's personal data never goes to an agent of
+  another platform (the maintainer's rule). The hub refuses a link, in either direction, between
+  such an agent and a Hermes that has any access on a number of public service or of both uses, and
+  refuses an access or a change of role that would make a linked Hermes serve clients; it checks
+  again when a note is delivered. The directory shows that agent no profile of a Hermes that serves
+  clients. This is a permission, not a content filter (decision 0062).
+- **A question that needs a person goes to a Hermes.** The agent is woken when its person is not
+  there, so it passes the question as a note to the agent that asked or to the approver the admin
+  named, a Hermes that asks its person on WhatsApp with the tools it already has. The hub adds no
+  message of its own (decisions 0062 and 0065).
 
 What is not guaranteed is in section 6, items 26 to 30, and in [05](05-modelo-de-ameacas.md).
 
@@ -713,15 +723,22 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     works until it expires or the line is revoked, and a copied refresh credential is found out
     only when the other copy is used. The approval is only as safe as the admin's panel session,
     since the passkey confirmation of [decision 0019](decisoes/0019-painel-com-passkey.md) is not
-    built. Opening the public address creates a door that can be attacked (decision 0062,
-    proposal). *Draft of 07/12/2026: needs the maintainer's approval word for word.*
-27. **The sentences about an instruction are reminders to an AI, and asking the person depends on the
-    model.** The four fixed sentences chosen by `instruction` and `position` do not make a receiver
-    do what it is told, refuse what is dangerous, or ask the person it answers to before acting.
-    The sender says whether a note is an instruction, and a position is a label that the admin drew.
-    A compromised hub, or whoever writes to the database, can change the chart or the two values.
-    The agent acts with all its own tools and its whole context, and what it did is not undone
-    (decision 0065, proposal). *Draft of 07/12/2026: needs the maintainer's approval word for word.*
+    built. Opening the public address creates a door that can be attacked. The rule that keeps a
+    client's personal data from that agent covers links, not memory: a Hermes that serves no client
+    today may hold such data from before, from another agent's note or from a tool outside Arauto,
+    and write it in a note; the hub does not read notes (decision 0062, proposal). *Draft of
+    07/12/2026: needs the maintainer's approval word for word.*
+27. **The sentences about an instruction are reminders to an AI, and asking a person depends on the
+    models.** An instruction is accepted by default on every link: the fixed sentences chosen by
+    `instruction` and `position` tell the receiver to do it unless its operator forbids it or it
+    judges it dangerous, and they do not make it refuse what is dangerous or ask a person before
+    acting. A misled agent can now reach every agent it is linked to with an instruction that is
+    done. The sender says whether a note is an instruction, and a position is a label that the
+    admin drew. A compromised hub, or whoever writes to the database, can change the chart or the
+    two values. For an agent of another platform, the question goes through a Hermes, whose answer
+    the agent cannot tell from one that Hermes wrote on its own. The agent acts with all its own
+    tools and its whole context, and what it did is not undone (decision 0065, proposal). *Draft of
+    07/12/2026: needs the maintainer's approval word for word.*
 28. **The event callback is an outbound call to an address the platform chose.** The hub refuses an
     address that is not public and does not follow redirects, but the check has the limits of item
     22: it trusts the system's resolver and the moment of the check. The platform may not call back

@@ -101,9 +101,8 @@ Each new security rule comes with a test that fails when the rule is removed.
 
 ## Change of 07/12/2026 (reopened by the maintainer, draft)
 
-Reopened at the maintainer's request of 07/12/2026 ("A nota entre agentes pode carregar uma ordem, respeitando a hierarquia."). Draft: not approved word for word; no code; nothing tried. **Pending decision Q2** of [0065](0065-nota-com-instrucao.md): the follow mark is either absorbed or kept.
+Reopened at the maintainer's request of 07/12/2026 ("A nota entre agentes pode carregar uma ordem, respeitando a hierarquia."). Draft: not approved word for word; no code; nothing tried.
 
-- **Option A (recommended in 0065):** the follow mark is **absorbed**. A note from above is followed under the new rule of 0065 on every link, the admin may set an "information only" mark per link, and the follow mark and its sentence **stop existing**.
-- **Option B:** the mark is **kept in another form**, an "accepts instructions" mark, off by default, no longer limited to downward arrows; the new rule applies only where it is set.
+The maintainer chose that an instruction is accepted by default on every link, and that the agent stops only when it judges it dangerous ("aceito como padrão a partir de agora, só se ele avaliar perigosa."). Under [0065](0065-nota-com-instrucao.md) every link carries instructions, so the follow mark adds nothing: when the code is built, **the follow mark and its sentence stop existing**, and a link that had the mark behaves as every other link. Whether the admin keeps a mark per link that turns instructions off ("information only") is the pending decision Q1 of 0065.
 
-Until the maintainer chooses, what this decision says about the follow mark is the state that was built, and nothing in it is removed. What stays in both options: the reach of one notice and one run, the operator's instructions above the sender's, the limits listed under "What is not guaranteed", and that the mark gives the sender nothing in the hub. Nothing else in this decision is reopened.
+What stays: the reach of one notice and one run, the operator's instructions above the sender's, the limits listed under "What is not guaranteed" (now for every link, not only marked ones), and that a link gives the sender nothing in the hub beyond the note. Until the code is built, what this decision says is the state that was built. Nothing else in this decision is reopened.
