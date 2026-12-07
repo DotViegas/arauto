@@ -5,7 +5,8 @@ Guidance for development sessions in this repository.
 ## The project
 
 Arauto gives each Hermes agent controlled access to WhatsApp numbers and lets one Hermes send a note
-to another: a **hub** (server) and a **connector** (a program beside Hermes). It is free, and the
+to another, and agents of other platforms can join them (proposal, decision 0062): a **hub**
+(server) and a **connector** (a program beside Hermes). It is free, and the
 code will be open, under the Apache-2.0 license. In the brand, the name is written Arauto[IA]
 (`docs/decisoes/0026-nome-do-projeto.md`).
 
@@ -85,7 +86,10 @@ They hold for all code and every document.
 5. **A read request does not change state.** Opening an address never spends an invite.
 6. **The hub does not send free text to the LLM.** A notice is a pointer; the fixed sentence and the
    descriptions of the tools stay in the connector. The hub may serve a fixed page compiled into it, whose only
-   fields have a strict format (host, Hermes name, UTC time, version, file name).
+   fields have a strict format (host, Hermes name, UTC time, version, file name). For an agent of
+   another platform, which has no connector, the hub's MCP endpoint keeps the fixed sentences and the
+   descriptions of its tools, compiled into the hub, and the event that wakes it is a pointer
+   (decision 0062, proposal).
 7. **The connector does not execute a command from the hub.** The only thing it discards on
    information from the hub is a connection request that has not received a credential yet. The
    folder of an old device goes away by decision of the connector, after another one takes over and
@@ -138,5 +142,7 @@ They hold for all code and every document.
   engine. The composition names the original image, pinned, as a service of its own
   (`docs/decisoes/0052-a-instalacao-traz-o-motor.md`).
 - Create an alternative connection path "to make it easier" that skips the invite or the
-  verification code.
+  verification code. The OAuth sign-in of an agent
+  of another platform, approved by the admin in a panel session, is the only other path (decision
+  0062, proposal).
 - Open a network port on Hermes's machine.
