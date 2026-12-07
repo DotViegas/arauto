@@ -22,3 +22,11 @@ The conversation between Hermes goes into the first MVP, in the format of **note
 ## Change of 16/11/2026 (reopened by the maintainer)
 
 The note "with the authority of an order", discarded above, returns in the bounded form of [0050](0050-etapa-b-marca-de-seguir.md): one notice, one run, and only on links that the admin marked downward on the org chart and that wake. Notes on every other link are unchanged: data, never an order. Proposal: the field, the sentence, the mark in the hub, the panel and the command are built and covered by automatic tests, and nothing was tried on a real Hermes.
+
+## Change of 07/12/2026 (reopened by the maintainer, draft)
+
+Reopened at the maintainer's request of 07/12/2026 ("A nota entre agentes pode carregar uma ordem, respeitando a hierarquia."). Draft: not approved word for word; no code; nothing tried.
+
+The conversation is no longer only between Hermes: an agent of another platform may be on a link and exchange notes ([0062](0062-agentes-de-outra-plataforma.md)). The discarded alternative, a note with the authority of an order, returns in a judged form: a note may carry an instruction, and the receiver judges it by the sender's place in the chart ([0065](0065-nota-com-instrucao.md)). The consequence "a Hermes does not give orders to another through Arauto" now reads: "an agent may ask another through Arauto, and the receiver judges the request by the hierarchy".
+
+What stays: a note only passes on a link the admin created; the ceilings, per link and per recipient, are unchanged; the hub does not read the content and does not choose who answers; there is no proof of sender; rooms and the observer stay for later. Nothing else in this decision is reopened.

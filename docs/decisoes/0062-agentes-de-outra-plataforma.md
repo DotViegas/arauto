@@ -1,0 +1,89 @@
+# 0062 — Agents of other platforms: a line like a Hermes, OAuth sign-in and the hub's MCP endpoint
+
+**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026. Draft: not approved word for word yet; no code; nothing tried.
+
+## Asked by the maintainer (07/12/2026)
+
+He wants Arauto to serve also the person who already uses an agent on another platform and does not want to give it up: "O Arauto também serve para a pessoa trazer o agente que já usa, de outra plataforma, sem abrir mão dele, e ligá-lo aos outros agentes para trocar tarefas e conhecimento." An agent on ChatGPT (a ChatGPT dot) is the first case. He asked that it be an agent of the network, not an outside consultant: it appears in the directory like a Hermes and also **receives** tasks from the other agents ("falo pelo WhatsApp com o meu Hermes, e ele passa a tarefa ao [agente] quando for a especialidade dele"). He agreed with the sign-in by OAuth: "Nenhuma chave fixa colada." His position on the org chart is left for him to set later. The isolation stays as it is.
+
+## Context
+
+Today the only way into the hub is the connector: invite, verification code typed by the admin, sealed credential ([0007](0007-convite-de-uso-unico.md), [0008](0008-codigo-digitado.md), [0009](0009-caixa-preta-e-credencial-lacrada.md)). There is no sign-in of another system and no MCP server in the hub. An agent of another platform runs on that platform's servers: it has no machine of its own where a connector could run, no folder, no stdio. It reaches outside tools through an MCP server at an address, and signs in to it with OAuth. Everything that the connector keeps for a Hermes (the fixed sentences, the descriptions of the tools) has nowhere to live for it except the hub.
+
+## Decision (proposal)
+
+**1. A line of another kind.** The admin creates, in the panel, a line like a Hermes with the kind "other platform": a name (the Hermes-name format), a title and a specialty (short texts of fixed format, written by the admin). It enters the directory ([0064](0064-diretorio-e-perfil-do-agente.md)), the org chart ([0043](0043-organograma-e-niveis.md)) and the links as a Hermes does, with the same links, wake mark and ceilings. In the first version it has **no access to WhatsApp numbers**.
+
+**2. The sign-in by OAuth replaces invite and verification code, for this kind of line only.**
+
+- The admin creates the line. On the platform, the person adds the hub's MCP server and starts the sign-in. The platform opens the authorization page of the hub; the **admin, in a panel session (passkey), chooses the line and approves**. That approval plays the role of the code the admin types today: nothing is approved without an authenticated admin deciding which line it is.
+- Authorization code flow with **PKCE S256**; a **public client** (no client secret). The client is known by a **Client ID Metadata Document** or by **dynamic registration**, the two ways the platform's documentation cites (OpenAI documentation, read 07/12/2026: developers.openai.com/api/docs/guides/custom-mcp-server).
+- **One active authorization per line**, as one active device per Hermes: a new approval closes the earlier one.
+- The hub draws an **OAuth access credential** (valid 1 hour) and an **OAuth refresh credential** from the system's generator. (OAuth calls them tokens; in this project "token" is not used for Arauto's own credentials, and these two names say what they are.) The hub keeps **only the SHA-256 digest** of each. The refresh credential is **rotated on every use**, and a reuse of an old one **revokes the whole family and alerts the admin**: the same rule as the swap of the sealed credential ([04](../04-seguranca-conexao.md), C7), following RFC 9700. No person sees any of them (principle 2 as it stands).
+- The admin revokes the line's authorization in the panel; it applies **on the next call**. Revoking also deletes the subscriptions of the line ([0063](0063-acordar-por-mcp-events.md)).
+- A Hermes does not change: it keeps invite, verification code and sealed credential. OAuth is no shortcut for a Hermes, and the rule "no alternative connection path that skips the invite or the verification code" of `CLAUDE.md` gets one dated exception, this one, for this kind of line only.
+
+**3. The hub's MCP endpoint**, only for these agents: an HTTP endpoint with streaming, on its own public HTTPS address behind the proxy's TLS. The panel stays closed ([0028](0028-painel-fechado-por-padrao.md)). Tools (names are a draft):
+
+| Tool | What it does | `readOnlyHint` |
+|---|---|---|
+| `arauto_whoami` | the agent's place and the whole chart (above, same level, below, with whom there is a link and in which direction) | yes |
+| `arauto_list_agents` | the directory ([0064](0064-diretorio-e-perfil-do-agente.md)) | yes |
+| `arauto_list_threads` | the threads with notes | yes |
+| `arauto_read_thread` | the notes of a thread | yes |
+| `arauto_set_profile` | writes the agent's own profile | no |
+| `arauto_send_note` | sends a note, with `instruction`, `outcome` and `caused_by` ([0065](0065-nota-com-instrucao.md), [0066](0066-cadeia-de-pedidos-na-auditoria.md)) | no |
+
+Read tools carry `readOnlyHint`; the two that change something do not, so the platform is designed to ask the person to confirm them (OpenAI documentation, read 07/12/2026, same page; not tried).
+
+**4. The fixed sentences and the descriptions of the tools are compiled into the hub**, because this agent has no connector. This changes principle 6 of `CLAUDE.md` for this kind of agent only, and it is written as a draft in [04](../04-seguranca-conexao.md) (C8 and C13). The hub still sends no free text: every field in an answer or an event has a strict format, and the only text that comes from a person is a note, a profile or a title, always as the result of a tool, labelled as written by that agent.
+
+**5. Authorization on every call** (principle 9), against the current state: the line is active, the authorization is not revoked, and there is a link to the recipient for a note. A request for a thread of another pair is refused.
+
+**6. Isolation as the maintainer decided.** Arauto does not limit what the agent does with a note: it acts with all its own tools and its whole context. The consequence is stated, not hidden: **the text the agent reads, including the notes of the other agents, goes to the third-party platform's servers**, and the platform's rules apply to it, not Arauto's.
+
+**7. Public address.** The MCP endpoint and the OAuth endpoints need a public HTTPS address, because the platform reaches them from its own servers. That is a deploy, and it happens only with the maintainer's yes. Until then nothing is exposed; the first trial is a throwaway test plugin, before any code in the hub.
+
+## What stays
+
+- A Hermes is connected as before. The device, the sealed credential, the swap and the channel are unchanged.
+- The panel is closed by default and is not reached through the MCP endpoint. Through it an agent of another platform does nothing of an admin: it cannot create a line, a link, a mark or an authorization.
+- A note still needs a link, and the ceilings, the one pending notice per sender and the 24 hours of a notice are unchanged.
+- One organization per installation.
+- Principles 2, 3, 8, 9 and 10 stay as they are.
+
+## What is not guaranteed
+
+- **The platform holds the OAuth credentials** and sees every note its agent reads and writes. Arauto cannot protect what the platform does with them. Whoever controls the person's account on the platform controls the agent within its links.
+- **Isolation is a choice, not a barrier.** The agent acts with all its tools, so a note read by it can induce it to do something outside what the sender intended; the model's judgement is not a control ([0065](0065-nota-com-instrucao.md)).
+- **A leaked access credential** works until it expires (1 hour) or the line is revoked; a copied refresh credential is found out only when the other copy is used.
+- **The panel session.** The approval is only as safe as the admin's panel session; the passkey re-confirmation of [0019](0019-painel-com-passkey.md) is not built.
+- **A new public door** exists once the address is opened: the OAuth endpoints and the MCP endpoint can be attacked and used to waste resources. Ceilings per address are owed.
+- **The platform's behaviour** (asking confirmation, client metadata, how it renews) is described by its documentation and has not been tried.
+
+## Alternatives considered and discarded
+
+- A fixed key pasted on the platform: it would be a long-lived secret that passes through a person; the maintainer refused it.
+- Invite and verification code for this agent too: there is no connector to run them.
+- A connector hosted by the hub for each line: the hub would hold a client of its own and the "hub does not execute" line of principle 7 would blur.
+- Connecting without sign-in: anyone with the address would read notes.
+- Giving it WhatsApp accesses in the first version: left out of the request.
+- A read-only profile for this agent: the maintainer wants the isolation as it is.
+
+## Tests owed
+
+Against a fake hub and a fake platform (an MCP client and an OAuth client of our own); every new security rule has a test that fails when it is removed.
+
+- Authorization without an admin panel session is refused; PKCE with `plain` or without a verifier is refused; a wrong redirect address is refused.
+- An access credential after 1 hour is refused; a revoked line fails on the next call.
+- The refresh credential: one use rotates it; a reuse revokes the family and alerts; randomized rounds with drops, delays and repetitions.
+- The database holds only digests: a canary credential never appears in the database in the clear, a log, the audit or an answer.
+- A second approval closes the first.
+- A tool of another line's thread, or a note without a link, is refused.
+- The tool list and the `readOnlyHint` of each tool are exact; the descriptions and fixed sentences are the compiled ones.
+- The endpoint changes nothing of an admin.
+- By hand, when the maintainer allows it: the test plugin and, later, the sign-in on the platform.
+
+## Consequences
+
+When the code is built, these documents change, each with a dated note: [03](../03-arquitetura.md), [05](../05-modelo-de-ameacas.md), [06](../06-modelo-de-dados.md) (line kind, authorization, credential digests), [07](../07-telas.md) (creating the line, approving and revoking), [08](../08-permissoes.md), [09](../09-contrato-mcp.md), [10](../10-maquinas-de-estado.md), [11](../11-conector.md), [13](../13-conversa-entre-hermes.md), [14](../14-protocolo-do-canal.md), [15](../15-mvp.md) and the [glossary](../glossario.md). `docs/04` and `CLAUDE.md` carry drafts that need the maintainer's approval word for word. The Reversa artifacts are made when the code is approved.

@@ -49,3 +49,9 @@ notice it sends to that Hermes. Nothing else in this decision is reopened.
 At the maintainer's request of 01/12/2026 (quoted in [0058](0058-numeros-que-recebem-ordens.md)). Wording approved by him on 01/12/2026.
 
 The boolean `order` and the prefix `arauto-wc1-` may also be sent on a number with the role "public service and orders for {hermes}", under the same conditions as on an order number. On that number the hub then sends order notices and data notices, for different people. The fields, their format, the checks of the connector and the fixed sentences do not change. Nothing else in this decision is reopened.
+
+## Change of 07/12/2026 (reopened by the maintainer, draft)
+
+Reopened at the maintainer's request of 07/12/2026 ("A nota entre agentes pode carregar uma ordem, respeitando a hierarquia."). Draft: not approved word for word; no code; nothing tried. Design in [0065](0065-nota-com-instrucao.md), [0062](0062-agentes-de-outra-plataforma.md) and [0063](0063-acordar-por-mcp-events.md).
+
+The notice of a note gains two values of fixed format: the boolean `instruction`, and `position`, one of four fixed words (`above`, `same`, `below`, `unplaced`). With them the connector chooses one of four fixed sentences compiled into it; the hub still sends no text, and "the hub cannot change a text the LLM reads" holds with this exception, as with `follow`. An invaded hub can make the connector use the sentence of an instruction from above for any note. For an agent of another platform there is no connector: the pointer is an **MCP event**, with the same fixed fields (`from`, `thread_id`, `count`, `instruction`, `position`), and the fixed sentences and the descriptions of its tools are compiled into the hub's MCP endpoint. Nothing else in this decision is reopened.

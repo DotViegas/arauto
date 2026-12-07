@@ -51,3 +51,16 @@ The mark, the panel and the command are built and covered by automatic tests; no
 ## Consequences
 
 The documents [06](../06-modelo-de-dados.md), [07](../07-telas.md), [08](../08-permissoes.md), [13](../13-conversa-entre-hermes.md), [15](../15-mvp.md), the [glossary](../glossario.md) and decision [0040](0040-painel-dentro-do-hub.md) say it.
+
+## Change of 07/12/2026 (reopened by the maintainer, draft)
+
+Reopened at the maintainer's request of 07/12/2026 ("Todo agente precisa saber onde está no organograma, quem está acima e abaixo e com quem pode ou não falar. Isso chega a ele toda vez que aciona o Arauto, não só na conexão."). Draft: not approved word for word; no code; nothing tried. Design in [0065](0065-nota-com-instrucao.md) and [0062](0062-agentes-de-outra-plataforma.md).
+
+What changes:
+
+- The agent sees its place on every call. Every answer of an Arauto tool, on the hub's MCP endpoint and in the connector, gains a short `you` block: the name, the level, the order of the level and the number of levels. When a call involves another agent, a `peer` block gives the relative position (above, same level, below, not placed) and whether there is a link in each direction.
+- A tool (`arauto_whoami` on the endpoint, and the same on the connector) shows the whole chart as far as the agent is concerned: who is above, at the same level and below, with whom there is a link and in which direction.
+- "Nothing reaches the channel" is replaced, **for the levels and the relative positions**: the names of the levels and the positions go to the agent, because they have a fixed format.
+- Agents of another platform are on the chart like a Hermes. The maintainer places the ChatGPT agent later; until then it is "not placed".
+
+What stays: the **role text** (the 280 characters of the admin) stays in the panel and reaches no agent; the kinds of arrow stay shown to the admin only and give no permission; the audit holds neither names of levels nor role text; the chart is edited only by the admin, by Publish. A level is a label, not a proof. Nothing else in this decision is reopened. The sentence "In stage A no Hermes knows its level" is no longer true under this proposal.

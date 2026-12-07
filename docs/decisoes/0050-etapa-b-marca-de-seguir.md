@@ -98,3 +98,12 @@ Each new security rule comes with a test that fails when the rule is removed.
 - Migration 0019 adds `peer_link.follow`, false by default, with a check that it needs the wake mark.
 - The org chart tab gained a checkbox in the window of an instruction arrow, a line per mark in the summary of Publish, and one warning when a mark is turned on; a card or a level that moves so that a marked arrow no longer goes down drops the mark and says so.
 - The documents [04](../04-seguranca-conexao.md) (item 21 of section 6, which needs the maintainer's approval) and [05](../05-modelo-de-ameacas.md) say the new limits. Decisions [0005](0005-comando-e-dado-sao-separados.md), [0018](0018-aviso-e-ponteiro.md) and [0032](0032-conversa-entre-hermes-no-mvp.md) carry a dated change; the other documents that the design lists carry a dated note when the code is built.
+
+## Change of 07/12/2026 (reopened by the maintainer, draft)
+
+Reopened at the maintainer's request of 07/12/2026 ("A nota entre agentes pode carregar uma ordem, respeitando a hierarquia."). Draft: not approved word for word; no code; nothing tried. **Pending decision Q2** of [0065](0065-nota-com-instrucao.md): the follow mark is either absorbed or kept.
+
+- **Option A (recommended in 0065):** the follow mark is **absorbed**. A note from above is followed under the new rule of 0065 on every link, the admin may set an "information only" mark per link, and the follow mark and its sentence **stop existing**.
+- **Option B:** the mark is **kept in another form**, an "accepts instructions" mark, off by default, no longer limited to downward arrows; the new rule applies only where it is set.
+
+Until the maintainer chooses, what this decision says about the follow mark is the state that was built, and nothing in it is removed. What stays in both options: the reach of one notice and one run, the operator's instructions above the sender's, the limits listed under "What is not guaranteed", and that the mark gives the sender nothing in the hub. Nothing else in this decision is reopened.

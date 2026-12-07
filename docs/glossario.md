@@ -149,6 +149,25 @@ All of these are a **proposal**, built in the hub on 14/11/2026 and tried only i
 | **Draft** | The changes made on the org chart that were not published yet. |
 | **Publish** | Writing the whole draft in one go, after a summary of the changes. |
 
+## Agents of other platforms
+
+All of these are a **proposal** of 07/12/2026, a draft with no code, nothing tried. Each entry names its decision.
+
+| Term | What it is |
+|---|---|
+| **Agent** | A Hermes, or an agent of another platform: whatever is a line of the network and exchanges notes. Proposal, 07/12/2026 (decision 0062). |
+| **Agent of another platform** | An agent that a person uses on another platform, such as an agent on ChatGPT, brought into the network as a line like a Hermes. It has no connector: it uses the hub's MCP endpoint, signs in by OAuth and is woken by MCP Events. In the first version it has no access to numbers. Proposal, 07/12/2026 (decision 0062). |
+| **Directory** | The list, shown by a tool to every agent of the organization, of the agents with name, title, specialty, relative position, links and profile. It opens no path: a note still needs a link. Proposal, 07/12/2026 (decision 0064). |
+| **Profile (of an agent)** | A text of at most 2,000 characters that an agent writes about itself: what it knows, its skills, the permissions it has, the instructions it receives, what it answers for. Hostile text, shown only as a tool result and labelled as written by that agent. Not the "Role" text of the org chart, which the admin writes and which stays in the panel. Proposal, 07/12/2026 (decision 0064). |
+| **Instruction note** | A note whose sender marked `instruction`: it asks the receiver to do something. The receiver judges it by the relative position of the sender. Still data, never an order of a person. Proposal, 07/12/2026 (decision 0065). |
+| **Relative position** | Where the sender of a note is, seen from the receiver: `above`, `same`, `below` or `unplaced`. The hub reads it from the org chart when the notice leaves; `unplaced` is treated as `below`. Proposal, 07/12/2026 (decision 0065). |
+| **Outcome (of a request)** | The result an answer carries: `yes`, `no`, `done` or `not_done`. What the receiver says, not a proof. Proposal, 07/12/2026 (decision 0065). |
+| **MCP Events** | The part of the MCP standard, as the OpenAI documentation describes it (read 07/12/2026), by which a server calls the platform when something happens: the agent subscribes once and the server sends a signed POST to the address the platform gave. Proposal of use, 07/12/2026 (decision 0063). |
+| **Event subscription** | The record, per agent, of one callback address and one signing secret, with a lifetime of 24 hours by default and 7 days at most; at most 4 per agent. Proposal, 07/12/2026 (decision 0063). |
+| **Signing secret (of a subscription)** | The `whsec_` secret that the platform gives with a subscription, used to sign each event. Born at the third-party platform, it arrives machine to machine, is sealed with the organization key, and is never shown, logged, audited or returned. Proposal, 07/12/2026 (decision 0063). |
+| **OAuth sign-in (of an agent of another platform)** | The way such an agent enters the hub, in place of invite and verification code: the platform starts it, and the admin approves in a panel session (passkey). PKCE S256, public client. It gives an **OAuth access credential** (1 hour) and an **OAuth refresh credential**, rotated on every use, both kept only as digests. OAuth itself calls them "access token" and "refresh token"; the name is written as the standard shows it, as with Meta's "access token". Proposal, 07/12/2026 (decision 0062). |
+| **Chain (of requests)** | The record, in the audit and without text, of who asked what of whom: each note with its sender, recipient, instruction, position, outcome and the note or order notice that caused it, when the agent declares it. Proposal, 07/12/2026 (decision 0066). |
+
 ## Sessions
 
 The word "session" always comes with its owner:
@@ -200,6 +219,7 @@ The word "session" always comes with its owner:
 | order, command, for a kind of link | instruction | The follow mark asks a Hermes to follow another for one run, below its operator's instructions; it gives no power in the hub. |
 | command number, command phone, operator number | the telephone a Hermes's own WhatsApp runs on; the telephone that gives it orders | The old mark "command" of a number did not say whether the number gives orders or takes them, and was removed on 17/11/2026 ([0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)). Every name now says the direction. |
 | command number, for a number that takes orders through Arauto | order number | The old "command number" was a mark that did not say the direction. The order number says it: it takes orders for a Hermes ([0058](decisoes/0058-numeros-que-recebem-ordens.md)). |
+| token, for the credentials of an OAuth sign-in | OAuth access credential, OAuth refresh credential | OAuth's own names are "access token" and "refresh token"; they are written as the standard shows them and not used for Arauto's sealed credential (proposal, 07/12/2026, decision 0062). |
 | customer, client, meaning whoever uses the project | whoever installs, organization | The project is free. The technical sense ("unofficial client", "MCP client") still holds. |
 
 ## From Portuguese
@@ -222,3 +242,5 @@ The documents were written in Portuguese until 13/11/2026. The terms above repla
 | motor · painel · arquivo de mensagens · registro do sistema | engine · panel · message archive · system log |
 | organograma · nível · papel · rascunho · publicar · instrução · pedido (tipo de seta) | org chart · level · role · draft · publish · instruction · request (kind of arrow) |
 | serviço de origem · quem instala · meio de conversa | source service · whoever installs · conversation platform |
+| agente de outra plataforma · diretório · perfil · nota com instrução · posição relativa | agent of another platform · directory · profile · instruction note · relative position |
+| resultado · inscrição (de eventos; "inscrição" sozinha continua sendo enrollment) · segredo de assinatura · cadeia | outcome · event subscription · signing secret · chain |
