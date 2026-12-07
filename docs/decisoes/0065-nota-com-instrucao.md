@@ -1,6 +1,6 @@
 # 0065 — A note may carry an instruction, judged by the hierarchy
 
-**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026; his answers to the first draft, of the same day, are in. Draft: not approved word for word yet; no code; nothing tried. **One pending decision** (Q1, below).
+**Status:** proposal · **Date:** 07/12/2026. Asked by the maintainer on 07/12/2026; his answers to the drafts, of the same day, are in. Draft: not approved word for word yet; no code; nothing tried. No pending decision.
 
 ## Asked by the maintainer (07/12/2026)
 
@@ -10,7 +10,7 @@ He reopened the rule of orders: "A nota entre agentes pode carregar uma ordem, r
 - A request from below to above: "o agente julga. Se for perigoso ou algo que o outro não deve saber, pergunta à pessoa da sua sessão ... e um humano aprova ou não."
 - The text stays in the hub and the agent reads it by a tool; the hub only warns, as it does today. The answer ends with one of four results: yes, no, done or not done.
 
-On the first draft he answered that an instruction is accepted by default, and the agent stops only when it judges it dangerous: "aceito como padrão a partir de agora, só se ele avaliar perigosa." His rule "executa, se não houver restrição" speaks of the agent's judgement, not of how a link is born. A Hermes asks its person through the channel it already uses with that person; an agent of another platform, woken when its person is not there, passes the question to a Hermes that asks the person on WhatsApp ([0062](0062-agentes-de-outra-plataforma.md), item 7a).
+On the first draft he answered that an instruction is accepted by default, and the agent stops only when it judges it dangerous: "aceito como padrão a partir de agora, só se ele avaliar perigosa." His rule "executa, se não houver restrição" speaks of the agent's judgement, not of how a link is born. On the second draft he chose no mark per link: "B. Não". Only the agent's judgement and its operator's instructions limit an instruction; to take instructions off a link, the admin removes the link. A Hermes asks its person through the channel it already uses with that person; an agent of another platform, woken when its person is not there, passes the question to a Hermes that asks the person on WhatsApp ([0062](0062-agentes-de-outra-plataforma.md), item 7a).
 
 Each person talks to one agent through that agent's own channel. When a person needs something of another team, the agent finds who is responsible ([0064](0064-diretorio-e-perfil-do-agente.md)), asks, and returns the result.
 
@@ -24,7 +24,7 @@ Decisions [0005](0005-comando-e-dado-sao-separados.md) and [0032](0032-conversa-
 
 **2. The hub adds the position.** On delivery the hub reads the org chart as it is then and puts into the notice (for a Hermes) or into the MCP event (for an agent of another platform, [0063](0063-acordar-por-mcp-events.md)) two values of fixed format: `instruction` (a boolean) and `position`, the sender's place relative to the receiver: `above`, `same`, `below` or `unplaced`. An agent that is not placed on the chart, or a sender that is not, gives `unplaced`. The level names and the role text never leave the hub through this path.
 
-**3. Accepted by default, on every link.** From the upgrade on, a note marked as an instruction is presented as one on every link, new and existing, with no mark to set. The receiver does what it asks unless its operator's instructions forbid it or it judges it dangerous; from below, or from an agent not placed, also when it asks for something the sender should not know. In those cases it does not do it yet: it asks a person and answers the sender that the request waits for approval. Whether the admin keeps a mark per link to turn this off is the pending decision Q1.
+**3. Accepted by default, on every link.** From the upgrade on, a note marked as an instruction is presented as one on every link, new and existing, with no mark to set. The receiver does what it asks unless its operator's instructions forbid it or it judges it dangerous; from below, or from an agent not placed, also when it asks for something the sender should not know. In those cases it does not do it yet: it asks a person and answers the sender that the request waits for approval. There is no mark per link to turn this off: the only way to stop instructions on a link is to remove the link.
 
 **4. The follow mark is absorbed.** Every link now carries instructions, so the follow mark of [0050](0050-etapa-b-marca-de-seguir.md) adds nothing: it stops existing, and its sentence with it. A link that had the mark behaves as every other link.
 
@@ -54,13 +54,6 @@ Decisions [0005](0005-comando-e-dado-sao-separados.md) and [0032](0032-conversa-
 
 **7. Orders from people** on order numbers ([0058](0058-numeros-que-recebem-ordens.md)) do not change. A note with an instruction is not an order of a person: the operator's channel and the operator's instructions stay above it.
 
-## Pending decision Q1: a mark per link to turn instructions off
-
-The maintainer's reading "accepted by default" leaves one point open.
-
-- **(A) Recommended.** The admin may set, per link, an **"information only"** mark, **off by default**: on a link with it, a note is never presented as an instruction, even if the sender marked it, and the notice carries the data sentence. Instructions stay the default everywhere else. Why: it keeps a way to make one link plain without removing it, at the cost of one more mark on the org chart.
-- **(B)** No mark: only the receiver's judgement and its operator's instructions limit an instruction. Simpler; the only way to stop instructions on a link is to remove the link.
-
 ## What stays
 
 - A note is data on every path that this decision does not name. Everything that comes through the numbers of the hub is data ([0005](0005-comando-e-dado-sao-separados.md)).
@@ -85,6 +78,7 @@ The maintainer's reading "accepted by default" leaves one point open.
 ## Alternatives considered and discarded
 
 - An "accepts instructions" mark, off by default (the maintainer's first answer, option B of the first draft): replaced by his later choice, accepted by default.
+- An "information only" mark per link, off by default: the maintainer chose no mark ("B. Não", 07/12/2026); removing the link is the way.
 - Keep only the follow mark of [0050](0050-etapa-b-marca-de-seguir.md): the maintainer asked for the rule by hierarchy.
 - A single sentence for every case: it would not say whom the request comes from.
 - Text of the sentence written by the hub: the hub sends no free text.
@@ -103,7 +97,6 @@ Each new security rule has a test that fails when the rule is removed.
 - The position follows the chart at the moment the notice leaves; a moved card changes it; an agent not placed is `unplaced`.
 - `outcome` accepts only the four values; another value is refused.
 - The upgrade: a link that had the follow mark and one that had not give the same sentence; the follow column is gone.
-- Q1 (A): the "information only" mark makes the notice carry the data sentence.
 - {approver}: the named approver, or {from} when none.
 - A canary: no level name or role text in a notice, an event, a sentence or the log.
 - The descriptions of the tools still say that a note is data; the order sentences of 0058 are unchanged.

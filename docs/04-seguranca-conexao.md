@@ -545,12 +545,11 @@ kind of line.
   signing secret of a subscription is born at the platform, arrives from machine to machine, is
   sealed with the organization key (it must be read back to sign), and is never shown, logged,
   audited or returned (decision 0063).
-- **No link with a Hermes that serves clients.** A client's personal data never goes to an agent of
-  another platform (the maintainer's rule). The hub refuses a link, in either direction, between
-  such an agent and a Hermes that has any access on a number of public service or of both uses, and
-  refuses an access or a change of role that would make a linked Hermes serve clients; it checks
-  again when a note is delivered. The directory shows that agent no profile of a Hermes that serves
-  clients. This is a permission, not a content filter (decision 0062).
+- **Clients' data can go to the platform.** The product does not limit which Hermes such an agent
+  is linked to: an admin may link it to a Hermes that serves clients, and it may serve clients
+  itself. On such a link, a client's data, personal data included, can reach the platform in a note,
+  a profile or a thread the agent reads, and the platform's rules apply to it. Which links exist is
+  the admin's choice; the hub reads no note and filters no content (decision 0062).
 - **A question that needs a person goes to a Hermes.** The agent is woken when its person is not
   there, so it passes the question as a note to the agent that asked or to the approver the admin
   named, a Hermes that asks its person on WhatsApp with the tools it already has. The hub adds no
@@ -723,10 +722,11 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     works until it expires or the line is revoked, and a copied refresh credential is found out
     only when the other copy is used. The approval is only as safe as the admin's panel session,
     since the passkey confirmation of [decision 0019](decisoes/0019-painel-com-passkey.md) is not
-    built. Opening the public address creates a door that can be attacked. The rule that keeps a
-    client's personal data from that agent covers links, not memory: a Hermes that serves no client
-    today may hold such data from before, from another agent's note or from a tool outside Arauto,
-    and write it in a note; the hub does not read notes (decision 0062, proposal). *Draft of
+    built. Opening the public address creates a door that can be attacked. Clients' data can reach
+    the platform: on a link with a Hermes that serves clients, when the agent serves clients itself,
+    and even through a Hermes that serves none but holds such data from before, from another
+    agent's note or from a tool outside Arauto; the hub does not read notes (decision 0062,
+    proposal). *Draft of
     07/12/2026: needs the maintainer's approval word for word.*
 27. **The sentences about an instruction are reminders to an AI, and asking a person depends on the
     models.** An instruction is accepted by default on every link: the fixed sentences chosen by

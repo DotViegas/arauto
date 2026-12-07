@@ -42,14 +42,9 @@ Read tools carry `readOnlyHint`; the two that change something do not, so the pl
 
 **6. Isolation as the maintainer decided.** Arauto does not limit what the agent does with a note: it acts with all its own tools and its whole context. The consequence is stated, not hidden: **the text the agent reads, including the notes of the other agents, goes to the third-party platform's servers**, and the platform's rules apply to it, not Arauto's.
 
-**6a. A client's personal data never goes to an agent of another platform** (the maintainer's rule of 07/12/2026: "Dado pessoal de cliente nunca vai para o Dot. As ligações do Dot ficam restritas a Hermes que não atendem clientes, até eu decidir outra coisa."). It holds until he decides otherwise, and the hub applies it as a permission, not as a content filter:
+**6a. No limit on clients' data in the product.** The product sets no rule on which Hermes an agent of another platform may be linked to: an admin may link it to a Hermes that serves clients, and some will want that agent to serve clients itself (the maintainer, 07/12/2026: "O Arauto não pode limitar ao atendimento ser somente no Hermes. Esse produto é para qualquer um que baixar, tem gente que vai querer que o Dot atenda clientes, então nao podemos limitar nada"). The consequence is stated, not hidden: **on such a link, a client's data, personal data included, can go to the third-party platform** in a note, a profile or a thread the agent reads. Which links exist is the admin's choice, as for every other link. This replaces the draft rule of 07/12/2026 that refused those links; that rule was never built. **Pending decision Q1 (07/12/2026):** whether the admin gets an optional switch per line that keeps it away from Hermes that serve clients.
 
-- A Hermes **serves clients** when it has any access on a number whose role is public service or public service and orders ([0058](0058-numeros-que-recebem-ordens.md)), on either engine. A Hermes whose only numbers are order numbers, or that has none, does not.
-- The hub **refuses a link**, in either direction, between an agent of another platform and a Hermes that serves clients, and **refuses an access, or a change of a number's role,** that would make a Hermes with such a link serve clients, naming the link. The check runs on every write and again when a note is delivered, against the current state.
-- The tool descriptions of the connector and of the endpoint say that a client's personal data is never written in a note to an agent of another platform. That sentence is a request to an AI; the link rule is the part the hub enforces.
-- **Pending decision Q2 (07/12/2026):** the approver of item 7a may be a Hermes that serves clients; whether such a Hermes may be the approver, and how, is a question to the maintainer.
-
-**7a. How an agent of another platform asks a person.** It is woken by an event when its person is not there, so asking in its own conversation does not serve (the maintainer, 07/12/2026). When a request needs a person's yes ([0065](0065-nota-com-instrucao.md)), it sends the question as a note to the agent that asked it or, when the admin named one, to its **approver**: a Hermes the admin names on the line of the agent of another platform, with a link in each direction. That Hermes asks its person on WhatsApp, in that person's chat on its order number ([0058](0058-numeros-que-recebem-ordens.md)), with the tools it already has; the person's answer there is an order run of that Hermes, which answers the agent with a note whose outcome is `yes` or `no`. This uses only what exists: a Hermes woken by a note can write in a chat of a number where it has send, and a listed person's message on an order number wakes it. It depends on the models and on a person who answers, and it was not tried.
+**7a. How an agent of another platform asks a person.** It is woken by an event when its person is not there, so asking in its own conversation does not serve (the maintainer, 07/12/2026). When a request needs a person's yes ([0065](0065-nota-com-instrucao.md)), it sends the question as a note to the agent that asked it or, when the admin named one, to its **approver**: any Hermes the admin names on the line of the agent of another platform, with an ordinary link in each direction. That Hermes asks its person on WhatsApp, in that person's chat on its order number ([0058](0058-numeros-que-recebem-ordens.md)), with the tools it already has; the person's answer there is an order run of that Hermes, which answers the agent with a note whose outcome is `yes` or `no`. This uses only what exists: a Hermes woken by a note can write in a chat of a number where it has send, and a listed person's message on an order number wakes it. It depends on the models and on a person who answers, and it was not tried.
 
 **7. Public address.** The MCP endpoint and the OAuth endpoints need a public HTTPS address, because the platform reaches them from its own servers. That is a deploy, and it happens only with the maintainer's yes. Until then nothing is exposed; the first trial is a throwaway test plugin, before any code in the hub.
 
@@ -69,7 +64,7 @@ Read tools carry `readOnlyHint`; the two that change something do not, so the pl
 - **The panel session.** The approval is only as safe as the admin's panel session; the passkey re-confirmation of [0019](0019-painel-com-passkey.md) is not built.
 - **A new public door** exists once the address is opened: the OAuth endpoints and the MCP endpoint can be attacked and used to waste resources. Ceilings per address are owed.
 - **The platform's behaviour** (asking confirmation, client metadata, how it renews) is described by its documentation and has not been tried.
-- **The client-data rule covers links, not memory.** A Hermes that serves no client today may hold a client's data from before, from a note of another Hermes, or from a tool outside Arauto, and write it in a note; an admin who changes the role of a number changes who serves clients from then on, not what was already sent. The hub does not read notes.
+- **Clients' data can reach the platform.** The product does not keep a client's data from an agent of another platform: on a link with a Hermes that serves clients, or when that agent serves clients itself, the data goes to the platform and its rules apply. Even a Hermes that serves no client may hold a client's data from before, from another agent's note or from a tool outside Arauto, and write it in a note. The hub does not read notes.
 - **The approver's answer is a model's word.** The agent of another platform cannot tell a `yes` that a person gave from one the approver Hermes wrote on its own.
 
 ## Alternatives considered and discarded
@@ -78,7 +73,8 @@ Read tools carry `readOnlyHint`; the two that change something do not, so the pl
 - Invite and verification code for this agent too: there is no connector to run them.
 - A connector hosted by the hub for each line: the hub would hold a client of its own and the "hub does not execute" line of principle 7 would blur.
 - Connecting without sign-in: anyone with the address would read notes.
-- Giving it WhatsApp accesses in the first version: left out of the request.
+- Giving it WhatsApp accesses in the first version: left out of the request; the maintainer wants the product not to forbid it (pending decision Q2 of 07/12/2026: whether it enters this version).
+- A fixed rule that refuses links between an agent of another platform and a Hermes that serves clients (draft of 07/12/2026): the maintainer replaced it the same day, because the product is for anyone who installs it and must not limit who serves clients.
 - A read-only profile for this agent: the maintainer wants the isolation as it is.
 
 ## Tests owed
@@ -93,8 +89,8 @@ Against a fake hub and a fake platform (an MCP client and an OAuth client of our
 - A tool of another line's thread, or a note without a link, is refused.
 - The tool list and the `readOnlyHint` of each tool are exact; the descriptions and fixed sentences are the compiled ones.
 - The endpoint changes nothing of an admin.
-- The client-data rule: a link between an agent of another platform and a Hermes with an access on a public or both-uses number is refused in either direction; an access that would make a linked Hermes serve clients is refused; a role change of a number that would do the same is refused; a note on such a link that became invalid is not delivered.
-- The approver: only a Hermes with links in both directions can be named; a note with `outcome` from the approver reaches the agent.
+- A link between an agent of another platform and a Hermes that serves clients is accepted like any other link.
+- The approver: any Hermes with links in both directions can be named, and no other; a note with `outcome` from the approver reaches the agent.
 - By hand, when the maintainer allows it: the test plugin and, later, the sign-in on the platform.
 
 ## Consequences
