@@ -1,8 +1,8 @@
 # 04 — Connection security
 
 **Status: proposal v0.4**, to be validated with a prototype before implementing
-([12-roteiro.md](12-roteiro.md), Phase 1). It specifies how a Hermes enters, comes back to and
-leaves the hub. The terms are in the [glossary](glossario.md).
+([12-roteiro.md](12-roteiro.md), Phase 1). It specifies how a Hermes, or an OpenClaw agent through the same connector, enters, comes back to
+and leaves the hub. The terms are in the [glossary](glossario.md).
 
 This design has already gone through several rounds of critical reading, and each one found flaws
 the previous one did not see. v0.4 gathers the corrections from the third round onward: the hub
@@ -70,9 +70,9 @@ goes through the block, and the check is the digest that comes in it
 
 ### C1. Creating the invite
 
-The admin clicks "Connect Hermes" and gives the name. The hub draws 32 bytes: that is the invite
-(`arc1` + base32). It keeps **only the SHA-256 digest** of it, valid for 15 minutes. The invite
-appears a single time, inside the block.
+The admin clicks "Connect an agent", chooses Hermes and gives the name. The hub draws 32 bytes: that
+is the invite (`arc1` + base32). It keeps **only the SHA-256 digest** of it, valid for 15 minutes.
+The invite appears a single time, inside the block.
 
 Whoever reads the database cannot use the invite. When it expires, the digest is erased: a clock
 that is behind does not make it valid again.
@@ -557,6 +557,48 @@ kind of line.
 
 What is not guaranteed is in section 6, items 26 to 30, and in [05](05-modelo-de-ameacas.md).
 
+### C14. OpenClaw agents through the connector (07/12/2026, decision 0067, proposal)
+
+**Proposal, not built, not tried with a real OpenClaw.** An OpenClaw agent runs on its person's
+machine, behind OpenClaw's gateway, and joins through the connector, as a Hermes does. The admin
+clicks "Connect an agent", chooses OpenClaw and gives the name. From there C1 to C11 apply as
+written, with "OpenClaw" where they say "Hermes", except for what follows.
+
+- **Registration (instead of C6).** At the end of the enrollment the connector registers itself
+  in OpenClaw as a local tool server, through OpenClaw's own command
+  (`openclaw mcp add arauto --command <path> --arg mcp --no-probe`). The entry contains no secret:
+  only the path of the program and the argument `mcp`. It stays in `mcp.servers.arauto` of
+  OpenClaw's configuration. `--no-probe` is needed because the command does not check a server
+  while the gateway runs; the first start of the connector by OpenClaw is the check.
+- **The hook.** The connector wakes the agent through the gateway's own hook. When the hook is off
+  or has no token, the connector turns it on and draws a hook token from the system's generator,
+  saving both with OpenClaw's own command. The hook token is not the gateway's access token, and
+  the connector never reads or changes that one. Both stay, also after `leave`, a denial or an
+  expiry, like the exceptions of C6.
+- **Only on the same machine.** The connector turns the hook on only when the gateway listens on
+  the loopback address alone (`127.0.0.1`, the default). Otherwise it stops with an error that
+  says why and changes nothing. The connector opens no port.
+- **Use (C8).** To wake the agent, the connector calls `POST http://127.0.0.1:<gateway port>/hooks/agent`
+  with the hook token in the `Authorization` header and, in the body, only the fixed sentence
+  compiled into the connector, the same sentences it uses for a Hermes. The hub still sends no
+  text. The connector asks the hook to wait for the end of the run (`waitForCompletion`) and sends
+  an `Idempotency-Key`, so that a lost answer does not wake the agent twice.
+- **Sessions of contacts.** OpenClaw takes the key of a session from the caller (`sessionKey`)
+  only when `hooks.allowRequestSessionKey` is on, which is off by default, and the key's prefix is
+  allowed by `hooks.allowedSessionKeyPrefixes`. Turning that option on, and adding Arauto's
+  prefixes to that list when it is not empty, would be one more change in OpenClaw's
+  configuration, made with OpenClaw's own command. Until it is proven that the key keeps the
+  conversation of each contact apart (section 7), the connector leaves that option as it is and an
+  OpenClaw agent is woken only for notes, never for WhatsApp chats.
+- **No steps of an order run.** The hook tells how the run ended (`ok`, `error` or `skipped`) and
+  nothing of what it did. The first version shows no steps of an order run for an OpenClaw agent.
+- **Tools.** The woken run uses the tools the agent is set to have. If OpenClaw's tool profile
+  hides MCP tools, the run does not see Arauto's tools; the connector says so in its status and
+  does not change that setting. OpenClaw advises limiting the agent's tools and workspace on its
+  own side; the connector does not do it.
+
+What is not guaranteed is in section 6, items 31 and 32.
+
 ## 4. What each side keeps
 
 **In the hub**
@@ -581,6 +623,11 @@ What is not guaranteed is in section 6, items 26 to 30, and in [05](05-modelo-de
 **In Hermes**, in the folder `~/.arauto`, which only the owner reads: for each device, the identity
 and the most recent credential the connector received, and data with no secret. The complete list is
 in [11-conector.md](11-conector.md), section 2.
+
+**In OpenClaw** (proposal, 07/12/2026), in the same folder `~/.arauto`, the same data as for a
+Hermes. In OpenClaw's configuration: the registration `mcp.servers.arauto`, with no secret, the
+hook turned on, and the hook token, which the connector writes when there was none. The option
+for the keys of sessions is changed only once WhatsApp chats are allowed for OpenClaw (C14).
 
 ## 5. What the design sets out to guarantee
 
@@ -756,6 +803,22 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     cause; an agent that leaves it out or names another one it also received breaks or bends the
     chain, and a cause outside Arauto is not seen. The record does not show what was asked or done
     (decision 0066, proposal). *Approved word for word by the maintainer on 07/12/2026.*
+31. **The hook token lets a caller in and does not say who it is.** In OpenClaw's own words, hook
+    tokens "grant ingress access, not an authenticated sender identity", and the content must be
+    treated as untrusted. Whatever reads the token on that machine can wake the agent with a text
+    of its own, outside Arauto. OpenClaw wraps the text of a hook as data by default, but that
+    does not take away the agent's tools or workspace. OpenClaw's pages do not say where the token
+    is kept on disk; when the connector writes it, it sits in OpenClaw's configuration with
+    OpenClaw's rights, and while OpenClaw's command saves it, it may sit in that command's
+    arguments, as in item 19. The hook stays on after `leave` (decision 0067, proposal).
+32. **The end of a run is a status, not a report.** Asked to wait, the hook says whether the run
+    ended `ok`, `error` or `skipped`, and never what it did or wrote; if the connection drops, the
+    connector learns the end only by calling again with the same `Idempotency-Key`. OpenClaw keeps
+    that replay only for 5 minutes after the end of the run and loses it when the gateway restarts.
+    OpenClaw may stop the run, or run it without Arauto's tools when its tool profile hides them. An
+    OpenClaw agent gets no steps of an order run. Once keys of sessions are used, a compromised hub
+    can point a run at the history of another contact of the same agent, as in C8 (decision 0067,
+    proposal).
 
 ## 7. To be proven before implementing
 
@@ -763,7 +826,12 @@ The single list of what needs to be proven is in [12-roteiro.md](12-roteiro.md),
 depend, in this document: the registration of the connector in Hermes (C6), the swap of the
 credential with drops, delays and a connector that never confirms (C7), the reconnect with a drop
 in the middle (C10), the restoration of the hub (C11) and the size of the channel's messages, which
-in Noise is 64 KB each.
+in Noise is 64 KB each. For an OpenClaw agent (C14): the registration with `--no-probe` while the
+gateway runs, the command that turns the hook on and saves its token, where the token is kept, the
+check that the gateway listens only on loopback, the wait for the end of a run with a repeated
+`Idempotency-Key`, and whether the key of a contact's session, with `hooks.allowRequestSessionKey`
+on, keeps each contact's conversation apart. They are proven with a fake OpenClaw in the tests and
+with a real one on a test machine, never in production.
 
 Not yet written, and deliverables of Phase 1: the format of the channel's messages, the check of
 rule 3, the exact content of the seal, the exact function of the verification code and the handling

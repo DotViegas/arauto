@@ -1,11 +1,13 @@
 # 11 — The connector
 
-**Status: proposal.** The program that runs beside Hermes.
+**Status: proposal.** The program that runs beside Hermes, or beside an OpenClaw agent (proposal,
+07/12/2026, [decision 0067](decisoes/0067-openclaw-pelo-conector.md); not built, not tried).
 
 ## Summary
 
 ```
 arauto-connector join     asks the hub for a connection and registers itself in Hermes
+                          (or in OpenClaw, decision 0067)
 arauto-connector mcp      the tool server that Hermes starts
 arauto-connector status   shows the situation, with no secret
 arauto-connector register saves the entry in Hermes again, with the reference to the key of
@@ -25,11 +27,11 @@ that has not received a credential yet.
 
 | Command | What it does |
 |---|---|
-| `join HUB KEY INVITE` | Creates the folder of the request with a new identity and does the enrollment with the hub of that key. If the hub accepts, it copies itself to the fixed path `~/.arauto/arauto-connector` (through a temporary file and a rename, because the old program may be running), registers the tool server in Hermes and shows the verification code. Then, only when this Hermes has no key for its local API, it makes one (section 6). Then, only when the entry carries the reference, it reads the list of tools Hermes gives the runs of its local API (`platform_toolsets.api_server`) and, when it is an explicit list without `arauto`, appends `arauto` to it (section 6; proposal, 18/11/2026). It ends in seconds, or up to a minute and a half later in the worst case. With `--no-register`, for development, it skips the registration. |
+| `join HUB KEY INVITE` | Creates the folder of the request with a new identity and does the enrollment with the hub of that key. If the hub accepts, it copies itself to the fixed path `~/.arauto/arauto-connector` (through a temporary file and a rename, because the old program may be running), registers the tool server in Hermes and shows the verification code. Then, only when this Hermes has no key for its local API, it makes one (section 6). Then, only when the entry carries the reference, it reads the list of tools Hermes gives the runs of its local API (`platform_toolsets.api_server`) and, when it is an explicit list without `arauto`, appends `arauto` to it (section 6; proposal, 18/11/2026). It ends in seconds, or up to a minute and a half later in the worst case. With `--no-register`, for development, it skips the registration. For an OpenClaw agent (proposal, 07/12/2026, [decision 0067](decisoes/0067-openclaw-pelo-conector.md)): the hub says the kind in the answer to the enrollment; the connector then registers itself in OpenClaw (section 4) and turns the gateway's hook on when needed (section 6), and makes no key for a local API. A hub that lies about the kind makes the connector register in the other program, and for OpenClaw turn its hook on, when that program is on the machine. |
 | `mcp` | What Hermes starts. It speaks MCP over stdio with Hermes and keeps the channel with the hub. |
-| `status` | Hub, version, situation of the device, whether the admin allowed waking by WhatsApp. It reads the local files and asks the leader through the local socket. It does not open a connection of its own with the hub. When the entry carries the reference it also reads that list once, with Hermes's own command, and says whether that list includes `arauto`. It writes nothing. |
+| `status` | Hub, version, situation of the device, whether the admin allowed waking by WhatsApp. It reads the local files and asks the leader through the local socket. It does not open a connection of its own with the hub. When the entry carries the reference it also reads that list once, with Hermes's own command, and says whether that list includes `arauto`. It writes nothing. For an OpenClaw agent it says whether the hook is on, whether its token can be read, and whether OpenClaw's tool profile hides MCP tools; it never shows the hook token. |
 | `register` | Proposal, 15/11/2026 ([decision 0046](decisoes/0046-chave-pela-entrada-e-hermes-sem-chave.md)). For a Hermes that is already connected: runs the same registration as `join` (section 4) and records in the folder of the device whether the entry has the reference to the key. It does not contact the hub, does not ask the leader anything, does not touch the identity, the credential or `current`, does not restart Hermes and makes no key for its local API. With no device in the folder it runs no Hermes command and says so. A running Hermes keeps the entry it loaded: the new one takes effect after Hermes restarts its gateway. After `register`, the operator restarts Hermes's gateway; until then the running connector keeps the old entry, and `status` says whether the key was received. |
-| `leave` | Asks the hub for the closing of its own device. With the answer, it deletes the files and removes the registration in Hermes. It also deletes `woken-runs.json`, and leaves `arauto` in the list of tools of Hermes, as it leaves the key. It then prints a fixed line saying that the Arauto notes the Hermes may have saved in its memory stay there until the Hermes removes them (proposal, 15/11/2026, [decision 0047](decisoes/0047-notas-do-arauto-na-memoria.md)). |
+| `leave` | Asks the hub for the closing of its own device. With the answer, it deletes the files and removes the registration in Hermes. It also deletes `woken-runs.json`, and leaves `arauto` in the list of tools of Hermes, as it leaves the key. It then prints a fixed line saying that the Arauto notes the Hermes may have saved in its memory stay there until the Hermes removes them (proposal, 15/11/2026, [decision 0047](decisoes/0047-notas-do-arauto-na-memoria.md)). For an OpenClaw agent it removes the registration with `openclaw mcp unset arauto`; when OpenClaw answers that the server does not exist, it counts as already removed (to be proven while the gateway runs). It leaves the hook and its token, as it leaves the key of a Hermes. |
 | `await-reply THREAD [--minutes N]` | Proposal, 15/11/2026 ([decision 0048](decisoes/0048-resposta-na-conversa-que-perguntou.md)); built, not tried on a real Hermes. Waits for an answer in a thread and prints one fixed line. THREAD must be a UUID; otherwise it prints the usage line, exits with 2 and never shows the argument. N is from 1 to 120 minutes, default 20. It talks only to the local socket of the leader, like `status`: no connection of its own to the hub, no port, no new variable. Exit codes: 0 an answer arrived; 11 no answer in time; 12 cannot wait; 9 the leader is still gone at the deadline; 2 usage. A refusal that may pass (AR-203, AR-207, AR-710: for example a fresh leader without its channel session yet) is tried again every 5 seconds until the deadline, and then exits 12 with that code. The output is fixed text that carries only a validated thread, a validated name of a Hermes, the minutes, or a code of the catalog with its catalog sentence. It never reads the thread: no note text appears in it. |
 | `leave --local` | Deletes the files and the registration without talking to the hub. It exists for when the hub no longer exists or changed its key. It is for a person to run: the device stays valid in the hub until it is revoked in the panel. |
 
@@ -242,6 +244,22 @@ seconds (the first run in a data folder Hermes never used took 47 s on 14/11/202
   flow works with or without that request.
 - Hermes starts the connector by itself, in under a minute, without restarting, when the name is new. An entry that changes, or a connector that dies, waits for the gateway to restart (see above).
 
+### Registration in OpenClaw (proposal, 07/12/2026, [decision 0067](decisoes/0067-openclaw-pelo-conector.md); not built, not tried)
+
+```
+openclaw mcp add arauto --command ~/.arauto/arauto-connector --arg mcp --no-probe
+```
+
+Built as separate arguments, with no shell. The entry carries no secret: only the path of the
+program and the argument `mcp`, kept in `mcp.servers.arauto` of OpenClaw's configuration. It holds
+for the whole OpenClaw installation, not for one agent. `--no-probe` is needed because the command
+does not check a server while the gateway runs; the first start of the connector by OpenClaw is the
+check (to be proven, [04](04-seguranca-conexao.md) section 7). The program is found like Hermes's:
+`ARAUTO_OPENCLAW_BIN`, when set, is used exactly; otherwise `openclaw` through the `PATH`.
+`leave` removes the entry with `openclaw mcp unset arauto`. The facts come from OpenClaw's public
+documentation (<https://docs.openclaw.ai/cli/mcp/registry>), read on 07/12/2026 and 08/12/2026;
+[04](04-seguranca-conexao.md), C14, holds the approved text.
+
 ## 5. Startup and shutdown
 
 **Startup with the hub down.** The connector does not die: it answers Hermes with the tool list of
@@ -420,6 +438,43 @@ The mode is on for the Hermes whose folder holds `approved-replies.json`. It liv
 - **The sentence of the wake.** A WhatsApp notice of the file's number that is not an order gets the fixed sentence of the mode (section 8), which keeps the line of [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md) when the notice carries a session key. An order notice and a notice of another number keep their usual sentence. With the file not valid the sentence says that sends are off.
 - **Not guaranteed.** The model still chooses which approved reply goes. The file and the silence are as safe as the Hermes machine: a Hermes with file or terminal tools running as the owner of the connector's folder can change them, so the Hermes of the assistant must run without those tools, and serves only its own number. The owner's template carries the contact's telephone. A notice swallowed during a silence is lost for the Hermes.
 
+### Waking an OpenClaw agent (proposal, 07/12/2026, [decision 0067](decisoes/0067-openclaw-pelo-conector.md); not built, not tried)
+
+1. **A running copy.** As for a Hermes, only the leader receives notices (section 3). OpenClaw keeps
+   an MCP server alive per session and retires it at the end of a detached one-shot run; when no
+   copy of the connector runs as a notice arrives, nothing wakes the agent (to be proven,
+   [decision 0067](decisoes/0067-openclaw-pelo-conector.md)).
+2. **Only on the same machine.** At `join`, the connector reads OpenClaw's configuration with its own
+   command. When the gateway listens on anything but the loopback address, it stops with an error
+   that says why and changes nothing (to be proven, [04](04-seguranca-conexao.md) section 7).
+3. **The hook.** When the hook is off or has no token, the connector turns it on and saves a hook
+   token of 32 bytes from the system's generator, with OpenClaw's own command (to be proven,
+   [04](04-seguranca-conexao.md) section 7). It never reads or changes the gateway's access token.
+   The hook and the token take effect only after `openclaw config validate` and
+   `openclaw gateway restart`, which the person runs once after the approval; the connector does not
+   restart the gateway. Until then nothing wakes.
+4. **The token in the running copy.** The leader reads the hook token from OpenClaw's configuration
+   with OpenClaw's own command when it wakes, keeps no copy in `~/.arauto` and puts it in no log or
+   error (to be proven). When `hooks.token` is a reference `${NAME}`, the gateway keeps `NAME` out of
+   the environment and the connector does not look for it elsewhere: nothing wakes, and `status`
+   says so.
+5. **The call.** `POST http://127.0.0.1:<gateway port>/hooks/agent`, with the hook token in the
+   `Authorization` header. The body carries the fixed sentence of section 6, `waitForCompletion: true`
+   and nothing else: no `agentId`, so OpenClaw wakes the owner it resolves and refuses the call when
+   it resolves none, and no OpenClaw session key (`sessionKey`). The header `Idempotency-Key` is the
+   identifier of the notice, so a repeated notice sends identical bytes.
+6. **The end.** The connector keeps `ok`, `error` or `skipped` and nothing of the run. If the
+   connection drops, it asks again with the same `Idempotency-Key` only up to 5 minutes after the
+   drop; after that the end is unknown, `status` says so, and no new call leaves. OpenClaw delivers
+   a successful output by default (`deliver` is `true`), and without a destination it can become an
+   event of the person's main session; the connector neither reads nor stops it.
+7. **Notes only.** A WhatsApp notice is never turned into a wake of an OpenClaw agent, and no steps of
+   an order run are followed.
+8. **Limits.** The same 30 wakes per minute and 300 per hour as for a Hermes.
+
+What is not guaranteed is in [04](04-seguranca-conexao.md), section 6, items 31 and 32, and in
+[decision 0067](decisoes/0067-openclaw-pelo-conector.md).
+
 ### Not guaranteed (waking and the key)
 
 - Only one Hermes was observed. The reference, the resolution of `${VAR}` and the wake on Windows,
@@ -429,7 +484,8 @@ The mode is on for the Hermes whose folder holds `approved-replies.json`. It liv
   asks before reading its secrets file. Hermes already does the same for the provider keys it
   injects (K6). Whether this is acceptable under the security principles is for the maintainer.
 - The connector reads only its own variables (`ARAUTO_HOME`, `ARAUTO_HERMES_BIN`,
-  `ARAUTO_HERMES_API_URL`, `ARAUTO_HERMES_API_KEY`, and the system location variables for the
+  `ARAUTO_HERMES_API_URL`, `ARAUTO_HERMES_API_KEY`, `ARAUTO_OPENCLAW_BIN` (proposal, decision 0067),
+  and the system location variables for the
   default folder and for the place of Hermes), and the key only in the `mcp` process. A test of the
   source checks that no other read appears; it is a check of the text, not of the running program.
 - A newer entry is not used until the gateway restarts, and a copy started from a newer entry while
@@ -493,6 +549,11 @@ The mode is on for the Hermes whose folder holds `approved-replies.json`. It liv
   is no update pushed by the hub.
 
 ## 8. Message catalog
+
+The codes and told lines for an OpenClaw agent (the gateway listens beyond the machine, OpenClaw's
+command was not found, the hook could not be turned on, restart the gateway after the hook is on,
+the hook token cannot be read, the end of a run is unknown) get their numbers and words with the
+code (proposal, decision 0067).
 
 Every message is fixed text, with no accents, and says what happened and who solves it. None
 carries a shell command to run. Naming a tool the Hermes already has is not a shell command: AR-717 names `whatsapp_send_template`. The text `keep_in_memory` of `arauto_status` is not a catalog message: it repeats the three approved lines, the third of which names a command (proposal, [decision 0047](decisoes/0047-notas-do-arauto-na-memoria.md)).

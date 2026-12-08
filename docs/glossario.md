@@ -50,7 +50,7 @@
 
 | Term | What it is |
 |---|---|
-| **Connect** | To link a Hermes to the hub. It applies only to Hermes. |
+| **Connect** | To link an agent to the hub: a Hermes or an OpenClaw agent through the connector, or an agent of another platform through OAuth sign-in (proposal, 07/12/2026, decisions 0062 and 0067). For numbers, see "pair a Hermes" in "Words we do not use". |
 | **Connection sentence** | **Proposal, not tried on a real Hermes.** A short message in the first person, in the language of the panel, that the admin copies from the panel and sends to Hermes as a new message in its command channel. It carries the address of the instruction page, the hub address, the hub key, one connector digest per system (Linux, Windows, macOS) and the invite ([decision 0042](decisoes/0042-frase-de-conexao-e-pagina-de-instrucoes.md)). |
 | **Instruction page** | **Proposal, not tried on a real Hermes.** A fixed Markdown page, in English, that the hub serves for one invite at `/v1/join/{handle}`. It explains and lists the steps; it is not an order and never holds the invite, the hub key or the connector digest. |
 | **Handle** | The random part of the address of an instruction page: 16 bytes from the system generator, kept in the database only as a digest and erased with the invite. It is not the invite and opens nothing but the page. |
@@ -155,7 +155,7 @@ All of these are a **proposal** of 07/12/2026, a draft with no code, nothing tri
 
 | Term | What it is |
 |---|---|
-| **Agent** | A Hermes, or an agent of another platform: whatever is a line of the network and exchanges notes. Proposal, 07/12/2026 (decision 0062). |
+| **Agent** | A Hermes, an OpenClaw agent, or an agent of another platform: whatever is a line of the network and exchanges notes. Proposal, 07/12/2026 (decisions 0062 and 0067). |
 | **Agent of another platform** | An agent that a person uses on another platform, such as an agent on ChatGPT, brought into the network as a line like a Hermes. It has no connector: it uses the hub's MCP endpoint, signs in by OAuth and is woken by MCP Events. In the first version it has no access to numbers. Proposal, 07/12/2026 (decision 0062). |
 | **Directory** | The list, shown by a tool to every agent of the organization, of the agents with name, title, specialty, relative position, links and profile. It opens no path: a note still needs a link. Proposal, 07/12/2026 (decision 0064). |
 | **Profile (of an agent)** | A text of at most 2,000 characters that an agent writes about itself: what it knows, its skills, the permissions it has, the instructions it receives, what it answers for and a summary of the orders it received, never a client's personal data; beside it, the hub shows the list of orders received with no text (who asked, when, the outcome). Hostile text, shown only as a tool result and labelled as written by that agent. Not the "Role" text of the org chart, which the admin writes and which stays in the panel. Proposal, 07/12/2026 (decision 0064). |
@@ -169,6 +169,18 @@ All of these are a **proposal** of 07/12/2026, a draft with no code, nothing tri
 | **OAuth sign-in (of an agent of another platform)** | The way such an agent enters the hub, in place of invite and verification code: the platform starts it, and the admin approves in a panel session (passkey). PKCE S256, public client. It gives an **OAuth access credential** (1 hour) and an **OAuth refresh credential**, rotated on every use, both kept only as digests. OAuth itself calls them "access token" and "refresh token"; the name is written as the standard shows it, as with Meta's "access token". Proposal, 07/12/2026 (decision 0062). |
 | **Chain (of requests)** | The record, in the audit and without text, of who asked what of whom: each note with its sender, recipient, instruction, position, outcome and the note or order notice that caused it, when the agent declares it. Proposal, 07/12/2026 (decision 0066). |
 
+## OpenClaw agents
+
+All of these are a **proposal** of 07/12/2026, a draft with no code, nothing tried
+([decision 0067](decisoes/0067-openclaw-pelo-conector.md)).
+
+| Term | What it is |
+|---|---|
+| **OpenClaw agent** | An agent that runs on its person's machine, behind OpenClaw's gateway, and joins through the connector, like a Hermes, not as an agent of another platform. At first it is woken only for notes. |
+| **Gateway (of OpenClaw)** | OpenClaw's local server, which by default listens only on the loopback address. The connector works with it only when it listens on that address alone. |
+| **Hook (of OpenClaw)** | The gateway's `POST /hooks/agent`, by which the connector wakes an OpenClaw agent with the fixed sentence and learns only how the run ended: `ok`, `error` or `skipped`. |
+| **Hook token** | The secret that lets a caller use the hook. OpenClaw's own name, written as OpenClaw shows it, as with Meta's "access token"; it is not Arauto's sealed credential, and it is not the gateway's access token. The connector draws one when there is none. It does not say who called. |
+
 ## Sessions
 
 The word "session" always comes with its owner:
@@ -180,6 +192,7 @@ The word "session" always comes with its owner:
 | **Panel session** | The login of an admin in the browser. |
 | **Hermes session** | A conversation that a Hermes keeps in its own database, with its history. Arauto never reads it, ends it or resets it. For a WhatsApp contact the connector names it by its key on every wake (proposal, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md)). |
 | **Hermes session key** | The name of the Hermes session of one contact of one number: `arauto-wa1-`, `arauto-wg1-`, `arauto-wh1-` or, for a person who gives orders on an order number, `arauto-wc1-` and a SHA-256 of the telephones (or of the number and the group, or of the hidden identifier) with fixed words. Anyone who knows the telephones can compute it: it is not a secret and not a credential (proposal, decision 0054). |
+| **OpenClaw session key** | The `sessionKey` an OpenClaw hook takes from the caller, only when `hooks.allowRequestSessionKey` is on. The connector sends none in the first version (proposal, 07/12/2026, [decision 0067](decisoes/0067-openclaw-pelo-conector.md)). |
 
 ## Origin
 
@@ -210,13 +223,13 @@ The word "session" always comes with its owner:
 
 | Do not use | Use | Reason |
 |---|---|---|
-| ticket, token, Hermes key | sealed credential | "Ticket" was once confused with the invite. |
+| ticket, token, Hermes key | sealed credential | "Ticket" was once confused with the invite. OpenClaw's "hook token" is written as OpenClaw shows it and is not a sealed credential (proposal, decision 0067). |
 | connection link | invite, connection sentence, block | The invite is not an address: it goes as an argument of the connector. |
 | pair a Hermes | connect a Hermes | Pairing is for numbers. The two buttons of the WhatsApps tab, "Connect WhatsApp (WAHA)" and "Connect WhatsApp (native · in test)", keep "connect" for numbers by the maintainer's request (15/11/2026); every step inside says "pair". |
 | tenant, slot | Hermes, organization | They were names from the source service. |
 | device, for WhatsApp | linked device | A device is an installation of the connector. |
 | channel, for Telegram or e-mail | conversation platform | The channel is the connection from the connector to the hub. |
-| session ID, session key, alone | Hermes session key | "Session" always comes with its owner (decision 0054, proposal). |
+| session ID, session key, alone | Hermes session key, OpenClaw session key | "Session" always comes with its owner (decision 0054, proposal; OpenClaw, decision 0067, proposal). |
 | order, command, for a kind of link | instruction | The follow mark asks a Hermes to follow another for one run, below its operator's instructions; it gives no power in the hub. |
 | command number, command phone, operator number | the telephone a Hermes's own WhatsApp runs on; the telephone that gives it orders | The old mark "command" of a number did not say whether the number gives orders or takes them, and was removed on 17/11/2026 ([0051](decisoes/0051-quem-da-ordens-a-um-hermes-no-whatsapp.md)). Every name now says the direction. |
 | command number, for a number that takes orders through Arauto | order number | The old "command number" was a mark that did not say the direction. The order number says it: it takes orders for a Hermes ([0058](decisoes/0058-numeros-que-recebem-ordens.md)). |
