@@ -379,7 +379,15 @@ async fn the_block_reaches_three_copies_and_each_one_answers() {
         let text: Value =
             serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
         assert_eq!(text, result["structuredContent"]);
-        assert_eq!(copy.tools().await, ["arauto_status"]);
+        assert_eq!(
+            copy.tools().await,
+            [
+                "arauto_status",
+                "arauto_whoami",
+                "arauto_list_agents",
+                "arauto_set_profile"
+            ]
+        );
         answers.push(result);
     }
     assert!(answers.windows(2).all(|pair| pair[0] == pair[1]));
@@ -515,7 +523,10 @@ async fn with_the_hub_away_the_list_is_the_last_one_and_the_calls_are_ar203() {
     // The leader keeps the list of the session when it is not the one it started with.
     if let Ok(bytes) = std::fs::read(home.join("state.json")) {
         let state: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(state, json!({"v": 1, "tools": ["arauto_status"]}));
+        assert_eq!(
+            state,
+            json!({"v": 1, "tools": ["arauto_status", "arauto_whoami", "arauto_list_agents", "arauto_set_profile"]})
+        );
     }
 
     // The hub stops: every call is AR-203, through the leader and through the copy.
@@ -555,7 +566,15 @@ async fn with_the_hub_away_the_list_is_the_last_one_and_the_calls_are_ar203() {
     }
     for copy in &mut copies {
         told_of_a_change(copy).await;
-        assert_eq!(copy.tools().await, ["arauto_status"]);
+        assert_eq!(
+            copy.tools().await,
+            [
+                "arauto_status",
+                "arauto_whoami",
+                "arauto_list_agents",
+                "arauto_set_profile"
+            ]
+        );
     }
     close_all(copies).await;
 }

@@ -79,7 +79,7 @@ const BOTH_HINT: &str = k(
     "Listed telephones give orders, each in their own chat. Everyone else is served as the public, and so is a listed person whose telephone WhatsApp does not tell.",
 );
 const PREFILL_NOTE: &str = k(
-    "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
+    "Filled in with the telephones that give {hermes} orders in the AI agents tab. Check them: from here on this list is separate.",
 );
 const STEPS_LABEL: &str = k("Show steps in the order chats");
 const STEPS_HINT: &str = k(
@@ -145,7 +145,7 @@ struct Typed {
     telephones: String,
     /// "Show steps", as it was left.
     steps: bool,
-    /// The list was filled in from the Hermes tab and is still what it filled in.
+    /// The list was filled in from the AI agents tab and is still what it filled in.
     prefilled: bool,
 }
 
@@ -421,7 +421,7 @@ struct Window<'a> {
     current: &'a OrderState,
     typed: &'a Typed,
     hermes_names: &'a [String],
-    /// For each Hermes that has telephones that give it orders in the Hermes tab, those
+    /// For each Hermes that has telephones that give it orders in the AI agents tab, those
     /// telephones, one per line: the start of an empty list (a saved list is never refilled).
     prefill: &'a [(String, String)],
     refusal: Option<&'a Refusal>,
@@ -561,7 +561,7 @@ fn draw_window(html: &mut Html, frame: &Frame, under: &NumbersPage, window: &Win
             } else {
                 "<option"
             });
-            // What the Hermes tab has for this Hermes, offered as the start of an empty list
+            // What the AI agents tab has for this Hermes, offered as the start of an empty list
             // (decision 0058, P1): written nowhere before the confirm.
             if let Some((_, phones)) = window.prefill.iter().find(|(hermes, _)| hermes == name) {
                 html.raw(" data-prefill=\"").text(phones).raw("\"");
@@ -884,7 +884,7 @@ impl Cx<'_> {
         )
     }
 
-    /// The telephones the Hermes tab has for each Hermes, as the start of an empty list. Nothing
+    /// The telephones the AI agents tab has for each Hermes, as the start of an empty list. Nothing
     /// when the list of the number is not empty: it is never refilled.
     async fn prefill(&self, current: &OrderState) -> Result<Vec<(String, String)>, RepoError> {
         if !current.phones.is_empty() {

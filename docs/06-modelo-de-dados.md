@@ -19,6 +19,8 @@ organizacao
  ├── aviso                                    (outbox)
  ├── evento_motor                             (inbox)
  ├── ligacao, fio ── recado                   (conversation between Hermes)
+ ├── oauth_grant ── oauth_credential          (sign-in of an agent of another platform, proposal)
+ │       └── event_subscription               (callback of an agent of another platform, proposal)
  └── auditoria, chamada_ferramenta, alerta
 instalacao, chave_hub, versao_conector        (of the installation, no organization)
 ```
@@ -303,4 +305,42 @@ The program's checks are the authority; the `CHECK`s repeat them as a second lin
 
 **The follow mark (proposal, [0050](decisoes/0050-etapa-b-marca-de-seguir.md), built and covered by automatic tests; nothing tried on a real Hermes).** Migration 0019 adds `peer_link.follow`, false by default, with a `CHECK` that a marked link also has the wake mark (the database refuses a mark without wake). The invariant that a marked link goes from a higher level to a lower one is **not** in the database, because the levels live in other tables: it is kept by the publish, which refuses a mark on a link that goes sideways or up, including a marked link that a moved card or level no longer makes go down. The mark is not the level and not the kind of an arrow: the kind is still not stored. The link events carry the flags `follow` and `follow_before`, never a level name or a role text. Removing a Hermes removes its marked links in both directions, with the others.
 
+**Change of 10/12/2026 (proposal; built, tested against fakes, not tried on a real platform agent): the follow mark no longer exists.** Migration 0032 drops `peer_link.follow` and its `CHECK`; a note marked as an instruction replaces it ([0065](decisoes/0065-nota-com-instrucao.md), section 12). The link events no longer carry the flags `follow` and `follow_before`. The paragraph above stays as the history of migration 0019.
+
 **Not stored:** the kind of an arrow (instruction, request, note), the connection state and the number chips; they are computed when the page is read. **Read by no part of the channel:** only the panel, the admin commands and the Hermes removal touch these tables; no notice, tool answer or log carries a level name or a role text, and the audit holds neither.
+
+## 12. Agents of other platforms, instruction notes, directory and profile
+
+**Change of 10/12/2026 (proposal; built, tested against fakes, not tried on a real platform agent).** Decisions [0062](decisoes/0062-agentes-de-outra-plataforma.md) to [0067](decisoes/0067-openclaw-pelo-conector.md). Migration 0032 (`0032_agents_network.sql`, forward only) adds the tables and columns below. Times are milliseconds in `BIGINT` and every new row carries `organization_id`. The names are the ones in the database (English), not the Portuguese names the older sections of this file use. The live tests of 08/12/2026, with a ChatGPT agent and a Claude agent, ran against a throwaway test plugin, not against this code.
+
+**hermes** (a line of the network) gains:
+
+| Column | What it holds |
+|---|---|
+| `kind` | `hermes` (the default, so every existing row stays one), `openclaw`, `dot`, `grok` or `duet`. Set when the line is created; a trigger refuses any change. `dot`, `grok` and `duet` are the kinds that sign in by OAuth. |
+| `title`, `specialty` | Optional short texts, one line each: 1 to 60 and 1 to 120 characters. Written by the admin when the line is created; no screen edits them afterwards. |
+| `profile`, `profile_set_at` | The text the agent wrote about itself, 1 to 2,000 characters, one line, and when. Both set or both empty. Plain text, not sealed: every agent of the organization can read it ([0064](decisoes/0064-diretorio-e-perfil-do-agente.md)). The admin can delete it. |
+| `approver_hermes_id` | The Hermes that asks a person for the agent. Only an OAuth kind may have one, never itself, in the same organization (foreign key). It counts only while the named line is a Hermes, is not removed and has a link with the agent in each direction; otherwise the hub treats it as none. |
+| `signin_open_at` | Set while the line waits for a sign-in; only an OAuth kind. Cleared by the approval. |
+
+The three texts refuse control characters, line and paragraph separators, direction marks and tag characters (the class of the role text of the org chart, section 11). The program's checks are the authority; the `CHECK`s repeat them.
+
+**oauth_grant**: one sign-in of an agent, approved by an admin. `id`, `organization_id`, `hermes_id`, `client_id`, `redirect_uri`, `code_challenge` (PKCE S256, 43 characters), `state` (`coded`, `active` or `ended`), `code_digest` (unique), `code_until`, `code_used_at`, `approved_by` (the admin), `approved_at`, `ended_at` and `end_reason`. The reason is one of `replaced`, `revoked`, `removed`, `code_refused`, `code_reused`, `code_expired`, `refresh_reused` and `refresh_expired`, and an ended grant always has one. A unique index allows **one live grant (coded or active) per line**: a new approval ends the earlier one.
+
+**oauth_credential**: the access and refresh credentials of a grant. `digest` (SHA-256 of the whole text; the primary key), `grant_id`, `kind` (`access` or `refresh`), `state` (`live`, `used` or `revoked`; only a refresh credential can be `used`), `expires_at`, `created_at` and `used_at`. Only digests are kept. The text of a credential, the code, the `client_id` and the redirect address are never written to the audit.
+
+**event_subscription**: a callback of an agent for the event `note.received`. `id`, `hermes_id`, `grant_id`, `callback_url` (`https://`, at most 2,048 characters, unique per line), `secret_enc` (the signing secret, sealed with a key derived from the key of the organization; never shown, logged, audited or returned), `created_at`, `refreshed_at` and `expires_at`. The program allows at most 4 per line. Ending a grant deletes its subscriptions.
+
+**notice** gains `instruction` (boolean, false by default), `thread_id` and `event_done` (the subscriptions already served for that notice). A `CHECK` allows `instruction` and `thread_id` only on a peer notice. **The position is not stored on the notice:** it is computed at delivery from the org chart as it is then. A notice for an agent of another platform is a row of the same kind (`peer`) as one for a Hermes; the events loop leases it instead of a connector.
+
+**peer_message** gains `instruction` (boolean) and `outcome` (`yes`, `no`, `done`, `not_done` or empty).
+
+**peer_link** loses `follow` (section 11).
+
+**audit**: `actor_kind` also accepts `agent`, an agent of another platform acting through its sign-in. New target kinds: `oauth_grant` and `event_subscription`. New actions: `oauth.approved`, `oauth.revoked`, `oauth.refresh_reused` and `hermes.approver_changed` are security events; `oauth.refused`, `event.subscribed`, `event.unsubscribed`, `profile.changed`, `profile.deleted`, `note.sent` and `hermes.signin_opened` are ordinary ones. `note.sent` is written for every note, by a Hermes or an agent, with ids, `instruction`, the position at send time, the `outcome` and `caused_by` when it names a note the sender received or a WhatsApp notice that woke it (otherwise a flag says it did not match); never the text ([0066](decisoes/0066-cadeia-de-pedidos-na-auditoria.md)). `profile.changed` carries the length only. Two partial indexes serve the list of instructions received and the chain.
+
+**Alert.** One new type, `oauth_refresh_reused`: a refresh credential was presented twice and the hub ended the sign-in.
+
+**Retention.** The events loop sweeps every 60 seconds: a grant whose code was not used ends a minute after the code stopped being good (`code_expired`; the code itself is good for 60 seconds); an active grant whose newest refresh credential expired ends (`refresh_expired`); expired subscriptions are deleted; credentials that ended or expired more than a day ago are deleted. A peer notice that nobody took within 24 hours expires, for an agent of another platform as for a Hermes.
+
+**Not guaranteed.** The profile is data written by the agent; the hub reads it for nothing. Nothing in this section was tried against a real platform.

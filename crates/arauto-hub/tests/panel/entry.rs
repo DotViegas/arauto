@@ -218,10 +218,7 @@ async fn the_code_opens_one_session_and_only_once() {
     assert_eq!(kept.header("location"), Some("/installation?welcome"));
     let home = browser.get("/", Some(&cookie)).await;
     assert_eq!(home.status, 200);
-    assert!(
-        home.text()
-            .contains("Your Hermes and their <b>[numbers]</b>")
-    );
+    assert!(home.text().contains("Your <b>[AI agents]</b>"));
     assert_eq!(browser.get("/sign-in", Some(&cookie)).await.status, 303);
     assert_eq!(
         browser.get("/first-access", Some(&cookie)).await.status,

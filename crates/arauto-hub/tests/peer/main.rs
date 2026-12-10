@@ -10,6 +10,7 @@ mod world;
 
 mod admin;
 mod ceilings;
+mod instruction;
 mod messages;
 mod notices;
 mod org;

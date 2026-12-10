@@ -37,6 +37,7 @@
 //! | [`notice`] | The check of a notice and the fixed phrase that wakes the Hermes. |
 //! | [`memory`] | The three lines a Hermes keeps in its own main memory about Arauto (decision 0047). |
 //! | [`tools`] | The catalog of tools and the check of each call. |
+//! | [`instruction`] | The kind of an agent, and (P2) the position, the outcome, the sentences of instruction notes and the bounded texts of the profile. |
 #![forbid(unsafe_code)]
 
 #[cfg(test)]
@@ -53,6 +54,7 @@ pub mod code;
 pub mod digest;
 pub mod errors;
 pub mod frame;
+pub mod instruction;
 pub mod invite;
 pub mod limits;
 pub mod memory;

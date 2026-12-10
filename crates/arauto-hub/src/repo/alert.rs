@@ -89,6 +89,9 @@ alert_kinds! {
     OfficialQualityDropped => "official_quality_dropped",
     /// Meta paused or disabled a template of the Messaging account of the official engine.
     OfficialTemplatePaused => "official_template_paused",
+    /// A refresh credential of an agent of another platform was used twice: the hub ended
+    /// the sign-in (decision 0062).
+    OauthRefreshReused => "oauth_refresh_reused",
 }
 
 impl std::fmt::Display for AlertKind {

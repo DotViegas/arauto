@@ -98,6 +98,8 @@ impl Session {
         grant.check().map_err(AdminError::AccessRule)?;
         let name = hermes_name(hermes)?;
         let alias = alias(number)?;
+        // An agent of another platform has no connector and no WhatsApp access (decision 0062).
+        self.require_connector_line(&name).await?;
         let changed = repo::access::grant(
             &self.pool,
             &self.mark,
@@ -148,6 +150,8 @@ impl Session {
         grant.check().map_err(AdminError::AccessRule)?;
         let name = hermes_name(hermes)?;
         let alias = alias(number)?;
+        // An agent of another platform has no connector and no WhatsApp access (decision 0062).
+        self.require_connector_line(&name).await?;
         let changed = repo::access::grant_quieting_lines(
             &self.pool,
             &self.mark,

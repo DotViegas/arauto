@@ -17,6 +17,7 @@
 //! | `/hermes/...` | the guide that connects a Hermes ([`connect`]) |
 //! | `/accesses/edit`, `/accesses/save`, `/hermes/revoke` | the editor of an access and the revocation of a Hermes ([`editor`]) |
 //! | `POST /alerts/dismiss` | marks an alert of the band as seen, as `admin alerts --ack` does ([`actions`]) |
+//! | `/hermes/signin`, `/hermes/agent`, `/hermes/profile`, `/hermes/approver`, `/hermes/signout`, `/hermes/remove` | the agents that sign in by OAuth: the chooser, the sign-in, the profile, the approver, the revocation and the removal ([`agents`]) |
 //! | `/hermes/actions`, `/whatsapps/actions` | the window of every action of one line of a list ([`actions`]) |
 //! | `/hermes/whatsapp`, `/whatsapps/orders` | who gives a Hermes orders on WhatsApp ([`orders`]) |
 //! | `/whatsapps/official...` | the guided setup of the official engine, Meta's Cloud API ([`official`]) |
@@ -41,6 +42,7 @@
 
 mod accounts;
 pub mod actions;
+mod agents;
 mod attempts;
 pub mod block;
 mod connect;
@@ -48,9 +50,10 @@ mod data;
 pub mod editor;
 pub mod guide;
 mod html;
-mod http;
+pub(crate) mod http;
 pub mod installation;
 mod numbers;
+mod oauth;
 mod official;
 pub mod orders;
 pub mod org;
@@ -137,6 +140,26 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
         "atkinson-mono-400.woff2",
         "font/woff2",
         include_bytes!("assets/fonts/atkinson-mono-400.woff2"),
+    ),
+    (
+        "agent-openclaw.svg",
+        "image/svg+xml",
+        include_bytes!("assets/agent-openclaw.svg"),
+    ),
+    (
+        "agent-dot.svg",
+        "image/svg+xml",
+        include_bytes!("assets/agent-dot.svg"),
+    ),
+    (
+        "agent-grok.svg",
+        "image/svg+xml",
+        include_bytes!("assets/agent-grok.svg"),
+    ),
+    (
+        "agent-grok-dark.svg",
+        "image/svg+xml",
+        include_bytes!("assets/agent-grok-dark.svg"),
     ),
 ];
 
@@ -457,7 +480,8 @@ pub(crate) async fn route(
                     |(_, kind, bytes)| http::file(kind, bytes),
                 );
         }
-        (true, "/sign-in") => sign_in_page(&hub, panel, &parts.headers).await,
+        (true, "/sign-in") => sign_in_page(&hub, panel, &parts.headers, parts.uri.query()).await,
+        (_, "/oauth/approve") => oauth::answer(&hub, panel, &parts, body).await,
         (false, "/language") => language(panel, &parts.headers, body).await,
         (false, "/sign-in") => sign_in(&hub, panel, peer, &parts.headers, body).await,
         (false, "/sign-out") => sign_out(&hub, panel, peer, &parts.headers).await,
@@ -480,6 +504,16 @@ pub(crate) async fn route(
         (true, "/hermes/actions" | "/whatsapps/actions") => {
             actions::answer(&hub, panel, &parts).await
         }
+        (
+            _,
+            "/hermes/agent"
+            | "/hermes/signin"
+            | "/hermes/profile"
+            | "/hermes/profile/delete"
+            | "/hermes/approver"
+            | "/hermes/signout"
+            | "/hermes/remove",
+        ) => agents::answer(&hub, panel, &parts, body).await,
         (_, "/hermes/whatsapp" | "/whatsapps/orders") => {
             orders::answer(&hub, panel, &parts, body).await
         }
@@ -501,19 +535,43 @@ pub(crate) async fn route(
     answer.unwrap_or_else(|error| failed(&error))
 }
 
+/// Whether `next` is where a sign-in may lead on: the approval page of an OAuth request, and
+/// nothing else. `/oauth/approve?request=` and a handle of 43 characters of the URL alphabet.
+/// Anything of another shape leads to the first page.
+fn next_ok(next: &str) -> bool {
+    next.strip_prefix("/oauth/approve?request=")
+        .is_some_and(|handle| {
+            handle.len() == 43
+                && handle
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        })
+}
+
+/// Where a full sign-in leads: `next` when it is the approval page, else the first page.
+fn after_sign_in(next: Option<&str>) -> Response<Body> {
+    match next.filter(|next| next_ok(next)) {
+        Some(next) => http::see_other_to(next),
+        None => http::see_other("/"),
+    }
+}
+
 async fn sign_in_page(
     hub: &Hub,
     panel: &PanelState,
     headers: &HeaderMap,
+    query: Option<&str>,
 ) -> Result<Response<Body>, RepoError> {
+    let next = http::query_field(query, "next");
+    let next = next.as_deref().map(String::as_str);
     if let Some((_, session)) = any_session_of(hub, panel, headers).await? {
-        return Ok(http::see_other(if session.full {
-            "/"
+        return Ok(if session.full {
+            after_sign_in(next)
         } else {
-            "/first-access"
-        }));
+            http::see_other("/first-access")
+        });
     }
-    entry(hub, panel, headers, StatusCode::OK, None).await
+    entry_next(hub, panel, headers, StatusCode::OK, None, next).await
 }
 
 /// Whether the organization this panel serves never had its first access. Only reads the
@@ -535,11 +593,34 @@ async fn entry(
     status: StatusCode,
     said: Option<Said>,
 ) -> Result<Response<Body>, RepoError> {
+    entry_next(hub, panel, headers, status, said, None).await
+}
+
+/// The field of the passkey form where the script leaves what the browser answered: the hidden
+/// field of `next` goes right after it.
+const CREDENTIAL_FIELD: &str = "<input type=\"hidden\" name=\"credential\">";
+
+/// [`entry`] for a visitor who came to sign in so as to go on to `next`: the passkey form
+/// carries it back as a hidden field. Only a `next` of the approval page is kept, and it is
+/// written as it is because its alphabet has nothing to escape.
+async fn entry_next(
+    hub: &Hub,
+    panel: &PanelState,
+    headers: &HeaderMap,
+    status: StatusCode,
+    said: Option<Said>,
+    next: Option<&str>,
+) -> Result<Response<Body>, RepoError> {
     let pending = first_access_pending(hub, panel).await?;
-    Ok(http::page(
-        status,
-        view::sign_in(lang_of(headers), pending, said),
-    ))
+    let mut html = view::sign_in(lang_of(headers), pending, said);
+    if let Some(next) = next.filter(|next| next_ok(next)) {
+        html = html.replacen(
+            CREDENTIAL_FIELD,
+            &format!("{CREDENTIAL_FIELD}<input type=\"hidden\" name=\"next\" value=\"{next}\">"),
+            1,
+        );
+    }
+    Ok(http::page(status, html))
 }
 
 /// The page of a session opened by a code: the registration of a passkey.
@@ -817,26 +898,32 @@ async fn passkey_sign_in(
         )
         .await;
     }
-    let answered = match http::form_field(headers, body, "credential").await {
-        Ok(answered) => answered,
+    let form = match http::form(headers, body).await {
+        Ok(form) => form,
         Err(error) => return Ok(http::plain(error.status(), "The form was not read.\n")),
     };
+    let answered = form.field("credential");
+    let next = form.field("next");
+    let next = next
+        .as_deref()
+        .map(String::as_str)
+        .filter(|next| next_ok(next));
     let (Some(relying), Some(answered)) = (&panel.relying, answered) else {
-        return refused_passkey(hub, panel, headers).await;
+        return refused_passkey(hub, panel, headers, next).await;
     };
     // The challenge is spent here, whatever comes next.
     let Ok(pending) = relying.claim_authentication(answered.as_bytes()) else {
-        return refused_passkey(hub, panel, headers).await;
+        return refused_passkey(hub, panel, headers, next).await;
     };
     let Some(organization) =
         db::organization_of_panel_passkey(hub.pool(), pending.credential_id()).await?
     else {
-        return refused_passkey(hub, panel, headers).await;
+        return refused_passkey(hub, panel, headers, next).await;
     };
     let Some(stored) =
         repo::panel::passkey(hub.pool(), organization, pending.credential_id()).await?
     else {
-        return refused_passkey(hub, panel, headers).await;
+        return refused_passkey(hub, panel, headers, next).await;
     };
     let checked = relying.finish_authentication(
         pending,
@@ -848,7 +935,7 @@ async fn passkey_sign_in(
         }),
     );
     let Ok(checked) = checked else {
-        return refused_passkey(hub, panel, headers).await;
+        return refused_passkey(hub, panel, headers, next).await;
     };
     let opened = repo::panel::sign_in_with_passkey(
         hub.pool(),
@@ -864,9 +951,9 @@ async fn passkey_sign_in(
         Ok(Some(opened)) => {
             panel.opened(opened.id, now);
             let cookie = panel.set_cookie(&opened.secret.reveal(), SESSION_VALIDITY_MS / 1_000);
-            Ok(http::with_cookie(http::see_other("/"), &cookie))
+            Ok(http::with_cookie(after_sign_in(next), &cookie))
         }
-        Ok(None) => refused_passkey(hub, panel, headers).await,
+        Ok(None) => refused_passkey(hub, panel, headers, next).await,
         Err(error) => security_failed(hub, organization, error).await,
     }
 }
@@ -876,13 +963,15 @@ async fn refused_passkey(
     hub: &Hub,
     panel: &PanelState,
     headers: &HeaderMap,
+    next: Option<&str>,
 ) -> Result<Response<Body>, RepoError> {
-    entry(
+    entry_next(
         hub,
         panel,
         headers,
         StatusCode::OK,
         Some(Said::PasskeyRefused),
+        next,
     )
     .await
 }
@@ -1062,8 +1151,10 @@ async fn page(
                     ],
                     codes: Vec::new(),
                 });
+            let agent_said = agents::said(&hermes, lang, query);
             hermes.said = match named {
                 Some(said) => Some(said),
+                None if agent_said.is_some() => agent_said,
                 None => {
                     let orders = http::query_field(query, "orders");
                     data::orders_said(hub, organization, lang, orders.as_ref().map(|s| s.as_str()))
@@ -1405,7 +1496,11 @@ mod tests {
                 "poppins-600.woff2",
                 "poppins-800.woff2",
                 "atkinson-next.woff2",
-                "atkinson-mono-400.woff2"
+                "atkinson-mono-400.woff2",
+                "agent-openclaw.svg",
+                "agent-dot.svg",
+                "agent-grok.svg",
+                "agent-grok-dark.svg"
             ]
         );
         let sheet = std::str::from_utf8(ASSETS[0].2).unwrap();
@@ -1482,13 +1577,20 @@ mod tests {
         ));
         // Held while the admin edits the org chart: the refresh and the swap both stand still.
         assert_eq!(script.matches("root.hasAttribute('data-hold')").count(), 2);
-        for (name, kind, bytes) in ASSETS.iter().skip(4) {
+        for (name, kind, bytes) in ASSETS.iter().skip(4).take(5) {
             assert_eq!(*kind, "font/woff2");
             assert!(bytes.starts_with(b"wOF2"), "{name}");
             assert!(
                 sheet.contains(&format!("/assets/{name}")),
                 "{name} is used by the sheet"
             );
+        }
+        // The logos of the agents are pictures the pages name, and only draw: no script, no link.
+        for (name, kind, bytes) in ASSETS.iter().skip(9) {
+            assert_eq!(*kind, "image/svg+xml");
+            let svg = std::str::from_utf8(bytes).unwrap();
+            assert!(svg.starts_with("<svg"), "{name}");
+            assert!(!svg.contains("<script") && !svg.contains("href"), "{name}");
         }
         // The sheet reaches for nothing outside the panel.
         assert!(!sheet.contains("http://") && !sheet.contains("https://"));

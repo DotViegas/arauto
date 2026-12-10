@@ -50,9 +50,7 @@ async fn arrange(
         None => chart
             .links
             .iter()
-            .map(|l| {
-                json!({ "from": l.from.as_str(), "to": l.to.as_str(), "wake": l.wake, "follow": l.follow })
-            })
+            .map(|l| json!({ "from": l.from.as_str(), "to": l.to.as_str(), "wake": l.wake }))
             .collect(),
     };
     let draft = Draft::parse(
@@ -183,8 +181,31 @@ async fn the_channel_says_the_same_after_a_publish_of_levels_and_roles() {
     .await;
     assert!(matches!(published, PublishOutcome::Published(_)));
 
-    assert_eq!(seen(&mut a).await, a0);
-    assert_eq!(seen(&mut b).await, b0);
+    // The hub tells an agent only where each other agent sits (`position`) and whether it has a
+    // place itself (`you`): that changes with the publish, and nothing else does.
+    fn without_position(value: &Value) -> Value {
+        match value {
+            Value::Object(map) => Value::Object(
+                map.iter()
+                    .filter(|(key, _)| !matches!(key.as_str(), "position" | "you"))
+                    .map(|(key, value)| (key.clone(), without_position(value)))
+                    .collect(),
+            ),
+            Value::Array(items) => Value::Array(items.iter().map(without_position).collect()),
+            other => other.clone(),
+        }
+    }
+    let (a1, b1) = (seen(&mut a).await, seen(&mut b).await);
+    let plain = |all: &[Value]| all.iter().map(without_position).collect::<Vec<_>>();
+    assert_eq!(plain(&a1), plain(&a0));
+    assert_eq!(plain(&b1), plain(&b0));
+    // Before the publish neither had a place; after it both sit on the same level.
+    let threads = |all: &[Value]| all[1].clone();
+    assert_eq!(threads(&a0)["threads"][0]["position"], "unplaced");
+    assert_eq!(threads(&a0)["you"]["placed"], false);
+    assert_eq!(threads(&a1)["threads"][0]["position"], "same");
+    assert_eq!(threads(&a1)["you"]["placed"], true);
+    assert_eq!(threads(&b1)["threads"][0]["position"], "same");
     assert_eq!(a.notices_while_quiet().await, 0);
     assert_eq!(b.notices_while_quiet().await, 0);
     assert_eq!(
@@ -315,7 +336,7 @@ async fn the_command_shows_and_publishes_the_same_chart() {
 }
 
 #[tokio::test]
-async fn the_command_names_the_follow_marks_a_file_leaves_out() {
+async fn a_draft_with_the_old_follow_key_is_accepted_and_ignored() {
     let world = World::new().await;
     let a = world.agent().await;
     let b = world.agent().await;
@@ -342,48 +363,40 @@ async fn the_command_names_the_follow_marks_a_file_leaves_out() {
         .unwrap()
     };
     let base = admin.org_chart().await.unwrap().version();
-    // Nothing is followed yet: nothing to name.
-    assert!(
-        admin
-            .org_follow_dropped(&draft(Some(true)), base)
-            .await
-            .unwrap()
-            .is_empty()
-    );
     let done = admin
         .org_publish(&draft(Some(true)), base, world.now())
         .await
         .unwrap();
-    assert!(matches!(done, PublishOutcome::Published(_)));
+    let PublishOutcome::Published(published) = done else {
+        panic!("not published: {done:?}");
+    };
+    // The key left no trace: the chart is the one a draft without it makes, with the same
+    // digest, and the same draft without the key changes nothing.
     let now = admin.org_chart().await.unwrap();
-    assert!(now.links[0].follow);
-
-    // A file that leaves the mark out, or says false: the link is named. A file that keeps it
-    // names nothing. A file that started from another version names nothing (it is stale).
-    let pair = (
-        arauto_protocol::names::HermesName::parse(&a.name).unwrap(),
-        arauto_protocol::names::HermesName::parse(&b.name).unwrap(),
-    );
-    for follow in [None, Some(false)] {
-        // The levels of this draft are new keys; the names are what the function compares.
-        let dropped = admin
-            .org_follow_dropped(&draft(follow), now.version())
+    assert_eq!(now.version(), published.version);
+    assert!(now.links[0].wake);
+    // The levels of the draft are new keys, so each publish rewrites them; the links, which are
+    // what the old key was on, are never touched.
+    for follow in [None, Some(false), Some(true)] {
+        let again = admin
+            .org_publish(
+                &draft(follow),
+                admin.org_chart().await.unwrap().version(),
+                world.now(),
+            )
             .await
             .unwrap();
-        assert_eq!(dropped, std::slice::from_ref(&pair), "{follow:?}");
+        let PublishOutcome::Published(again) = again else {
+            panic!("not published: {again:?}");
+        };
+        assert_eq!(
+            (
+                again.links_created,
+                again.links_changed,
+                again.links_removed
+            ),
+            (0, 0, 0),
+            "{follow:?}"
+        );
     }
-    assert!(
-        admin
-            .org_follow_dropped(&draft(Some(true)), now.version())
-            .await
-            .unwrap()
-            .is_empty()
-    );
-    assert!(
-        admin
-            .org_follow_dropped(&draft(None), base)
-            .await
-            .unwrap()
-            .is_empty()
-    );
 }

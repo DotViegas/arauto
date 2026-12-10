@@ -804,3 +804,44 @@ a.value:hover { color: var(--purple-text); }
   .m-proof a { display: inline-flex; align-items: center; min-height: 44px; }
   .tag.kind { min-height: 0; }
 }
+
+/* the agents: the icon of a kind, the chooser, the profile an agent wrote */
+/* the agent: its kind's icon, its name, and the kind in words below (never the icon alone) */
+.agent { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.agent > span:last-child { min-width: 0; }
+.ag-icon {
+  flex: none; width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--ground); color: var(--strong); display: inline-flex; align-items: center; justify-content: center;
+}
+.ag-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ag-icon svg .fill { fill: currentColor; stroke: none; }
+.modal .ag-icon { background: var(--modal); }
+/* a logo keeps its own colours and shape: it only sits on a tile; "white"/"black" put it on that colour */
+.ag-icon.logo { overflow: hidden; }
+.ag-icon.logo img { width: 20px; height: 20px; object-fit: contain; display: block; }
+.ag-icon.logo.white { background: #ffffff; } .ag-icon.logo.black { background: #000000; }
+.agent .sub { white-space: nowrap; }
+.kname { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.kind-opt .kname b { display: inline; }
+/* the window that chooses the kind */
+.kind-group { display: grid; gap: 8px; }
+.kind-group + .kind-group { margin-top: 8px; }
+.kind-group h4 { margin: 0; font-size: var(--t-label); font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text); }
+.kind-opt { display: grid; grid-template-columns: 16px 28px minmax(0, 1fr); align-items: start; gap: 12px; padding: 12px 16px; border-radius: 10px; background: var(--modal-raised); cursor: pointer; }
+.kind-opt input { width: 16px; height: 16px; margin: 6px 0 0; accent-color: var(--purple-text); }
+.kind-opt .ag-icon { margin-top: 0; }
+.kind-opt b { display: block; color: var(--strong); font-weight: 600; }
+.kind-opt .opt-hint { display: block; color: var(--text); font-size: var(--t-label); margin-top: 2px; }
+.kind-opt:has(input:checked) { box-shadow: inset 0 0 0 2px var(--purple-text); }
+.kind-opt.off { cursor: default; }
+.kind-opt.off b { opacity: .6; }
+.kind-opt .soon { display: inline-block; font-size: var(--t-label); font-weight: 600; color: var(--text); border: 1px dashed var(--border); border-radius: 6px; padding: 0 6px; }
+/* a profile: text written by the agent, shown as data */
+.profile-text { margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--modal-raised); color: var(--strong); font-family: var(--f-list); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
+.written-by { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--t-label); color: var(--text); }
+/* the link of a Claude organization's owner: a link by colour and underline, its icon apart from the words */
+.m-org { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 960px) {
+  .kind-opt { padding: 14px 16px; }
+  .m-org { min-height: 44px; }
+}

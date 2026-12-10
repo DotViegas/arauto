@@ -960,28 +960,92 @@ async fn a_last_line_without_its_end_is_not_read() {
 }
 
 /// The follow sentence lives only in the notice (decision 0050): no tool description, schema
-/// text included, may mention it, so a note stays data in every other run.
+/// text included, may mention it, so a note stays data in every other run. It holds for the
+/// texts of every protocol version.
 #[test]
 fn no_tool_description_mentions_follow() {
     for spec in arauto_protocol::tools::CATALOG {
-        let shown = format!("{} {}", spec.description, spec.input_schema());
+        for proto in [6, 7] {
+            let shown = format!(
+                "{} {}",
+                spec.description_for(proto),
+                spec.input_schema_for(proto)
+            );
+            assert!(
+                !shown.to_ascii_lowercase().contains("follow"),
+                "{} at {proto}",
+                spec.name
+            );
+        }
+    }
+}
+
+/// The list shows the texts of the protocol the session agreed on: a list with a tool of
+/// protocol 7 is a channel of 7 and shows the new text and schema of `hermes_send_message`;
+/// a list without one is an older channel and shows today's text, so a hub that does not know
+/// `instruction` is never offered it.
+#[tokio::test]
+async fn the_list_shows_the_texts_of_the_protocol_of_the_session() {
+    let spec = tools::find("hermes_send_message").unwrap();
+    let schema_names = |tool: &Value| -> Vec<String> {
+        tool["inputSchema"]["properties"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect()
+    };
+    let send_message = |answer: &Value| -> Value {
+        answer["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|tool| tool["name"] == "hermes_send_message")
+            .unwrap()
+            .clone()
+    };
+
+    let old = Fake::new(&["hermes_send_message", "hermes_list_peers"]);
+    let mut client = Client::start(&old);
+    client.initialize().await;
+    let tool = send_message(&client.ask("tools/list", json!({})).await);
+    assert_eq!(tool["description"], spec.description);
+    assert_eq!(tool["inputSchema"], spec.input_schema());
+    for field in ["instruction", "outcome", "caused_by"] {
         assert!(
-            !shown.to_ascii_lowercase().contains("follow"),
-            "{}",
-            spec.name
+            !schema_names(&tool).iter().any(|name| name == field),
+            "{field}"
         );
     }
+
+    let new = Fake::new(&["hermes_send_message", "hermes_list_peers", "arauto_whoami"]);
+    let mut client = Client::start(&new);
+    client.initialize().await;
+    let tool = send_message(&client.ask("tools/list", json!({})).await);
+    assert_eq!(tool["description"], spec.description_for(7));
+    assert_ne!(tool["description"], spec.description);
+    assert_eq!(tool["inputSchema"], spec.input_schema_for(7));
+    for field in ["instruction", "outcome", "caused_by"] {
+        assert!(
+            schema_names(&tool).iter().any(|name| name == field),
+            "{field}"
+        );
+    }
+    assert!(!tool.to_string().to_ascii_lowercase().contains("follow"));
 }
 
 // ------------------------------------------------------------------- approved replies mode
 
 /// Every tool the hub could release to a Hermes with all the verbs.
-const ALL_RELEASED: [&str; 24] = [
+const ALL_RELEASED: [&str; 27] = [
     "arauto_status",
     "hermes_list_peers",
     "hermes_send_message",
     "hermes_list_threads",
     "hermes_read_thread",
+    "arauto_whoami",
+    "arauto_list_agents",
+    "arauto_set_profile",
     "whatsapp_status",
     "whatsapp_list_chats",
     "whatsapp_read_chat",
@@ -1003,13 +1067,14 @@ const ALL_RELEASED: [&str; 24] = [
     "whatsapp_delete_message",
 ];
 
-const HIDDEN_IN_THE_MODE: [&str; 10] = [
+const HIDDEN_IN_THE_MODE: [&str; 11] = [
     "whatsapp_send_text",
     "whatsapp_send_file",
     "whatsapp_send_template",
     "whatsapp_forward",
     "whatsapp_react",
     "whatsapp_edit_message",
+    "arauto_set_profile",
     "whatsapp_delete_message",
     "whatsapp_download_media",
     "whatsapp_media_link",

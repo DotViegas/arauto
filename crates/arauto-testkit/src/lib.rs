@@ -15,6 +15,7 @@
 //! | [`passkey`] | A passkey authenticator in software: what a browser and a device answer in the two ceremonies of the panel, with knobs for the answers the hub must refuse. |
 //! | [`engine`] | A fake WhatsApp engine in the format of the WAHA: sessions, pairing, chats, sending, signed events, and failures on command. |
 //! | [`meta`] | A fake Meta: the answers of the Graph API the guided setup of the official engine reads, refusals with planted texts, and the signature of a webhook event. |
+//! | [`platform`] | A fake agent of another platform: its OAuth sign-in and its calls to the MCP endpoint of the hub. |
 #![forbid(unsafe_code)]
 
 pub mod connector;
@@ -27,6 +28,7 @@ pub mod hub;
 pub mod load;
 pub mod meta;
 pub mod passkey;
+pub mod platform;
 
 use std::time::Duration;
 

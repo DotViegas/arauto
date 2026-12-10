@@ -189,10 +189,7 @@ async fn choosing_a_language_changes_nothing_in_the_hub_and_takes_only_a_languag
                 "<option value=\"{tag}\" selected>{own_name}</option>"
             )));
             // The names are the same in every language, and the markup is whole.
-            assert!(
-                page.contains(">Hermes</a>") && page.contains(">WhatsApps</a>"),
-                "{tag} {path}"
-            );
+            assert!(page.contains(">WhatsApps</a>"), "{tag} {path}");
             assert!(page.ends_with("</html>"), "{tag} {path}");
             assert!(
                 !page.contains("{") || path == "/hermes/connect",

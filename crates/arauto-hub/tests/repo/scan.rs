@@ -26,6 +26,12 @@ const WITHOUT_ORGANIZATION: &[(&str, &str)] = &[
          `retention`, the same for every organization; it writes nothing",
     ),
     (
+        "is_openclaw_identity",
+        "enroll.rs: whether the line of a device is an OpenClaw one, found by the public key the \
+         device shows at hello, before the session has resolved its organization; one read-only \
+         SELECT, and the row it finds says which organization it is",
+    ),
+    (
         "flush_refused",
         "writes the refusals of invites nobody issued: they belong to no organization",
     ),
@@ -224,6 +230,18 @@ const OUTSIDE_THE_REPOSITORIES: &[(&str, &str, &str)] = &[
         "organization_of_media_link",
         "entry: finds the organization by the digest of a short-lived address of a file \
          (decision 0055), while it serves; one read-only SELECT",
+    ),
+    (
+        "db.rs",
+        "organization_of_oauth_code",
+        "entry: finds the organization by the digest of a sign-in code of a platform agent \
+         (decision 0062), in any state; one read-only SELECT",
+    ),
+    (
+        "db.rs",
+        "organization_of_oauth_credential",
+        "entry: finds the organization by the digest of an access or refresh credential of a \
+         platform agent (decision 0062), in any state; one read-only SELECT",
     ),
     (
         "db.rs",
@@ -593,8 +611,17 @@ fn only_the_panel_and_the_admin_reach_the_org_chart() {
         "main.rs",
         "panel/org.rs",
         "panel/mod.rs",
+        // The published chart, read to show the place of each agent and which agents it may reach.
+        "panel/agents.rs",
+        "panel/data.rs",
         // The kind of target an event is about.
         "audit.rs",
+        // Only the integer positions of the sender and the receiver in the published chart, to
+        // choose the fixed word of an instruction note (decision 0065); no level name and no role.
+        "repo/events.rs",
+        "repo/peer.rs",
+        // The same integer positions, for the relative position in the directory (decision 0064).
+        "repo/network.rs",
     ];
     const WORDS: &[&str] = &["org_member", "org_level", "repo::org", "core::org"];
 

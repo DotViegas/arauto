@@ -29,6 +29,9 @@ use crate::mark::Mark;
 use crate::repo::{self, RepoError};
 use crate::restore::Evidence;
 
+/// The first protocol version an OpenClaw line can speak.
+const OPENCLAW_SINCE: u32 = 7;
+
 /// From the first message to the code of the purpose.
 pub(crate) async fn converse<P: Purposes>(hub: Arc<Hub>, purposes: Arc<P>, mut link: Link) {
     let hello = match link.recv_within(hub.settings().deadlines.hello_ms).await {
@@ -46,6 +49,20 @@ pub(crate) async fn converse<P: Purposes>(hub: Arc<Hub>, purposes: Arc<P>, mut l
         (Negotiation::ConnectorTooOld, Purpose::Channel | Purpose::Leave) => HelloOk::Outdated,
         (Negotiation::Agreed(version), _) => HelloOk::Agreed(version),
     };
+    // An OpenClaw line speaks protocol 7 or later: an older connector of its device is
+    // refused before the session, as at enrollment (AR-401).
+    if hello.purpose == Purpose::Channel
+        && matches!(answer, HelloOk::Agreed(version) if version < OPENCLAW_SINCE)
+    {
+        match repo::enroll::is_openclaw_identity(hub.pool(), &link.info().identity).await {
+            Ok(false) => {}
+            Ok(true) => return link.close(ErrorCode::Ar401),
+            Err(error) => {
+                tracing::error!(%error, "the kind of a line could not be read at hello");
+                return link.close(ErrorCode::Ar205);
+            }
+        }
+    }
     // From `hello_ok` on, each side sends `ping` every 30 seconds.
     link.start_heartbeat();
     if link.send(&Message::HelloOk(answer)).await.is_err() {

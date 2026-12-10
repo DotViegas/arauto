@@ -136,7 +136,10 @@ async fn hostile_lines_on_the_local_socket_are_refused_and_the_leader_goes_on() 
     assert!(flooder.closed().await);
     assert!(status_works(&connector).await);
     let answer = client.ask(r#"{"v":1,"op":"tools"}"#).await;
-    assert_eq!(answer, json!({"v":1,"ok":true,"tools":["arauto_status"]}));
+    assert_eq!(
+        answer,
+        json!({"v":1,"ok":true,"tools":["arauto_status", "arauto_whoami", "arauto_list_agents", "arauto_set_profile"]})
+    );
     connector.shutdown().await;
 }
 

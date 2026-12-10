@@ -54,13 +54,13 @@ async fn an_empty_hub_says_what_to_do_first() {
     let cookie = browser.signed_in(&fixture).await;
 
     let hermes = page(&browser, &cookie, "/").await;
-    assert!(hermes.contains("No Hermes yet"));
+    assert!(hermes.contains("No agent yet"));
     assert!(hermes.contains("Connected: 0 · Waiting: 0 · On alert: 0"));
     assert!(
         !hermes.contains("class=\"alerts\""),
         "nothing to warn about"
     );
-    assert!(hermes.contains("<a href=\"/\" aria-current=\"page\">Hermes</a>"));
+    assert!(hermes.contains("<a href=\"/\" aria-current=\"page\">AI agents</a>"));
 
     let numbers = page(&browser, &cookie, "/whatsapps").await;
     assert!(numbers.contains("No number yet"));

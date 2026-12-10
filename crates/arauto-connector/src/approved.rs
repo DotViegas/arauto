@@ -42,9 +42,9 @@ use arauto_protocol::message::{CallOutcome, Payload, read_strict};
 use arauto_protocol::names::NumberAlias;
 use arauto_protocol::notice::Notice;
 use arauto_protocol::tools::{
-    HERMES_SEND_MESSAGE, TemplateLanguage, TemplateName, ToolFamily, ToolName, ToolSpec,
-    WHATSAPP_DELETE_MESSAGE, WHATSAPP_DOWNLOAD_MEDIA, WHATSAPP_EDIT_MESSAGE, WHATSAPP_FORWARD,
-    WHATSAPP_MEDIA_LINK, WHATSAPP_REACT, WHATSAPP_READ_CHAT, WHATSAPP_SEND_FILE,
+    ARAUTO_SET_PROFILE, HERMES_SEND_MESSAGE, TemplateLanguage, TemplateName, ToolFamily, ToolName,
+    ToolSpec, WHATSAPP_DELETE_MESSAGE, WHATSAPP_DOWNLOAD_MEDIA, WHATSAPP_EDIT_MESSAGE,
+    WHATSAPP_FORWARD, WHATSAPP_MEDIA_LINK, WHATSAPP_REACT, WHATSAPP_READ_CHAT, WHATSAPP_SEND_FILE,
     WHATSAPP_SEND_TEMPLATE, WHATSAPP_SEND_TEXT, WhatsappPhone, WhatsappText,
 };
 use serde::Deserialize;
@@ -94,8 +94,9 @@ pub(crate) const HAND_OVER: &str = "whatsapp_hand_over";
 /// What the mode hides: the free text, the files, and every other way to write or change what
 /// a chat holds, or to bring its media in; and `hermes_send_message`, the one tool of the
 /// catalog that hands text the Hermes wrote to another Hermes, which could then write it to a
-/// chat (the other tools of the messages between Hermes agents only list and read).
-const HIDDEN: [&str; 10] = [
+/// chat (the other tools of the messages between Hermes agents only list and read); and
+/// `arauto_set_profile`, which publishes text the Hermes wrote to every agent of the organization.
+const HIDDEN: [&str; 11] = [
     WHATSAPP_SEND_TEXT,
     WHATSAPP_SEND_FILE,
     WHATSAPP_SEND_TEMPLATE,
@@ -106,6 +107,7 @@ const HIDDEN: [&str; 10] = [
     WHATSAPP_DOWNLOAD_MEDIA,
     WHATSAPP_MEDIA_LINK,
     HERMES_SEND_MESSAGE,
+    ARAUTO_SET_PROFILE,
 ];
 
 /// What `arauto_status` says when the file is not valid.

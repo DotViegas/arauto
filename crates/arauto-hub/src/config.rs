@@ -18,6 +18,8 @@
 //! | `ARAUTO_DATABASE_PASSWORD` | Optional: `rotate-at-first-access` makes the hub replace the password of its database role with one it draws, right after the first passkey of the panel. Never set, never by itself. |
 //! | `ARAUTO_LISTEN_WEBHOOK` | Optional: the address of the port Meta's webhook calls (the official engine). |
 //! | `ARAUTO_WEBHOOK_URL` | Optional: the address Meta calls, from outside, on a domain of its own: `https://` and only the name. The port of the webhook opens only with both set. |
+//! | `ARAUTO_LISTEN_AGENTS` | Optional: the address of the port the agents of other platforms reach (OAuth and MCP). It needs the panel: the admin approves each sign-in there. |
+//! | `ARAUTO_AGENTS_URL` | Optional: the address those agents reach it at, from outside, on a domain of its own: `https://` and only the name. The port opens only with both set. |
 //!
 //! Each command asks only for what it uses: [`StorageConfig`] for the commands that open the
 //! database and the data folder, [`PublicUrl`] for the command that shows the block, and
@@ -66,6 +68,11 @@ pub mod names {
     pub const LISTEN_WEBHOOK: &str = "ARAUTO_LISTEN_WEBHOOK";
     /// The address Meta calls, from outside: what the guided setup shows to paste into Meta.
     pub const WEBHOOK_URL: &str = "ARAUTO_WEBHOOK_URL";
+    /// The address of the port the agents of other platforms reach. Optional: without it there
+    /// is none.
+    pub const LISTEN_AGENTS: &str = "ARAUTO_LISTEN_AGENTS";
+    /// The address those agents reach the port at, from outside.
+    pub const AGENTS_URL: &str = "ARAUTO_AGENTS_URL";
 }
 
 /// The longest folder of the digest of the engine key accepted, in bytes.
@@ -392,6 +399,18 @@ pub struct ServeConfig {
     /// The port Meta's webhook calls (the official engine). `None`, the default: the hub
     /// listens on no port for it.
     pub webhook: Option<WebhookConfig>,
+    /// The port the agents of other platforms reach (OAuth and MCP). `None`, the default: the
+    /// hub listens on no port for them.
+    pub agents: Option<AgentsConfig>,
+}
+
+/// Where the port of the agents of other platforms listens and at which address they reach it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentsConfig {
+    /// The address of the port: never the one of another port.
+    pub listen: SocketAddr,
+    /// The address the agents reach, `https://` and only the name.
+    pub url: PublicUrl,
 }
 
 /// Where the port of Meta's webhook listens and at which address Meta reaches it.
@@ -507,6 +526,20 @@ impl ServeConfig {
             ],
             &mut problems,
         );
+        let webhook_listen = webhook
+            .as_ref()
+            .and_then(|webhook| webhook.as_ref().map(|webhook| webhook.listen));
+        let agents = read_agents(
+            env,
+            [
+                (listen, names::LISTEN),
+                (listen_internal, names::LISTEN_INTERNAL),
+                (panel_listen, names::LISTEN_PANEL),
+                (webhook_listen, names::LISTEN_WEBHOOK),
+            ],
+            panel.as_ref().is_some_and(Option::is_some),
+            &mut problems,
+        );
         let config = match (
             storage,
             listen,
@@ -516,6 +549,7 @@ impl ServeConfig {
             panel,
             installation_engine,
             webhook,
+            agents,
         ) {
             (
                 Some(storage),
@@ -526,6 +560,7 @@ impl ServeConfig {
                 Some(panel),
                 Some(installation_engine),
                 Some(webhook),
+                Some(agents),
             ) => Some(Self {
                 storage,
                 listen,
@@ -535,6 +570,7 @@ impl ServeConfig {
                 panel,
                 installation_engine,
                 webhook,
+                agents,
             }),
             _ => None,
         };
@@ -915,6 +951,87 @@ fn read_webhook(
         }
     };
     Some(Some(WebhookConfig {
+        listen: address?,
+        url: url?,
+    }))
+}
+
+/// The port of the agents of other platforms: on when both of its variables are set and right
+/// (`Some(Some(..))`), off (`Some(None)`) when the address they reach is not set, and a
+/// problem (`None`) when one is wrong, the panel is off or the address is one of another port's.
+fn read_agents(
+    env: &impl Lookup,
+    others: [(Option<SocketAddr>, &'static str); 4],
+    has_panel: bool,
+    problems: &mut Vec<Problem>,
+) -> Option<Option<AgentsConfig>> {
+    let address = value(env, names::LISTEN_AGENTS);
+    let url = value(env, names::AGENTS_URL);
+    let (address, url) = match (address, url) {
+        (_, None) => return Some(None),
+        (None, Some(_)) => {
+            problems.push(Problem {
+                variable: names::LISTEN_AGENTS,
+                what: format!(
+                    "is not set, and {} is; it is the address the port of the agents of other \
+                     platforms listens on, like 0.0.0.0:8447",
+                    names::AGENTS_URL
+                ),
+            });
+            return None;
+        }
+        (Some(address), Some(url)) => (address, url),
+    };
+    if !has_panel {
+        problems.push(Problem {
+            variable: names::LISTEN_AGENTS,
+            what: "needs the panel: the admin approves each sign-in there.".to_owned(),
+        });
+        return None;
+    }
+    let address = match address.parse::<SocketAddr>() {
+        Ok(address) if address.port() != 0 => Some(address),
+        _ => {
+            problems.push(Problem {
+                variable: names::LISTEN_AGENTS,
+                what: "is not an address with a port, like 0.0.0.0:8447 or [::]:8447".to_owned(),
+            });
+            None
+        }
+    };
+    if let Some(address) = address {
+        for (other, name) in others {
+            if other == Some(address) {
+                problems.push(Problem {
+                    variable: names::LISTEN_AGENTS,
+                    what: format!(
+                        "is the same address as {name}; the agents of other platforms have a \
+                         port of their own"
+                    ),
+                });
+                return None;
+            }
+        }
+    }
+    let url = match PublicUrl::parse(&url) {
+        Ok(url) if url.is_secure() => Some(url),
+        Ok(_) => {
+            problems.push(Problem {
+                variable: names::AGENTS_URL,
+                what: "is not usable: the agents of other platforms reach only an https:// address"
+                    .to_owned(),
+            });
+            None
+        }
+        Err(rule) => {
+            problems.push(Problem {
+                variable: names::AGENTS_URL,
+                what: format!("is not usable: {rule}"),
+            });
+            None
+        }
+    };
+    Some(Some(AgentsConfig {
         listen: address?,
         url: url?,
     }))

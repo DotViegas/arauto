@@ -25,6 +25,7 @@ use super::view::{
 use super::{PanelState, data, http, session_of};
 use crate::channel::Hub;
 use crate::repo::RepoError;
+use arauto_protocol::instruction::AgentKind;
 
 const CLOSE: &str =
     "<svg viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M2 2l10 10M12 2L2 12\"/></svg>";
@@ -84,7 +85,7 @@ struct Item<'a> {
     go: Go<'a>,
 }
 
-fn inner(html: &mut Html, one: &Item<'_>, subject: &str) {
+fn inner(html: &mut Html, one: &Item<'_>, subject: &str, platform: &str) {
     html.raw("<svg class=\"icon\" viewBox=\"0 0 16 16\" aria-hidden=\"true\">")
         .raw(one.icon)
         .raw("</svg><span class=\"lbl\">")
@@ -101,17 +102,21 @@ fn inner(html: &mut Html, one: &Item<'_>, subject: &str) {
     html.raw("<span class=\"chev\"></span><span class=\"why\">")
         .fill(
             one.why,
-            &[("name", Arg::Text(subject)), ("alias", Arg::Text(subject))],
+            &[
+                ("name", Arg::Text(subject)),
+                ("alias", Arg::Text(subject)),
+                ("platform", Arg::Text(platform)),
+            ],
         )
         .raw("</span>");
 }
 
-fn entry(html: &mut Html, one: &Item<'_>, subject: &str) {
+fn entry(html: &mut Html, one: &Item<'_>, subject: &str, platform: &str) {
     html.raw("<li>");
     match one.go {
         Go::Link(path, value) => {
             html.raw("<a href=\"").raw(path).text(value).raw("\">");
-            inner(html, one, subject);
+            inner(html, one, subject, platform);
             html.raw("</a>");
         }
         Go::Run(alias, run) => {
@@ -120,7 +125,7 @@ fn entry(html: &mut Html, one: &Item<'_>, subject: &str) {
                 .raw("&amp;run=")
                 .text(run)
                 .raw("\">");
-            inner(html, one, subject);
+            inner(html, one, subject, platform);
             html.raw("</a>");
         }
         Go::Invite(name, seen) => {
@@ -133,7 +138,7 @@ fn entry(html: &mut Html, one: &Item<'_>, subject: &str) {
                     .raw("\">");
             }
             html.raw("<button type=\"submit\">");
-            inner(html, one, subject);
+            inner(html, one, subject, platform);
             html.raw("</button></form>");
         }
         Go::Post(action, field, value) => {
@@ -144,7 +149,7 @@ fn entry(html: &mut Html, one: &Item<'_>, subject: &str) {
                 .raw("\" value=\"")
                 .text(value)
                 .raw("\"><button type=\"submit\">");
-            inner(html, one, subject);
+            inner(html, one, subject, platform);
             html.raw("</button></form>");
         }
     }
@@ -157,6 +162,7 @@ fn entry(html: &mut Html, one: &Item<'_>, subject: &str) {
 fn window(
     html: &mut Html,
     subject: &str,
+    platform: &str,
     back: &'static str,
     head: impl FnOnce(&mut Html),
     between: impl FnOnce(&mut Html),
@@ -178,14 +184,14 @@ fn window(
     if !keep.is_empty() {
         html.raw("<ul class=\"acts\">");
         for one in keep {
-            entry(html, one, subject);
+            entry(html, one, subject, platform);
         }
         html.raw("</ul>");
     }
     if !end.is_empty() {
         html.raw("<ul class=\"acts end\">");
         for one in end {
-            entry(html, one, subject);
+            entry(html, one, subject, platform);
         }
         html.raw("</ul>");
     }
@@ -348,10 +354,15 @@ pub fn hermes_page(
     let row = page.rows.iter().find(|row| row.name == name)?;
     let mut html = Html::new(frame.lang);
     view::hermes_into(&mut html, frame, page, Over::Guide { refresh: None });
+    if row.agent.kind.is_oauth() {
+        agent_window(&mut html, frame.lang, row);
+        return Some(html.finish());
+    }
     let (keep, end) = hermes_items(row, preview);
     window(
         &mut html,
         &row.name,
+        "",
         "/",
         |html| {
             view::state(html, row.tone, row.state);
@@ -441,7 +452,10 @@ fn hermes_hints(html: &mut Html, row: &HermesRow, preview: Option<&Preview>) {
     }
     if row.state == k("Approved, waiting for the connector") {
         html.raw("<p class=\"hint\">")
-            .t(super::guide::APPROVED_WAITING)
+            .fill(
+                super::guide::APPROVED_WAITING,
+                &[("who", Arg::Text(view::kind_label(row.agent.kind)))],
+            )
             .raw("</p>");
     }
     let issues = matches!(
@@ -472,6 +486,7 @@ pub fn numbers_page(frame: &Frame, page: &NumbersPage, alias: &str) -> Option<St
     window(
         &mut html,
         &row.alias,
+        "",
         "/whatsapps",
         |html| {
             view::state(html, row.tone, row.state);
@@ -587,6 +602,115 @@ pub(super) async fn dismiss(
     Ok(http::see_other(back))
 }
 
+const PROFILE: &str = "<path d=\"M3 2.5h7l3 3v8H3z\"/><path d=\"M5.5 8h5M5.5 10.5h5\"/>";
+const ORG: &str = "<rect x=\"6\" y=\"2\" width=\"4\" height=\"3\" rx=\"1\"/><rect x=\"2\" y=\"11\" width=\"4\" height=\"3\" rx=\"1\"/><rect x=\"10\" y=\"11\" width=\"4\" height=\"3\" rx=\"1\"/><path d=\"M8 5v3M4 11V8h8v3\"/>";
+const KEY: &str = "<circle cx=\"5.5\" cy=\"8\" r=\"2.5\"/><path d=\"M8 8h6M12 8v2.5\"/>";
+
+/// The platform an OAuth line signs in on, for the sentences that name it.
+fn platform_of(kind: AgentKind) -> &'static str {
+    kind.platform().unwrap_or("")
+}
+
+/// The window of an agent that signs in by OAuth: what it wrote about itself, its approver,
+/// its place in the org chart, and the way to end or renew its sign-in.
+fn agent_window(html: &mut Html, lang: text::Lang, row: &HermesRow) {
+    let platform = platform_of(row.agent.kind);
+    let profile = text::fill(
+        lang,
+        k("{n} characters"),
+        &[("n", &row.agent.profile_len.to_string())],
+    );
+    let placed = text::tr(lang, k("Not placed yet"));
+    let keep = [
+        Item {
+            icon: PROFILE,
+            label: k("Profile"),
+            value: Some(&profile),
+            why: k(
+                "What {name} wrote about itself for the directory. You can read it and delete it.",
+            ),
+            go: Go::Link("/hermes/profile?name=", &row.name),
+        },
+        Item {
+            icon: CHECK,
+            label: k("Approver"),
+            value: Some(row.agent.approver.as_deref().unwrap_or("—")),
+            why: k("The Hermes that asks a person when {name} needs a yes."),
+            go: Go::Link("/hermes/approver?name=", &row.name),
+        },
+        Item {
+            icon: ORG,
+            label: k("Org chart"),
+            value: Some(row.agent.level.as_deref().unwrap_or(placed)),
+            why: k("Opens the Org chart tab, unchanged: its place and its links are set there."),
+            go: Go::Link("/org", ""),
+        },
+    ];
+    let again = k("Shows this hub's address again and waits for the sign-in of {platform}.");
+    let mut end = Vec::new();
+    match row.tone {
+        view::Tone::Ok => end.push(Item {
+            icon: KEY,
+            label: k("Revoke sign-in"),
+            value: None,
+            why: k("{platform} is refused on its next call and its subscriptions are deleted. Asks for the name."),
+            go: Go::Link("/hermes/signout?name=", &row.name),
+        }),
+        view::Tone::Wait => end.push(Item {
+            icon: KEY,
+            label: k("Continue sign-in"),
+            value: None,
+            why: again,
+            go: Go::Link("/hermes/signin?name=", &row.name),
+        }),
+        _ => end.push(Item {
+            icon: KEY,
+            label: k("Sign in again"),
+            value: None,
+            why: again,
+            go: Go::Post("/hermes/signin", "name", &row.name),
+        }),
+    }
+    end.push(Item {
+        icon: TRASH,
+        label: k("Remove"),
+        value: None,
+        why: k("Takes {name} out of the hub with its links. Asks for the name."),
+        go: Go::Link("/hermes/remove?name=", &row.name),
+    });
+    window(
+        html,
+        &row.name,
+        platform,
+        "/",
+        |html| {
+            view::agent_icon(html, row.agent.kind);
+            view::state(html, row.tone, row.state);
+            html.raw("<span>")
+                .t(view::kind_label(row.agent.kind))
+                .raw("</span>");
+            if let Some(at) = row.agent.signed_in_at {
+                html.raw("<span>")
+                    .fill(k("signed in on {time}"), &[("time", Arg::Time(at))])
+                    .raw("</span>");
+            }
+            let dash = |value: &Option<String>| value.clone().unwrap_or_else(|| "—".to_owned());
+            html.raw("<dl class=\"facts\"><dt>")
+                .t(k("Title"))
+                .raw("</dt><dd>")
+                .text(&dash(&row.agent.title))
+                .raw("</dd><dt>")
+                .t(k("Specialty"))
+                .raw("</dt><dd>")
+                .text(&dash(&row.agent.specialty))
+                .raw("</dd></dl>");
+        },
+        |_| {},
+        &keep,
+        &end,
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -595,6 +719,7 @@ mod tests {
 
     fn row(state: &'static str, action: RowAction) -> HermesRow {
         HermesRow {
+            agent: super::view::AgentInfo::of(AgentKind::Hermes),
             roles: Vec::new(),
             order_old: Vec::new(),
             steps_old: Vec::new(),

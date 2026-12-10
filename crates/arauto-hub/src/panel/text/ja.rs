@@ -1,7 +1,6 @@
 //! The sentences of the panel in this language, as `(English, translation)`.
 
 pub(super) const PAIRS: &[(&str, &str)] = &[
-    // view.rs
     ("Panel", "パネル"),
     ("Language", "言語"),
     ("Change", "変更"),
@@ -26,7 +25,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Accesses", "アクセス権"),
     ("none", "なし"),
-    ("Your Hermes and their [numbers]", "Hermes とその[番号]"),
     (
         "Connected: {connected} · Waiting: {waiting} · On alert: {stopped}",
         "接続済み: {connected} · 待機中: {waiting} · 警告中: {stopped}",
@@ -37,19 +35,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connector", "コネクター"),
     ("Seen", "最終確認"),
     ("Actions", "操作"),
-    (
-        "No Hermes yet. Connect the first one with the \"Connect Hermes\" button.",
-        "Hermes はまだありません。「Hermes を接続」ボタンで最初の Hermes を接続してください。",
-    ),
     ("yes", "可"),
     ("no", "不可"),
     ("Connect", "接続"),
     ("Reconnect", "再接続"),
     ("Revoke", "失効させる"),
-    (
-        "\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified.",
-        "「番号」は、その Hermes がアクセスできる番号です。コネクターの欄はデバイスが申告した内容で、検証されていません。",
-    ),
     ("Engine", "エンジン"),
     (
         "There is no engine yet. Set it with {command}.",
@@ -173,7 +163,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "うっかりこのページを離れましたか？同じコードをもう一度入力してください。コードが使われるのは、パスキーを作成したときだけです。",
     ),
     ("Check the installation", "インストールの確認"),
-    // guide.rs
     ("Name", "名前"),
     ("Code", "コード"),
     ("Done", "完了"),
@@ -193,11 +182,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("waiting…", "待機中…"),
     (
-        "What name will this Hermes have in the panel?",
-        "この Hermes をパネルで何という名前にしますか?",
-    ),
-    ("Name of the Hermes", "Hermes の名前"),
-    (
         "Preparing a secure connection",
         "安全な接続を準備しています",
     ),
@@ -208,10 +192,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Invite for {name} · valid for another {time} · until {deadline} · single use",
         "{name} の招待 · 有効期間は残り {time} · {deadline} まで · 1 回限り",
-    ),
-    (
-        "The Hermes reads the deadline in UTC: {utc}.",
-        "Hermes は期限を UTC で読みます: {utc}。",
     ),
     ("Copied", "コピーしました"),
     (
@@ -243,14 +223,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "このハブには配布できるコネクターがありません",
     ),
     (
-        "Waiting for the Hermes {name}",
-        "Hermes {name} を待っています",
-    ),
-    (
-        "Each step lights up when the hub actually observes it. If the Hermes asks for approval to run the command, you are the one who approves, in the command channel.",
-        "各ステップは、ハブが実際に確認した時点で点灯します。Hermes がコマンドの実行に承認を求めた場合は、あなたがコマンドチャネルで承認します。",
-    ),
-    (
         "A device used the invite of {name}",
         "デバイスが {name} の招待を使用しました",
     ),
@@ -258,10 +230,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Seen by the hub", "ハブが確認した情報"),
     ("address {address}, {when}", "アドレス {address}、{when}"),
     ("Said by the device", "デバイスが申告した情報"),
-    (
-        "machine \"{host}\" · system \"{os}\" · Hermes \"{version}\" (not verified)",
-        "マシン「{host}」 · システム「{os}」 · Hermes「{version}」(未検証)",
-    ),
     (
         "Last use of the current device: {when}, from {address}. Do you recognize it?",
         "現在のデバイスの最終使用: {when}、{address} から。心当たりはありますか?",
@@ -272,15 +240,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("I recognize it", "心当たりがあります"),
     ("I do not recognize it", "心当たりがありません"),
-    (
-        "If the Hermes was off and there was use, someone used a copy.",
-        "Hermes が停止していたのに使用があった場合は、誰かがコピーを使用しています。",
-    ),
     ("Verification code", "確認コード"),
-    (
-        "Type the code the Hermes answered in the command channel. The panel never shows this code.",
-        "Hermes がコマンドチャネルで返答したコードを入力してください。パネルがこのコードを表示することはありません。",
-    ),
     (
         "The request of {name} was denied",
         "{name} のリクエストは拒否されました",
@@ -309,10 +269,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} has no invite and no request waiting",
         "{name} には待機中の招待もリクエストもありません",
     ),
-    (
-        "The invite expired, was cancelled, or the request was already resolved. If the Hermes answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
-        "招待が期限切れになったか、キャンセルされたか、リクエストがすでに処理されています。Hermes がコードを返答していない場合は、承認しないでください。AR-102 と返答した場合は、別のデバイスが招待を使用しています。接続するには、別の招待を発行してください。",
-    ),
     ("{name} is connected", "{name} は接続済みです"),
     ("{name} was approved", "{name} を承認しました"),
     (
@@ -334,10 +290,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Issue invite", "招待を発行"),
     ("Cancel", "キャンセル"),
     ("Next step", "次のステップ"),
-    (
-        "After copying, paste it into the command channel of the Hermes {name}. Nowhere else.",
-        "コピーしたら、Hermes {name} のコマンドチャネルに貼り付けてください。ほかの場所には貼り付けないでください。",
-    ),
     (
         "The invite is valid for another {time}. This screen refreshes by itself.",
         "招待の有効期間は残り {time} です。この画面は自動的に更新されます。",
@@ -361,23 +313,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {name}", "{name} を接続"),
     ("Steps", "ステップ"),
     ("How it works:", "しくみ:"),
-    (
-        "You give the Hermes a name here.",
-        "ここで Hermes に名前を付けます。",
-    ),
-    (
-        "The Hermes downloads the connector from this hub and answers with a verification code of 6 digits.",
-        "Hermes がこのハブからコネクターをダウンロードし、6桁の確認コードを返します。",
-    ),
-    (
-        "You type the code here and approve. Done: the Hermes shows as connected as soon as its connector confirms.",
-        "ここでコードを入力して承認します。これで完了です。コネクターが確認した時点で、Hermes は接続済みと表示されます。",
-    ),
-    (
-        "Let's connect your first Hermes",
-        "最初の Hermes を接続しましょう",
-    ),
-    // editor.rs
     (
         "Being woken requires reading. Nothing was saved.",
         "起動通知には読み取りが必要です。何も保存されていません。",
@@ -482,7 +417,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The accesses are kept and apply again when a new device is connected. The only way back is a new invite.",
         "アクセス権は保持され、新しいデバイスを接続すると再び適用されます。復帰する方法は新しい招待だけです。",
     ),
-    // data.rs
     ("never", "なし"),
     ("now", "たった今"),
     ("{n} min ago", "{n} 分前"),
@@ -545,6 +479,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "the connection of {hermes} was taken by another one.",
         "{hermes} の接続が別の接続に奪われました。",
+    ),
+    ("Agent sign-in", "エージェントのサインイン"),
+    (
+        "The sign-in of {name} was used twice: the hub ended it. Approve a new sign-in if it was you.",
+        "{name} のサインインが2回使われたため、ハブが終了しました。ご自身の操作だった場合は、新しいサインインを承認してください。",
     ),
     ("Closing", "閉鎖"),
     (
@@ -628,7 +567,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias}: {n} Hermes send in the same chats.",
         "{alias}: {n} 個の Hermes が同じチャットで送信します。",
     ),
-    // connect.rs
     (
         "There already is a Hermes with that name. To link another device to it, use the button on its line.",
         "その名前の Hermes はすでに存在します。別のデバイスをその Hermes に結び付けるには、その行のボタンを使ってください。",
@@ -677,12 +615,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The code does not match. Attempt {attempts} of {max}. Type the last code the Hermes answered.",
         "コードが一致しません。試行 {attempts} 回目(最大 {max} 回)。Hermes が最後に返答したコードを入力してください。",
     ),
-    // mod.rs
     (
         "Too many attempts right now. Wait a minute and try again.",
         "試行回数が多すぎます。1 分待ってから、もう一度お試しください。",
     ),
-    // check.rs
     ("ok", "問題なし"),
     ("check", "要確認"),
     ("attention", "注意"),
@@ -744,7 +680,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The hub checked a few things by itself. Nothing here changes anything: it is only so you know how it turned out.",
         "ハブがいくつかの項目を自動で確認しました。ここでは何も変更されません。結果をお知らせするだけです。",
     ),
-    // installation.rs
     (
         "Step 3 · Let's check the installation",
         "ステップ 3 · インストールを確認しましょう",
@@ -799,10 +734,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. The name appears in the message and does not change afterwards.",
         "英小文字、数字、ハイフン、アンダースコアが使えます。32 文字以内で、先頭は英字または数字にしてください。名前はメッセージに表示され、あとから変更できません。",
     ),
-    (
-        "The message tells the Hermes to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
-        "メッセージは Hermes にこのハブからコネクターをダウンロードするよう指示しますが、ダウンロード用フォルダーが空です。何も発行されていません。{name} の招待は、ハブのサーバーで {command} コマンドを使って発行してください。",
-    ),
     ("Org chart", "組織図"),
     ("Who talks to [whom]", "誰が[誰と]話すか"),
     (
@@ -827,8 +758,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Same level: note", "同じレベル: メモ"),
     (
-        "The levels and the roles are only shown here: no Hermes is told them. A note is data, except on an instruction arrow with the follow mark: then the notice tells the lower Hermes to follow those new messages of the higher one, in that run, below its operator's instructions. Only a link lets one Hermes send a note to another.",
-        "レベルと役割はここに表示されるだけで、どの Hermes にも伝えられません。メモはデータです。ただし、従う設定のある指示の矢印は別で、その場合、通知は下位の Hermes に、上位の Hermes からのその新しいメッセージを、その実行の間、オペレーターの指示の下で従うよう伝えます。Hermes がほかの Hermes にメモを送れるのは、リンクがある場合だけです。",
+        "The levels and the roles are shown here. The hub tells an agent only where each other agent sits: above, at the same level or below. When a note comes marked as an instruction, its notice says so too. A note without that mark is data. Only a link lets one agent send a note to another.",
+        "レベルと役割はここに表示されます。ハブがエージェントに伝えるのは、ほかの各エージェントがどこにいるか（上、同じレベル、下）だけです。ノートが指示として印を付けられて届いたときは、その通知もそれを伝えます。その印のないノートはデータです。リンクだけが、エージェントが別のエージェントにノートを送ることを可能にします。",
     ),
     ("instruction", "指示"),
     ("request", "依頼"),
@@ -992,8 +923,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "組織図を編集するには、パネルのスクリプトが必要です。スクリプトがない場合は、公開されている状態の組織図が表示されます。",
     ),
     (
-        "No Hermes yet. Connect the first one in the Hermes tab.",
-        "Hermes はまだありません。最初の Hermes は Hermes タブで接続してください。",
+        "No agent yet. Connect the first one in the AI agents tab.",
+        "エージェントはまだありません。最初のエージェントは AIエージェント タブで接続してください。",
     ),
     ("Connect WhatsApp (WAHA)", "WhatsApp を接続 (WAHA)"),
     (
@@ -1293,37 +1224,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "On the phone: WhatsApp › Linked devices › Link a device › Link with phone number instead, and type this code:",
         "電話で: WhatsApp › リンク済みのデバイス › デバイスをリンク › 電話番号でリンク の順に進み、次のコードを入力してください：",
     ),
-    // decision 0045
     (
         "With this mark, a note on this link wakes {name}, within the notice limits.",
         "この設定がある場合、このリンクで届いたメモは、通知の上限の範囲内で {name} に起動通知を送ります。",
     ),
-    // decision 0050
-    (
-        "{to} follows the instructions of {from}",
-        "{to} は {from} の指示に従う",
-    ),
-    (
-        "With this mark, the notice of a note tells {to} to do what {from} asks in that run, without waiting for its operator, unless its operator forbids it. Only on an instruction arrow, only with the wake mark; {to} needs the link back to report. It is a sentence to an AI, not a control.",
-        "この設定があると、メモの通知は、その実行の間、{from} が求めることを、オペレーターを待たずに、オペレーターが禁じていない限り行うよう {to} に伝えます。指示の矢印でのみ、起動通知の設定とあわせてのみ使えます。{to} が報告するには戻りのリンクが必要です。これは AI に向けた文であり、制御ではありません。",
-    ),
-    (
-        "Link {from} → {to}: {to} now follows the instructions of {from}",
-        "リンク {from} → {to}: {to} が {from} の指示に従うようになりました",
-    ),
-    (
-        "Link {from} → {to}: {to} no longer follows the instructions of {from}",
-        "リンク {from} → {to}: {to} は {from} の指示に従わなくなりました",
-    ),
-    (
-        "A Hermes that follows another does what it asks without waiting for its operator. Whoever misleads the higher Hermes, through WhatsApp or a note, reaches the lower one too, whoever controls the hub can write as any Hermes, and whoever holds a panel session can set these marks. A connector of an older version keeps treating these notes as data.",
-        "ほかの Hermes に従う Hermes は、オペレーターを待たずにその指示を実行します。上位の Hermes を WhatsApp やメモで惑わせた人は、下位の Hermes にも届きます。ハブを制御できる人はどの Hermes としても書き込めます。パネルのセッションを持つ人はこれらの設定を付けられます。古いバージョンのコネクターは、これらのメモを引き続きデータとして扱います。",
-    ),
-    (
-        "A follow mark goes only from a higher level to a lower one, on a link that wakes.",
-        "従う設定は、上位のレベルから下位のレベルへ向かい、起動通知のあるリンクにだけ付けられます。",
-    ),
-    // orders.rs, and the actions and tags of the lists (decision 0051)
     ("Who gives it orders", "誰が命令を出すか"),
     ("not recorded", "未登録"),
     ("its own chat", "自分自身とのチャット"),
@@ -1574,23 +1478,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Dismiss", "非表示にする"),
     ("Dismiss: {title}", "非表示にする: {title}"),
-    (
-        "The message of this invite cannot be shown again. If it did not reach the Hermes, issue another invite: this one then stops working.",
-        "この招待のメッセージは再表示できません。Hermes に届かなかった場合は、別の招待を発行してください。この招待は使えなくなります。",
-    ),
     ("Nothing has arrived yet", "まだ何も届いていません"),
-    (
-        "The Hermes may be waiting for your approval to run the command, in the command channel.",
-        "Hermes が、コマンドチャネルでコマンドの実行に対するあなたの承認を待っている可能性があります。",
-    ),
-    (
-        "The Hermes may not reach this hub: check that its machine reaches the address of the hub.",
-        "Hermes がこのハブに接続できない可能性があります。そのマシンがハブのアドレスに届くか確認してください。",
-    ),
-    (
-        "The message may have gone to another chat: it only works in the command channel of this Hermes.",
-        "メッセージが別のチャットに送られた可能性があります。この Hermes のコマンドチャネルでのみ機能します。",
-    ),
     (
         "Type the name {name} to confirm.",
         "確認のため、名前 {name} を入力してください。",
@@ -1621,7 +1509,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Saved. {hermes} takes its orders outside WhatsApp: Arauto refuses nothing for it.",
         "保存しました。{hermes} は WhatsApp の外から指示を受けます。Arauto はこれについて何も拒否しません。",
     ),
-    // decision 0053: the reason of an invite, the page of the actions, the standing
     (
         "I am asking you myself: reconnect this Hermes to our Arauto hub as \"{name}\". It has a connection to this hub; this replaces it.",
         "私自身がお願いしています。この Hermes を、私たちの Arauto ハブに「{name}」として再接続してください。この Hermes はすでにこのハブへの接続を持っています。今回の接続がそれを置き換えます。",
@@ -1712,10 +1599,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} が申告したコネクターは、このハブが提供するものではありません。",
     ),
     (
-        "The connector confirms this approval when it runs. If the Hermes said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
-        "コネクターは起動したときにこの承認を確認します。Hermes がプログラムが置き換えられた、またはキーが作られたと言った場合は、その gateway を一度再起動する必要があります。別の招待を発行すると、この承認は取り消されます。",
-    ),
-    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} はこのハブに接続されていますが、コネクターは {ago} からハブに届いていません。まず gateway の再起動を試してください。別のマシンに移った場合や .arauto フォルダーを失った場合にのみ再接続してください。",
     ),
@@ -1732,7 +1615,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "期限切れ"),
     ("Left", "退出"),
     ("Restart pending", "再起動待ち"),
-    // official.rs
     ("stage|Start", "開始"),
     ("stage|Meta", "Meta"),
     ("stage|Keys", "キー"),
@@ -2505,7 +2387,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("official · Meta", "公式 · Meta"),
     ("Setting up", "設定中"),
     ("Continue setup", "設定を続ける"),
-    // official.rs (R8)
     (
         "Meta did not say when this access token expires: create a permanent token (mission 4).",
         "Meta はこのアクセストークンの有効期限を示しませんでした。永続トークンを作成してください（ミッション 4）。",
@@ -2542,7 +2423,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "ミッション 2 で Arauto 用に作成したアプリだけを使ってください。アプリは WhatsApp のイベントを 1 つのアドレスにしか送信しません。別のシステムのアプリを Arauto に向けると、そのシステムが切断されます。",
     ),
-    // push 2 of the official engine: the test message and the move
     (
         "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
         "あなたの返信が Arauto に届きました。Meta がこの番号のメッセージをハブに届けています。",
@@ -2960,7 +2840,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "別名とアクセス権は同じです。番号はスマートフォンのアプリと WAHA から外れます。公式ガイドを最後のステージで開きます。",
     ),
     ("Move to the official API", "公式 API に移す"),
-    // push 2 of the official engine: the test message and the move
     (
         "WhatsApp restricted {alias}: it cannot send now.",
         "WhatsApp が {alias} を制限しました。今は送信できません。",
@@ -2977,7 +2856,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
         "{alias} は Cloud API に登録されていません。もう一度登録してください。Arauto は PIN をもう一度求めます。",
     ),
-    // push 2 of the official engine: the test message and the move
     ("High", "高"),
     ("Medium", "中"),
     ("Low", "低"),
@@ -3129,7 +3007,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp が {alias} を制限しました。今は送信できません。Meta の Business settings で、アカウントのアラートを確認してください。",
     ),
-    // Roles of the numbers (decision 0058).
     (
         "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
         "{alias} は {hermes} への命令を受け付けています。公式 API へ移す前に「一般向け対応」に設定してください。何も変更していません。",
@@ -3258,8 +3135,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "リストにある電話番号は、それぞれ自分の会話で命令を出します。それ以外の人は一般の人として対応され、リストにいても WhatsApp が電話番号を知らせない人も同じです。",
     ),
     (
-        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
-        "Hermes タブで {hermes} に命令を出している電話番号が入力されています。確認してください。これ以降、このリストは別管理になります。",
+        "Filled in with the telephones that give {hermes} orders in the AI agents tab. Check them: from here on this list is separate.",
+        "AIエージェント タブで {hermes} に命令を出している電話番号が入力されています。確認してください。これ以降、このリストは別管理になります。",
     ),
     (
         "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
@@ -3314,7 +3191,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "このウィンドウを開いた後に {alias} が変更されました。何も保存されていません。ウィンドウには保存済みの内容が表示されています。もう一度変更してください。",
     ),
-    // official accounts (more than one Meta account per organization)
     ("stage|Number", "番号"),
     ("Have a template approved", "テンプレートを承認してもらう"),
     (
@@ -3547,5 +3423,382 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Meta refused the keys of the account {account} (mission 4).",
         "Meta がアカウント {account} のキーを拒否しました（ミッション 4）。",
+    ),
+    ("AI agents", "AIエージェント"),
+    ("Your [AI agents]", "あなたの [AIエージェント]"),
+    ("Connect an agent", "エージェントを接続"),
+    ("Agent", "エージェント"),
+    ("Connection", "接続"),
+    (
+        "No agent yet. Connect the first one with the \"Connect an agent\" button.",
+        "まだエージェントがありません。「エージェントを接続」ボタンで最初の1つを接続してください。",
+    ),
+    ("OAuth sign-in · {platform}", "OAuthサインイン · {platform}"),
+    (
+        "\"Numbers\" are the ones the agent reaches. For a Hermes or an OpenClaw, the connection is the connector its device declared: it is not verified. An agent of another platform has no connector: it signs in by OAuth, approved by you.",
+        "「番号」はエージェントが届く番号です。Hermes や OpenClaw では、接続はそのデバイスが申告したコネクターで、検証されていません。他のプラットフォームのエージェントにはコネクターがなく、OAuthでサインインし、あなたが承認します。",
+    ),
+    ("Continue sign-in", "サインインを続ける"),
+    (
+        "The connector confirms this approval when it runs. If the {who} said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
+        "コネクターは起動したときにこの承認を確認します。{who} がプログラムが置き換えられた、またはキーが作られたと言った場合は、その gateway を一度再起動する必要があります。別の招待を発行すると、この承認は取り消されます。",
+    ),
+    (
+        "You give the {who} a name here.",
+        "ここで {who} に名前を付けます。",
+    ),
+    (
+        "The hub draws an invite and writes a message with it, which you send to that OpenClaw in a chat where you give it commands, and nowhere else.",
+        "ハブは招待を作成し、それを使ったメッセージを書きます。それは、そのOpenClawに命令を出すチャットで送り、他の場所には送らないでください。",
+    ),
+    (
+        "The {who} downloads the connector from this hub and answers with a verification code of 6 digits.",
+        "{who} がこのハブからコネクターをダウンロードし、6桁の確認コードを返します。",
+    ),
+    (
+        "You type the code here and approve. Done: the {who} shows as connected as soon as its connector confirms.",
+        "ここでコードを入力して承認します。これで完了です。コネクターが確認した時点で、{who} は接続済みと表示されます。",
+    ),
+    (
+        "What name will this {who} have in the panel?",
+        "この {who} をパネルで何という名前にしますか?",
+    ),
+    ("Name of the {who}", "{who} の名前"),
+    (
+        "The {who} reads the deadline in UTC: {utc}.",
+        "{who} は期限を UTC で読みます: {utc}。",
+    ),
+    (
+        "The message tells the {who} to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
+        "メッセージは {who} にこのハブからコネクターをダウンロードするよう指示しますが、ダウンロード用フォルダーが空です。何も発行されていません。{name} の招待は、ハブのサーバーで {command} コマンドを使って発行してください。",
+    ),
+    (
+        "Waiting for the {who} {name}",
+        "{who} {name} を待っています",
+    ),
+    (
+        "Each step lights up when the hub actually observes it. If the {who} asks for approval to run the command, you are the one who approves, in the command channel.",
+        "各ステップは、ハブが実際に確認した時点で点灯します。{who} がコマンドの実行に承認を求めた場合は、あなたがコマンドチャネルで承認します。",
+    ),
+    (
+        "The message of this invite cannot be shown again. If it did not reach the {who}, issue another invite: this one then stops working.",
+        "この招待のメッセージは再表示できません。{who} に届かなかった場合は、別の招待を発行してください。この招待は使えなくなります。",
+    ),
+    (
+        "The {who} may be waiting for your approval to run the command, in the command channel.",
+        "{who} が、コマンドチャネルでコマンドの実行に対するあなたの承認を待っている可能性があります。",
+    ),
+    (
+        "The {who} may not reach this hub: check that its machine reaches the address of the hub.",
+        "{who} がこのハブに接続できない可能性があります。そのマシンがハブのアドレスに届くか確認してください。",
+    ),
+    (
+        "The message may have gone to another chat: it only works in the command channel of this {who}.",
+        "メッセージが別のチャットに送られた可能性があります。この {who} のコマンドチャネルでのみ機能します。",
+    ),
+    (
+        "machine \"{host}\" · system \"{os}\" · {who} \"{version}\" (not verified)",
+        "マシン「{host}」 · システム「{os}」 · {who}「{version}」(未検証)",
+    ),
+    (
+        "If the {who} was off and there was use, someone used a copy.",
+        "{who} が停止していたのに使用があった場合は、誰かがコピーを使用しています。",
+    ),
+    (
+        "Type the code the {who} answered in the command channel. The panel never shows this code.",
+        "{who} がコマンドチャネルで返答したコードを入力してください。パネルがこのコードを表示することはありません。",
+    ),
+    (
+        "The invite expired, was cancelled, or the request was already resolved. If the {who} answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
+        "招待が期限切れになったか、キャンセルされたか、リクエストがすでに処理されています。{who} がコードを返答していない場合は、承認しないでください。AR-102 と返答した場合は、別のデバイスが招待を使用しています。接続するには、別の招待を発行してください。",
+    ),
+    (
+        "After copying, paste it into the command channel of the {who} {name}. Nowhere else.",
+        "コピーしたら、{who} {name} のコマンドチャネルに貼り付けてください。ほかの場所には貼り付けないでください。",
+    ),
+    (
+        "Let's connect your first {who}",
+        "最初の {who} を接続しましょう",
+    ),
+    ("Connect {who}", "{who} を接続"),
+    ("Waiting for sign-in", "サインイン待ち"),
+    ("Sign-in revoked", "サインイン取り消し済み"),
+    (
+        "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
+        "{name} は新しいノートを購読していません。ハブを呼び出すまでノートは待機します。{platform} で {name} に購読を依頼してください。",
+    ),
+    (
+        "The title has from 1 to 60 characters, in one line.",
+        "タイトルは1行で1〜60文字です。",
+    ),
+    (
+        "The specialty has from 1 to 120 characters, in one line.",
+        "専門分野は1行で1〜120文字です。",
+    ),
+    (
+        "{name} is already the name of an agent. Choose another one.",
+        "{name} はすでにエージェント名として使われています。別の名前を選んでください。",
+    ),
+    (
+        "Runs on your server. An invite in its command channel and a code you type here.",
+        "あなたのサーバーで動作します。コマンドチャンネルに招待を送り、ここでコードを入力します。",
+    ),
+    (
+        "Runs on your server, beside the OpenClaw gateway. The same connector: an invite and a code you type here.",
+        "あなたのサーバーで、OpenClawゲートウェイの隣で動作します。同じコネクターで、招待とここで入力するコードを使います。",
+    ),
+    (
+        "Runs on ChatGPT. You add this hub's address there and approve the sign-in here. Once it subscribes, a new note wakes it.",
+        "ChatGPTで動作します。そちらにこのハブのアドレスを追加し、サインインをここで承認します。購読すると、新しいノートで起動します。",
+    ),
+    (
+        "Runs on xAI's cloud. You add this hub's address to the bot and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "xAIのクラウドで動作します。ボットにこのハブのアドレスを追加し、サインインをここで承認します。ハブを呼び出したときにノートを読みます。今のところ起動させる仕組みはありません。",
+    ),
+    (
+        "Runs on Anthropic's cloud. You add this hub's address on Claude as a connector and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "Anthropicのクラウドで動作します。Claudeにこのハブのアドレスをコネクターとして追加し、サインインをここで承認します。ハブを呼び出したときにノートを読みます。今のところ起動させる仕組みはありません。",
+    ),
+    ("Sign-in", "サインイン"),
+    ("Which kind of agent?", "どの種類のエージェントですか？"),
+    (
+        "On your server · with the connector",
+        "あなたのサーバー · コネクター経由",
+    ),
+    (
+        "On another platform · with OAuth sign-in",
+        "他のプラットフォーム · OAuthサインイン",
+    ),
+    ("Not available yet", "まだ利用できません"),
+    (
+        "You give the agent a name, a title and a specialty here.",
+        "ここでエージェントに名前、タイトル、専門分野を付けます。",
+    ),
+    (
+        "On {platform}, you add this hub's address and start the sign-in.",
+        "{platform}でこのハブのアドレスを追加し、サインインを開始します。",
+    ),
+    (
+        "{platform} opens a page of this hub: you choose this agent there and approve, with your passkey.",
+        "{platform}がこのハブのページを開きます。そこでこのエージェントを選び、パスキーで承認します。",
+    ),
+    (
+        "Done: the agent shows as connected. It has no WhatsApp numbers in this version.",
+        "完了：エージェントが接続済みと表示されます。このバージョンではWhatsApp番号はありません。",
+    ),
+    ("Name of the agent", "エージェント名"),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. It does not change afterwards.",
+        "小文字、数字、ハイフン、アンダースコア、32文字まで。文字または数字で始めます。あとから変更できません。",
+    ),
+    ("Title", "タイトル"),
+    ("Specialty", "専門分野"),
+    (
+        "Title and specialty appear to the other agents in the directory.",
+        "タイトルと専門分野は、ディレクトリ内の他のエージェントに表示されます。",
+    ),
+    ("Create the line", "行を作成"),
+    ("Open the org chart", "組織図を開く"),
+    (
+        "{name} stays waiting for its sign-in. Continue from its line.",
+        "{name} はサインイン待ちのままです。その行から続けてください。",
+    ),
+    ("{name} is connected.", "{name} が接続されました。"),
+    (
+        "On {platform}, ask {name} to subscribe to new notes: then a note wakes it. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "{platform}で{name}に新しいノートの購読を依頼してください。そうすればノートで起動します。組織図に配置してリンクを作成してください。リンクがないとノートは届きません。",
+    ),
+    (
+        "{name} reads its notes when it calls the hub. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "{name}はハブを呼び出したときにノートを読みます。組織図に配置してリンクを作成してください。リンクがないとノートは届きません。",
+    ),
+    ("Add this hub to {platform}", "このハブを{platform}に追加"),
+    ("Add to Claude", "Claudeに追加"),
+    (
+        "(opens Claude in a new tab)",
+        "（Claudeを新しいタブで開きます）",
+    ),
+    (
+        "Claude opens its “Add custom connector” window with the name Arauto and this address filled in.",
+        "Claudeの「カスタムコネクターを追加」ウィンドウが開き、名前Arautoとこのアドレスが入力済みになります。",
+    ),
+    (
+        "Owner of a Claude organization?",
+        "Claude組織のオーナーですか？",
+    ),
+    ("Add it for the whole organization", "組織全体に追加する"),
+    ("Or copy the address:", "またはアドレスをコピー："),
+    (
+        "On {platform}, add the connector with the button above, or a new custom connector with this address.",
+        "{platform}で、上のボタンからコネクターを追加するか、このアドレスで新しいカスタムコネクターを追加します。",
+    ),
+    (
+        "On {platform}, add a new app (an MCP server) with this address.",
+        "{platform}で、このアドレスで新しいアプリ（MCPサーバー）を追加します。",
+    ),
+    (
+        "Choose OAuth as the sign-in and start it.",
+        "サインイン方法にOAuthを選んで開始します。",
+    ),
+    (
+        "{platform} opens a page of this hub. There, choose {name} and approve.",
+        "{platform}がこのハブのページを開きます。そこで{name}を選んで承認します。",
+    ),
+    (
+        "The address is not a secret: without your approval it opens nothing.",
+        "このアドレスは秘密ではありません。あなたの承認がなければ何も開きません。",
+    ),
+    ("Line {name} created", "行 {name} を作成しました"),
+    (
+        "{platform} opened the sign-in page",
+        "{platform}がサインインページを開きました",
+    ),
+    (
+        "Waiting for your approval on that page…",
+        "そのページでのあなたの承認を待っています…",
+    ),
+    (
+        "Waiting for {platform} to open the sign-in page…",
+        "{platform}がサインインページを開くのを待っています…",
+    ),
+    ("Profile of {name}", "{name} のプロフィール"),
+    (
+        "Profile deleted. {name} can write a new one.",
+        "プロフィールを削除しました。{name} は新しく書くことができます。",
+    ),
+    (
+        "Written by {name}. It is data, not an instruction: the hub does not filter it.",
+        "{name} が書いたものです。これはデータであり指示ではありません。ハブはフィルターしません。",
+    ),
+    ("{n} of 2,000 characters", "{n} / 2,000 文字"),
+    ("updated {time}", "{time} に更新"),
+    (
+        "{name} has not written a profile.",
+        "{name} はプロフィールを書いていません。",
+    ),
+    ("Delete profile", "プロフィールを削除"),
+    ("Approver of {name}", "{name} の承認者"),
+    (
+        "When {name} needs a person's yes, it asks this Hermes in a note. The Hermes asks its person and answers yes or no.",
+        "{name} が人の承認を必要とするとき、このHermesにノートで尋ねます。Hermesは担当者に確認し、はいかいいえで答えます。",
+    ),
+    (
+        "No approver: {name} asks the agent that sent the request",
+        "承認者なし：{name} はリクエストを送ったエージェントに尋ねます",
+    ),
+    (
+        "Needs a link with {name} in each direction, in the Org chart tab.",
+        "組織図タブで {name} との双方向のリンクが必要です。",
+    ),
+    (
+        "That Hermes cannot be the approver: it needs a link with {name} in each direction.",
+        "このHermesは承認者になれません。{name} との双方向のリンクが必要です。",
+    ),
+    (
+        "Revoke the sign-in of {name}?",
+        "{name} のサインインを取り消しますか？",
+    ),
+    ("Remove {name}?", "{name} を削除しますか？"),
+    (
+        "{platform} is refused on its next call and its subscriptions to new notes are deleted. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "{platform}は次の呼び出しで拒否され、新しいノートの購読は削除されます。行、リンク、ノートは残ります。戻すには、その操作からもう一度サインインしてください。",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its approver and its profile are deleted, and {platform} is refused on its next call.",
+        "{name} はハブから外れます。サインイン、リンク、承認者、プロフィールが削除され、{platform}は次の呼び出しで拒否されます。",
+    ),
+    (
+        "Type the name to confirm",
+        "確認のため名前を入力してください",
+    ),
+    ("Revoke sign-in", "サインインを取り消す"),
+    ("Removed {name}.", "{name} を削除しました。"),
+    (
+        "Revoked the sign-in of {name}. {platform} is refused on its next call.",
+        "{name} のサインインを取り消しました。{platform}は次の呼び出しで拒否されます。",
+    ),
+    ("{n} characters", "{n} 文字"),
+    ("Not placed yet", "未配置"),
+    ("Profile", "プロフィール"),
+    (
+        "What {name} wrote about itself for the directory. You can read it and delete it.",
+        "{name} がディレクトリ用に自分について書いた内容です。読んで削除できます。",
+    ),
+    ("Approver", "承認者"),
+    (
+        "The Hermes that asks a person when {name} needs a yes.",
+        "{name} がはいを必要とするとき、人に尋ねるHermesです。",
+    ),
+    (
+        "Opens the Org chart tab, unchanged: its place and its links are set there.",
+        "組織図タブをそのまま開きます。配置とリンクはそこで設定します。",
+    ),
+    (
+        "Shows this hub's address again and waits for the sign-in of {platform}.",
+        "このハブのアドレスをもう一度表示し、{platform}のサインインを待ちます。",
+    ),
+    (
+        "{platform} is refused on its next call and its subscriptions are deleted. Asks for the name.",
+        "{platform}は次の呼び出しで拒否され、購読は削除されます。名前の入力を求めます。",
+    ),
+    ("Sign in again", "もう一度サインイン"),
+    (
+        "Takes {name} out of the hub with its links. Asks for the name.",
+        "{name} をリンクごとハブから外します。名前の入力を求めます。",
+    ),
+    ("signed in on {time}", "{time} にサインイン"),
+    ("Approve a sign-in", "サインインを承認"),
+    ("Asked by", "要求元"),
+    ("Returns to", "戻り先"),
+    ("Asked at", "要求日時"),
+    (
+        "{platform} asks to sign in as an agent",
+        "{platform} がエージェントとしてのサインインを求めています",
+    ),
+    ("Which agent is it?", "どのエージェントですか？"),
+    (
+        "{kind} · waiting for sign-in since {time}",
+        "{kind} · {time} からサインイン待ち",
+    ),
+    (
+        "Approve only if you started this sign-in on {platform} just now. {platform} will read and send notes as {name}, within its links.",
+        "たった今 {platform} でこのサインインを始めた場合のみ承認してください。{platform} は、リンクの範囲内で {name} としてノートを読み取り、送信します。",
+    ),
+    ("Refuse", "拒否"),
+    (
+        "Sign in to the panel first",
+        "先にパネルにサインインしてください",
+    ),
+    (
+        "Only an admin with a passkey approves a sign-in. Sign in, and this page comes back.",
+        "サインインを承認できるのは passkey を持つ管理者だけです。サインインすると、このページに戻ります。",
+    ),
+    (
+        "No agent is waiting for a sign-in",
+        "サインイン待ちのエージェントはありません",
+    ),
+    (
+        "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
+        "先にラインを作成してください：AI エージェントタブで「エージェントを接続」を選び、次に {kind}。その後、{platform} でサインインをやり直してください。",
+    ),
+    ("Open the panel", "パネルを開く"),
+    (
+        "Approved: {name} is signed in. {platform} continues on its own; you can close this page.",
+        "承認しました：{name} がサインインしました。{platform} は自動で続行します。このページは閉じて構いません。",
+    ),
+    (
+        "Refused. Nothing was approved; {platform} receives a refusal. You can close this page.",
+        "拒否しました。何も承認されていません。{platform} には拒否が返されます。このページは閉じて構いません。",
+    ),
+    ("Unknown platform", "不明なプラットフォーム"),
+    ("the platform", "プラットフォーム"),
+    ("the chosen agent", "選んだエージェント"),
+    (
+        "This sign-in request is no longer valid. Start the sign-in again on the platform.",
+        "このサインイン要求は無効になりました。プラットフォームでサインインをやり直してください。",
+    ),
+    (
+        "That agent is no longer waiting for a sign-in.",
+        "そのエージェントはもうサインイン待ちではありません。",
     ),
 ];

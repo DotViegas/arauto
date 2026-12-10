@@ -64,6 +64,41 @@ pub(super) fn page(status: StatusCode, html: String) -> Response<Body> {
     guarded(response, "no-store")
 }
 
+/// Whether `origin` is what a browser writes as the origin of an `https` address: the scheme,
+/// a host and perhaps a port, and no character that could end the directive of a policy.
+fn origin_ok(origin: &str) -> bool {
+    origin.strip_prefix("https://").is_some_and(|rest| {
+        !rest.is_empty()
+            && rest
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"-._:[]".contains(&byte))
+    })
+}
+
+/// A page whose form leads to another origin: the policy of every page, with that origin
+/// added to `form-action`. A browser checks the redirect that follows a form against this
+/// list, so a form that ends at the platform of an OAuth sign-in needs it. Only the approval
+/// page asks for it. An origin of another shape adds nothing: the form then cannot leave.
+pub(super) fn page_with_form_action(
+    status: StatusCode,
+    html: String,
+    origin: &str,
+) -> Response<Body> {
+    let mut response = page(status, html);
+    if origin_ok(origin) {
+        let policy = CONTENT_SECURITY_POLICY.replace(
+            "form-action 'self';",
+            &format!("form-action 'self' {origin};"),
+        );
+        if let Ok(value) = HeaderValue::from_str(&policy) {
+            response
+                .headers_mut()
+                .insert(header::CONTENT_SECURITY_POLICY, value);
+        }
+    }
+    response
+}
+
 /// A status and one fixed line, for what is not a page: a wrong address, a wrong method, a
 /// request that did not come from the panel.
 pub(super) fn plain(status: StatusCode, line: &'static str) -> Response<Body> {
@@ -152,7 +187,7 @@ pub(super) fn header_is(headers: &HeaderMap, name: header::HeaderName, expected:
 
 /// Why a form was not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum FormError {
+pub(crate) enum FormError {
     /// It is not `application/x-www-form-urlencoded`.
     NotAForm,
     /// It is larger than a form of the panel is.
@@ -162,7 +197,7 @@ pub(super) enum FormError {
 }
 
 impl FormError {
-    pub(super) const fn status(self) -> StatusCode {
+    pub(crate) const fn status(self) -> StatusCode {
         match self {
             FormError::NotAForm => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             FormError::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
@@ -173,7 +208,7 @@ impl FormError {
 
 /// A form sent by a page of the panel, as it came. What was typed in it is erased from
 /// memory when it is dropped.
-pub(super) struct Form(Zeroizing<Vec<u8>>);
+pub(crate) struct Form(Zeroizing<Vec<u8>>);
 
 impl Form {
     /// A form of a test, from its body.
@@ -183,20 +218,20 @@ impl Form {
     }
 
     /// The value of a field, decoded. A field that did not come, or is not text, is none.
-    pub(super) fn field(&self, name: &str) -> Option<Zeroizing<String>> {
+    pub(crate) fn field(&self, name: &str) -> Option<Zeroizing<String>> {
         field_of(&self.0, name)
     }
 
     /// Every value of a field, decoded, in the order of the form. A value that is not text is
     /// left out.
-    pub(super) fn fields(&self, name: &str) -> Vec<Zeroizing<String>> {
+    pub(crate) fn fields(&self, name: &str) -> Vec<Zeroizing<String>> {
         fields_of(&self.0, name)
     }
 }
 
 /// Reads one field of a form sent by a page of the panel. What was typed is erased from
 /// memory when the caller drops it.
-pub(super) async fn form_field(
+pub(crate) async fn form_field(
     headers: &HeaderMap,
     body: Incoming,
     field: &str,
@@ -210,13 +245,13 @@ pub(super) fn query_field(query: Option<&str>, field: &str) -> Option<Zeroizing<
 }
 
 /// Reads a form sent by a page of the panel: small, and of the one type a form of a page has.
-pub(super) async fn form(headers: &HeaderMap, body: Incoming) -> Result<Form, FormError> {
+pub(crate) async fn form(headers: &HeaderMap, body: Incoming) -> Result<Form, FormError> {
     form_up_to(headers, body, FORM_MAX).await
 }
 
 /// [`form`] with another ceiling: only the publish of the org chart reads more than a small
 /// form.
-pub(super) async fn form_up_to(
+pub(crate) async fn form_up_to(
     headers: &HeaderMap,
     body: Incoming,
     max: usize,

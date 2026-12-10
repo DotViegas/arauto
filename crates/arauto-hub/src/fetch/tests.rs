@@ -175,6 +175,48 @@ async fn answer<S: AsyncReadExt + AsyncWriteExt + Unpin>(
                 .await?;
             stream.write_all(FILE).await?;
         }
+        "/echo" => {
+            // What the client sent: the method, the `User-Agent`, an extra header, the body.
+            let header = |name: &str| {
+                head.lines()
+                    .find_map(|line| {
+                        let (key, value) = line.split_once(':')?;
+                        key.eq_ignore_ascii_case(name)
+                            .then(|| value.trim().to_owned())
+                    })
+                    .unwrap_or_default()
+            };
+            let size: usize = header("content-length").parse().unwrap_or(0);
+            let mut sent = vec![0u8; size];
+            stream.read_exact(&mut sent).await?;
+            let method = head.split(' ').next().unwrap_or_default();
+            let echoed = format!(
+                "{method}|{}|{}|{}",
+                header("user-agent"),
+                header("x-test"),
+                String::from_utf8_lossy(&sent)
+            );
+            stream
+                .write_all(
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{echoed}",
+                        echoed.len()
+                    )
+                    .as_bytes(),
+                )
+                .await?;
+        }
+        "/big" => {
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+                .await?;
+            stream.write_all(&[b'z'; 1000]).await?;
+        }
+        "/teapot" => {
+            stream
+                .write_all(b"HTTP/1.1 418 I'm a teapot\r\nContent-Length: 2\r\n\r\nhi")
+                .await?;
+        }
         "/untyped" => {
             stream
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nabc")
@@ -715,4 +757,154 @@ fn a_refusal_says_nothing_of_the_address() {
             "{text}"
         );
     }
+}
+
+// ---------------------------------------------------------------------------- outbound calls
+
+use outbound::{Answered, OutMethod, Outbound, Outgoing};
+
+fn outgoing(method: OutMethod, url: String) -> Outgoing {
+    Outgoing {
+        method,
+        url,
+        headers: vec![("X-Test", "present".to_owned())],
+        body: Vec::new(),
+        max_answer_bytes: 65_536,
+        deadline: Duration::from_secs(5),
+    }
+}
+
+/// Every outbound call carries the User-Agent of the hub with its version, and the headers
+/// and body the caller gave: a `GET` and a `POST` alike. The download carries it too.
+#[tokio::test]
+async fn every_request_carries_the_user_agent_of_the_hub() {
+    let version = env!("CARGO_PKG_VERSION");
+    assert_eq!(USER_AGENT_VALUE, format!("Arauto-Hub/{version}"));
+    let server = Server::start().await;
+    let (fetcher, _) = allowed_client(Limits::DECIDED);
+    let got = fetcher
+        .send(outgoing(OutMethod::Get, server.url("/echo")))
+        .await
+        .unwrap();
+    assert_eq!(got.status, 200);
+    assert_eq!(
+        String::from_utf8(got.body).unwrap(),
+        format!("GET|Arauto-Hub/{version}|present|")
+    );
+    let mut post = outgoing(OutMethod::Post, server.url("/echo"));
+    post.body = b"{\"a\":1}".to_vec();
+    // The caller cannot replace the User-Agent of the hub.
+    post.headers.push(("User-Agent", "other/1".to_owned()));
+    let got = Outbound::send(&fetcher, post).await.unwrap();
+    assert_eq!(
+        String::from_utf8(got.body).unwrap(),
+        format!("POST|Arauto-Hub/{version}|present|{{\"a\":1}}")
+    );
+}
+
+/// A redirect is returned as its status, never followed; any status comes back as it is.
+#[tokio::test]
+async fn an_outbound_call_never_follows_a_redirect_and_returns_any_status() {
+    let server = Server::start().await;
+    let (fetcher, _) = allowed_client(Limits::DECIDED);
+    let redirected = fetcher
+        .send(outgoing(OutMethod::Get, server.url("/to/file")))
+        .await
+        .unwrap();
+    assert_eq!(redirected.status, 302);
+    assert!(redirected.body.is_empty());
+    assert_eq!(server.accepted(), 1, "the redirect was not followed");
+    let teapot = fetcher
+        .send(outgoing(OutMethod::Get, server.url("/teapot")))
+        .await
+        .unwrap();
+    assert_eq!(
+        teapot,
+        Answered {
+            status: 418,
+            body: b"hi".to_vec()
+        }
+    );
+    let missing = fetcher
+        .send(outgoing(OutMethod::Post, server.url("/missing")))
+        .await
+        .unwrap();
+    assert_eq!(missing.status, 404);
+}
+
+/// The answer is cut at `max_answer_bytes`: not an error.
+#[tokio::test]
+async fn an_outbound_answer_is_cut_at_its_limit() {
+    let server = Server::start().await;
+    let (fetcher, _) = allowed_client(Limits::DECIDED);
+    let mut call = outgoing(OutMethod::Get, server.url("/big"));
+    call.max_answer_bytes = 100;
+    let got = fetcher.send(call).await.unwrap();
+    assert_eq!(got.status, 200);
+    assert_eq!(got.body, vec![b'z'; 100]);
+    let mut call = outgoing(OutMethod::Get, server.url("/big"));
+    call.max_answer_bytes = 5_000;
+    assert_eq!(fetcher.send(call).await.unwrap().body.len(), 1000);
+}
+
+/// The call has its own time.
+#[tokio::test]
+async fn an_outbound_call_has_its_own_deadline() {
+    let server = Server::start().await;
+    let (fetcher, _) = allowed_client(Limits::DECIDED);
+    let mut call = outgoing(OutMethod::Get, server.url("/slow"));
+    call.deadline = Duration::from_millis(400);
+    let started = tokio::time::Instant::now();
+    assert_eq!(fetcher.send(call).await.unwrap_err(), Refused::Timeout);
+    assert!(started.elapsed() < Duration::from_secs(5));
+}
+
+/// The address guards of a download hold for an outbound call: https only, public IPs only,
+/// refused before any connection.
+#[tokio::test]
+async fn an_outbound_call_is_https_and_public_only() {
+    let server = Server::start().await;
+    let names = Names::with(vec![(NAME, vec![LOOPBACK])]);
+    // Not the allowance of the tests: loopback is not public.
+    let strict = Fetcher::for_tests(names.clone(), CA, false, Limits::DECIDED);
+    assert_eq!(
+        strict
+            .send(outgoing(OutMethod::Post, server.url("/echo")))
+            .await
+            .unwrap_err(),
+        Refused::NotPublic
+    );
+    assert_eq!(server.accepted(), 0, "no connection was made");
+    let private = Names::with(vec![(NAME, vec![v4("10.0.0.7")])]);
+    let fetcher = Fetcher::for_tests(private, CA, true, Limits::DECIDED);
+    assert_eq!(
+        fetcher
+            .send(outgoing(OutMethod::Get, server.url("/echo")))
+            .await
+            .unwrap_err(),
+        Refused::NotPublic
+    );
+    assert_eq!(
+        strict
+            .send(outgoing(OutMethod::Get, "https://10.0.0.7/x".to_owned()))
+            .await
+            .unwrap_err(),
+        Refused::NotPublic
+    );
+    for (url, refused) in [
+        ("http://hooks.example.org/cb", Refused::NotHttps),
+        ("ftp://hooks.example.org/cb", Refused::NotHttps),
+        ("https://user@hooks.example.org/cb", Refused::Malformed),
+        ("", Refused::Malformed),
+    ] {
+        assert_eq!(
+            strict
+                .send(outgoing(OutMethod::Post, url.to_owned()))
+                .await
+                .unwrap_err(),
+            refused,
+            "{url}"
+        );
+    }
+    assert_eq!(server.accepted(), 0);
 }

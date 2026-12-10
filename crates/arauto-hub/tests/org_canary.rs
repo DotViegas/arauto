@@ -234,7 +234,7 @@ async fn no_role_or_level_name_reaches_the_channel_a_notice_a_tool_or_the_log() 
                 { "name": a, "level": "new-1", "x": 10, "role": role },
                 { "name": b, "level": "new-2", "x": 300, "role": role },
             ],
-            "links": [ { "from": a, "to": b, "wake": true, "follow": true } ],
+            "links": [ { "from": a, "to": b, "wake": true } ],
         })
         .to_string()
     };
@@ -386,12 +386,8 @@ async fn no_role_or_level_name_reaches_the_channel_a_notice_a_tool_or_the_log() 
         notices.iter().all(|text| !text.contains(&note)),
         "the text of a note is in a notice"
     );
-    // The link has the follow mark: the notice says so with one boolean, and the levels and the
-    // roles stay where they are (they are checked below, in everything the connectors heard).
-    assert!(
-        notices.iter().any(|text| text.contains("\"follow\":true")),
-        "the notice of a followed link carries the mark: {notices:?}"
-    );
+    // The levels and the roles stay where they are (they are checked below, in everything the
+    // connectors heard).
     assert!(
         heard.iter().any(|text| text.contains(&note)),
         "B reads the note in the thread"

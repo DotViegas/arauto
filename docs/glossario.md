@@ -126,12 +126,12 @@
 
 | Term | What it is |
 |---|---|
-| **Note** | A text message from one Hermes to another, delivered by the hub. It is data. On a link with the follow mark, the notice tells the receiver to follow those new messages in the run it starts, below its operator's instructions (proposal, decision 0050). |
+| **Note** | A text message from one Hermes to another, delivered by the hub. It is data. Since 10/12/2026 (decision 0065) a note may be marked as an instruction by its sender; the follow mark of decision 0050 no longer exists. |
 | **Arauto notes** | Proposal ([decision 0047](decisoes/0047-notas-do-arauto-na-memoria.md)). The three fixed lines the instruction page asks a Hermes to save in its own main memory. Not a note between Hermes. |
 | **Link** | An entry of the peer list: from one Hermes to another, in one direction only. |
 | **Peer list** | The set of links of an organization. Only the admin changes it. |
 | **Wake mark** | The mark of a link that makes a note wake its receiver. It is enough by itself. |
-| **Follow mark** | Proposal ([decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md)). The mark of a link, set on the org chart, only from a higher level to a lower one and only with the wake mark. The notice of a note on it tells the receiver, for that run, to follow the sender's instructions. A sentence to an AI, not a control. |
+| **Follow mark** | Removed on 10/12/2026 by decision 0065 (replaced by the instruction note). Was: proposal ([decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md)). The mark of a link, set on the org chart, only from a higher level to a lower one and only with the wake mark. The notice of a note on it tells the receiver, for that run, to follow the sender's instructions. A sentence to an AI, not a control. |
 | **Peer** | For a Hermes, another Hermes it has a link with. |
 | **Thread** | A sequence of notes between the same two Hermes, about the same subject. |
 | **Ceiling** | A fixed limit on quantity, which the hub applies without looking at the content. |
@@ -145,7 +145,7 @@ All of these are a **proposal**, built in the hub on 14/11/2026 and tried only i
 | **Org chart** | The panel tab that shows the Hermes in levels, with an arrow for each link. Only Hermes are on it. |
 | **Level** | A named row of the org chart, ordered from the top. A Hermes is in one level only. |
 | **Role** | A short text per Hermes, for the admin's own reading. No Hermes is told it. |
-| **Kind of a link** | Shown on the arrow, from the levels: instruction (to a lower level), request (to a higher one), note (same level). Only shown; by itself it gives no permission. The follow mark can be set only on an instruction arrow. "Request" here is not a connection request. |
+| **Kind of a link** | Shown on the arrow, from the levels: instruction (to a lower level), request (to a higher one), note (same level). Only shown; by itself it gives no permission. (Until 10/12/2026 the follow mark could be set only on an instruction arrow; it no longer exists.) "Request" here is not a connection request. |
 | **Draft** | The changes made on the org chart that were not published yet. |
 | **Publish** | Writing the whole draft in one go, after a summary of the changes. |
 
@@ -168,6 +168,10 @@ All of these are a **proposal** of 07/12/2026, a draft with no code, nothing tri
 | **Signing secret (of a subscription)** | The `whsec_` secret that the platform gives with a subscription, used to sign each event. Born at the third-party platform, it arrives machine to machine, is sealed with the organization key, and is never shown, logged, audited or returned. Proposal, 07/12/2026 (decision 0063). |
 | **OAuth sign-in (of an agent of another platform)** | The way such an agent enters the hub, in place of invite and verification code: the platform starts it, and the admin approves in a panel session (passkey). PKCE S256, public client. It gives an **OAuth access credential** (1 hour) and an **OAuth refresh credential**, rotated on every use, both kept only as digests. OAuth itself calls them "access token" and "refresh token"; the name is written as the standard shows it, as with Meta's "access token". Proposal, 07/12/2026 (decision 0062). |
 | **Chain (of requests)** | The record, in the audit and without text, of who asked what of whom: each note with its sender, recipient, instruction, position, outcome and the note or order notice that caused it, when the agent declares it. Proposal, 07/12/2026 (decision 0066). |
+| **Agents port** | Proposal, built 10/12/2026 (decision 0062). The fifth listener of the hub, the one platform agents call (`ARAUTO_LISTEN_AGENTS` with `ARAUTO_AGENTS_URL`, both or neither). It serves the OAuth routes and `/mcp`, and nothing else. |
+| **Grant (of a sign-in)** | Proposal, built 10/12/2026. The record that an admin approved one OAuth sign-in for one line: `coded`, `active` or `ended`, with the reason it ended. At most one live per line. |
+| **Access credential / Refresh credential** | The OAuth pair of a grant: the first is shown on each call and lasts an hour (`arauto_oa_`); the second lasts 30 days, is used once to get a new pair, and its reuse ends the grant (`arauto_or_`). Only digests are kept. |
+| **Neutral icon** | The small drawing the panel shows for Hermes and Claude Duet in place of their logos, until the owners of those marks allow them. The logos of Dot, OpenClaw and Grok Bot are shown. |
 
 ## OpenClaw agents
 

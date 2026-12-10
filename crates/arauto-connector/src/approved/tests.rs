@@ -311,7 +311,8 @@ fn hermes_send_message_is_hidden_in_the_mode_valid_or_not() {
     assert!(Mode::Invalid.hides(spec));
     assert!(!Mode::Off.hides(spec));
     assert!(HIDDEN.contains(&"hermes_send_message"));
-    assert_eq!(HIDDEN.len(), 10);
+    assert!(HIDDEN.contains(&"arauto_set_profile"));
+    assert_eq!(HIDDEN.len(), 11);
 }
 
 #[test]

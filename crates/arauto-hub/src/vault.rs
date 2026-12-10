@@ -87,6 +87,16 @@ const WHATSAPP_LABEL: &[u8] = b"arauto/whatsapp/1";
 /// The HKDF `info` of the key of the digests of the WhatsApp tables.
 const WHATSAPP_DIGEST_LABEL: &[u8] = b"arauto/whatsapp-digest/1";
 
+/// The label of the secret of an event subscription, used the two ways of the others.
+const EVENT_SECRET_LABEL: &[u8] = b"arauto/event-secret/1";
+
+/// The tag of the secret of an event subscription in its authenticated data.
+const EVENT_SECRET_TAG: u8 = 1;
+
+/// The HKDF `info` of the key that signs the stateless client identifiers of the OAuth
+/// registration.
+const OAUTH_CLIENT_LABEL: &[u8] = b"arauto/oauth-client/1";
+
 /// Which secret of the engine a sealed block holds. It is bound in the block: the API key
 /// does not open as the secret of the events, nor the other way around.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -404,6 +414,19 @@ impl Vault {
         )
     }
 
+    /// The key that signs the stateless client identifiers of the OAuth registration: derived
+    /// from the master key with HKDF-SHA-256, stable for one master key.
+    #[must_use]
+    pub fn oauth_client_key(&self) -> [u8; 32] {
+        let mut derived = Zeroizing::new([0u8; KEY_LEN]);
+        // HKDF-SHA-256 gives up to 8160 bytes: 32 never fails.
+        #[allow(clippy::expect_used)]
+        Hkdf::<Sha256>::new(None, self.master.expose())
+            .expand(OAUTH_CLIENT_LABEL, derived.as_mut_slice())
+            .expect("HKDF gives 32 bytes");
+        *derived
+    }
+
     /// Opens the key of the organization `organization_id` and derives the key of each use.
     ///
     /// # Errors
@@ -433,6 +456,7 @@ impl Vault {
             peer: derive(&key, PEER_LABEL)?,
             whatsapp: derive(&key, WHATSAPP_LABEL)?,
             whatsapp_digest: derive(&key, WHATSAPP_DIGEST_LABEL)?,
+            event_secret: derive(&key, EVENT_SECRET_LABEL)?,
         })
     }
 
@@ -494,6 +518,7 @@ pub struct OrganizationKey {
     peer: Secret<KEY_LEN>,
     whatsapp: Secret<KEY_LEN>,
     whatsapp_digest: Secret<KEY_LEN>,
+    event_secret: Secret<KEY_LEN>,
 }
 
 impl fmt::Debug for OrganizationKey {
@@ -707,6 +732,54 @@ impl OrganizationKey {
         block: &[u8],
     ) -> Result<Zeroizing<Vec<u8>>, WhatsappUnreadable> {
         open_block(&self.whatsapp, &self.whatsapp_aad(field, row), block).ok_or(WhatsappUnreadable)
+    }
+
+    /// Seals the secret of the event subscription `subscription_id`, bound to the organization
+    /// and to that subscription.
+    ///
+    /// # Errors
+    /// [`VaultError::Random`] when the generator of the system fails.
+    pub fn seal_event_secret(
+        &self,
+        subscription_id: Uuid,
+        plain: &[u8],
+    ) -> Result<Vec<u8>, VaultError> {
+        seal_block(
+            &self.event_secret,
+            &self.event_secret_aad(subscription_id),
+            plain,
+        )
+    }
+
+    /// Opens a secret sealed by [`OrganizationKey::seal_event_secret`] for the same
+    /// subscription.
+    ///
+    /// # Errors
+    /// [`VaultError::StoredKeyUnreadable`] when it was changed, moved or sealed by another
+    /// organization.
+    pub fn open_event_secret(
+        &self,
+        subscription_id: Uuid,
+        block: &[u8],
+    ) -> Result<Zeroizing<Vec<u8>>, VaultError> {
+        open_block(
+            &self.event_secret,
+            &self.event_secret_aad(subscription_id),
+            block,
+        )
+        .ok_or(VaultError::StoredKeyUnreadable {
+            what: "event subscription secret",
+        })
+    }
+
+    fn event_secret_aad(&self, subscription_id: Uuid) -> Vec<u8> {
+        let mut aad = Vec::with_capacity(EVENT_SECRET_LABEL.len() + 2 + 32);
+        aad.extend_from_slice(EVENT_SECRET_LABEL);
+        aad.push(BLOCK_VERSION);
+        aad.push(EVENT_SECRET_TAG);
+        aad.extend_from_slice(self.organization_id.as_bytes());
+        aad.extend_from_slice(subscription_id.as_bytes());
+        aad
     }
 
     /// The keyed digest of a value of the WhatsApp tables, within `scope` (the number, or the
@@ -1331,6 +1404,7 @@ mod tests {
             peer: Secret::new(*key.peer.expose()),
             whatsapp: Secret::new(*key.whatsapp.expose()),
             whatsapp_digest: Secret::new(*key.whatsapp_digest.expose()),
+            event_secret: Secret::new(*key.event_secret.expose()),
         };
         let device = device();
         let issued = key.seal_credential(&device, generation(2), 0).unwrap();
@@ -1596,6 +1670,35 @@ mod tests {
     }
 
     #[test]
+    fn an_event_secret_opens_only_for_its_subscription_and_its_organization() {
+        let (_dir, vault) = vault();
+        let (_, _, key) = organization(&vault);
+        let (_, _, other) = organization(&vault);
+        let subscription = Uuid::new_v4();
+        let block = key
+            .seal_event_secret(subscription, b"0123456789abcdef")
+            .unwrap();
+        assert!(!format!("{block:?}").contains("0123456789"));
+        assert_eq!(
+            key.open_event_secret(subscription, &block)
+                .unwrap()
+                .as_slice(),
+            b"0123456789abcdef"
+        );
+        assert!(key.open_event_secret(Uuid::new_v4(), &block).is_err());
+        assert!(other.open_event_secret(subscription, &block).is_err());
+    }
+
+    #[test]
+    fn the_oauth_client_key_is_stable_for_one_master_and_differs_for_another() {
+        let (_dir, vault) = vault();
+        let (_other_dir, other) = self::vault();
+        assert_eq!(vault.oauth_client_key(), vault.oauth_client_key());
+        assert_ne!(vault.oauth_client_key(), other.oauth_client_key());
+        assert_ne!(vault.oauth_client_key(), [0u8; 32]);
+    }
+
+    #[test]
     fn a_whatsapp_digest_is_keyed_and_bound_to_its_field_and_scope() {
         let (_dir, vault) = vault();
         let (_, _, key) = organization(&vault);
@@ -1640,6 +1743,7 @@ mod tests {
             peer: Secret::new(*key.seal.expose()),
             whatsapp: Secret::new(*key.whatsapp.expose()),
             whatsapp_digest: Secret::new(*key.whatsapp_digest.expose()),
+            event_secret: Secret::new(*key.event_secret.expose()),
         };
         let issued = key.seal_credential(&device, generation(1), 0).unwrap();
         assert_eq!(

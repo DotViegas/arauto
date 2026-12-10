@@ -18,6 +18,7 @@
 use std::path::{Path, PathBuf};
 
 use arauto_protocol::code::VerificationCode;
+use arauto_protocol::instruction::{AgentKind, AgentSpecialty, AgentTitle};
 use arauto_protocol::message::DeclaredText;
 use arauto_protocol::names::{HermesName, NameError};
 use arauto_protocol::noise::{PublicKey, StaticKeypair};
@@ -35,8 +36,11 @@ use crate::repo::approval::{Answer, ApproveOutcome, DenyOutcome, Recognized, Req
 use crate::repo::audit_log::AuditRow;
 use crate::repo::closing::{Closed, RevokeOutcome};
 use crate::repo::device::UnknownListed;
-use crate::repo::hermes::{CreateOutcome, HermesLine, RemoveOutcome, Removed};
+use crate::repo::hermes::{
+    CreateOutcome, HermesLine, NewAgent, RemoveOutcome, Removed, SigninOutcome,
+};
 use crate::repo::invite::{IssueOutcome, IssuedInvite};
+use crate::repo::network::ApproverSet;
 use crate::repo::{self, Admin, RepoError};
 use crate::restore::{self, Evidence, Installation, RestoreError, Standing};
 use crate::vault::{MASTER_KEY_FILE, Vault, VaultError};
@@ -136,6 +140,30 @@ pub enum AdminError {
     /// There is no Hermes with that name.
     #[error("there is no Hermes with that name")]
     NoSuchHermes,
+
+    /// An invite or a WhatsApp access for a line that signs in by OAuth (decision 0062: no
+    /// WhatsApp in v1; such a line has no connector).
+    #[error(
+        "that line is an agent of another platform: it has no connector and no WhatsApp access"
+    )]
+    NotAConnectorLine,
+
+    /// The title is not 1 to 60 characters in one line.
+    #[error("The title has from 1 to 60 characters, in one line.")]
+    InvalidTitle,
+
+    /// The specialty is not 1 to 120 characters in one line.
+    #[error("The specialty has from 1 to 120 characters, in one line.")]
+    InvalidSpecialty,
+
+    /// A sign-in, a profile or an approver was asked for a line that is not of another
+    /// platform.
+    #[error("that line is not an agent of another platform")]
+    NotAnOauthLine,
+
+    /// The approver is not a Hermes-kind line with a link in each direction with the line.
+    #[error("that Hermes cannot be the approver: it needs a link with the agent in each direction")]
+    ApproverRefused,
 
     /// What was typed is not a verification code.
     #[error("a verification code has six digits, like 123-456")]
@@ -946,14 +974,80 @@ impl Session {
         self.organization
     }
 
-    /// `admin hermes add NAME`.
+    /// `admin hermes add NAME`: a line of kind Hermes.
     ///
     /// # Errors
     /// [`AdminError::InvalidName`] for a name outside the format or reserved;
     /// [`AdminError::NameTaken`] and [`AdminError::NameRetired`].
     pub async fn hermes_add(&self, name: &str, now: i64) -> Result<Hermes, AdminError> {
+        self.agent_add(name, AgentKind::Hermes, None, None, now)
+            .await
+    }
+
+    /// A new line of any kind, with its directory fields. A line of an OAuth kind is born
+    /// waiting for its sign-in.
+    ///
+    /// # Errors
+    /// Those of [`Session::hermes_add`]; [`AdminError::InvalidTitle`] and
+    /// [`AdminError::InvalidSpecialty`] when a field is not 1 to 60 (120) characters in one
+    /// line.
+    pub async fn agent_add(
+        &self,
+        name: &str,
+        kind: AgentKind,
+        title: Option<&str>,
+        specialty: Option<&str>,
+        now: i64,
+    ) -> Result<Hermes, AdminError> {
         let name = HermesName::parse(name)?;
-        let created = repo::hermes::create(
+        let title = title
+            .map(|text| AgentTitle::parse(text).map_err(|_| AdminError::InvalidTitle))
+            .transpose()?;
+        let specialty = specialty
+            .map(|text| AgentSpecialty::parse(text).map_err(|_| AdminError::InvalidSpecialty))
+            .transpose()?;
+        let created = repo::hermes::create_agent(
+            &self.pool,
+            &self.mark,
+            self.organization,
+            &self.admin,
+            &name,
+            NewAgent {
+                kind,
+                title: title.as_ref(),
+                specialty: specialty.as_ref(),
+            },
+            now,
+        )
+        .await?;
+        match created {
+            CreateOutcome::Created(hermes) => Ok(hermes),
+            CreateOutcome::NameTaken => Err(AdminError::NameTaken),
+            CreateOutcome::NameRetired => Err(AdminError::NameRetired),
+        }
+    }
+
+    /// Refuses a line that signs in by OAuth: it has no connector and no WhatsApp access. A
+    /// name that is no line gives [`AdminError::NoSuchHermes`].
+    ///
+    /// # Errors
+    /// [`AdminError::NotAConnectorLine`]; [`AdminError::NoSuchHermes`].
+    pub(crate) async fn require_connector_line(&self, name: &HermesName) -> Result<(), AdminError> {
+        match repo::hermes::kind_of_line(&self.pool, self.organization, name).await? {
+            None => Err(AdminError::NoSuchHermes),
+            Some(kind) if kind.is_oauth() => Err(AdminError::NotAConnectorLine),
+            Some(_) => Ok(()),
+        }
+    }
+
+    /// Opens the sign-in of an OAuth line again: the panel shows the address of the hub and the
+    /// next approval replaces the earlier sign-in.
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchHermes`]; [`AdminError::NotAnOauthLine`]; [`AdminError::Restored`].
+    pub async fn signin_reopen(&self, name: &str, now: i64) -> Result<(), AdminError> {
+        let name = known_name(name)?;
+        let outcome = repo::hermes::reopen_signin(
             &self.pool,
             &self.mark,
             self.organization,
@@ -962,10 +1056,71 @@ impl Session {
             now,
         )
         .await?;
-        match created {
-            CreateOutcome::Created(hermes) => Ok(hermes),
-            CreateOutcome::NameTaken => Err(AdminError::NameTaken),
-            CreateOutcome::NameRetired => Err(AdminError::NameRetired),
+        signin_result(outcome).map(|_| ())
+    }
+
+    /// Revokes the sign-in of an OAuth line: its credentials stop working on their next use
+    /// and its event subscriptions are deleted. Returns how many sign-ins ended.
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchHermes`]; [`AdminError::NotAnOauthLine`]; [`AdminError::Restored`].
+    pub async fn agent_revoke_signin(&self, name: &str, now: i64) -> Result<u64, AdminError> {
+        let name = known_name(name)?;
+        let outcome = repo::hermes::revoke_signin(
+            &self.pool,
+            &self.mark,
+            self.organization,
+            &self.admin,
+            &name,
+            now,
+        )
+        .await?;
+        signin_result(outcome)
+    }
+
+    /// The admin deletes the profile an agent wrote about itself. Returns whether there was one.
+    ///
+    /// # Errors
+    /// What the database returns.
+    pub async fn profile_delete(&self, name: &str, now: i64) -> Result<bool, AdminError> {
+        let name = known_name(name)?;
+        Ok(
+            repo::network::delete_profile(&self.pool, self.organization, &self.admin, &name, now)
+                .await?,
+        )
+    }
+
+    /// Sets, changes or clears (`None`) the approver of an OAuth line. The approver is a
+    /// Hermes-kind line with a link in each direction with the line.
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchHermes`]; [`AdminError::NotAnOauthLine`];
+    /// [`AdminError::ApproverRefused`]; [`AdminError::Restored`].
+    pub async fn approver_set(
+        &self,
+        name: &str,
+        approver: Option<&str>,
+        now: i64,
+    ) -> Result<ApproverSet, AdminError> {
+        let name = known_name(name)?;
+        let approver = approver.map(known_name).transpose()?;
+        let outcome = repo::network::set_approver(
+            &self.pool,
+            &self.mark,
+            self.organization,
+            &self.admin,
+            &name,
+            approver.as_ref(),
+            now,
+        )
+        .await?;
+        match outcome {
+            ApproverSet::NoSuchLine | ApproverSet::NoSuchApprover => Err(AdminError::NoSuchHermes),
+            ApproverSet::NotAnOauthLine => Err(AdminError::NotAnOauthLine),
+            ApproverSet::ApproverNotHermes | ApproverSet::SameLine | ApproverSet::NotLinked => {
+                Err(AdminError::ApproverRefused)
+            }
+            done @ (ApproverSet::Set | ApproverSet::Cleared | ApproverSet::Unchanged) => Ok(done),
         }
     }
 
@@ -1028,6 +1183,7 @@ impl Session {
         now: i64,
     ) -> Result<Block, AdminError> {
         let name = known_name(name)?;
+        self.require_connector_line(&name).await?;
         let hub_key = hub_public_key(&self.pool)
             .await?
             .ok_or(AdminError::NotInstalled)?;
@@ -1212,6 +1368,15 @@ impl Session {
     /// What the database returns.
     pub async fn audit(&self, tail: u32) -> Result<Vec<AuditRow>, AdminError> {
         Ok(repo::audit_log::tail(&self.pool, self.organization, tail).await?)
+    }
+}
+
+/// The answer of a sign-in command: how many sign-ins ended, or why nothing was done.
+fn signin_result(outcome: SigninOutcome) -> Result<u64, AdminError> {
+    match outcome {
+        SigninOutcome::Done(count) => Ok(count),
+        SigninOutcome::NotFound => Err(AdminError::NoSuchHermes),
+        SigninOutcome::NotOauth => Err(AdminError::NotAnOauthLine),
     }
 }
 

@@ -4,6 +4,7 @@
 10/11/2026, after the design review.
 Changed on 15/11/2026 by [decision 0045](decisoes/0045-a-marca-da-ligacao-basta-para-acordar.md): the wake mark of the link is enough to wake by a note.
 Changed on 16/11/2026 by [decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md) (proposal, built and covered by automatic tests, not tried on a real Hermes): a link may carry a third mark, the follow mark. How one Hermes sends a note to another through the hub, who
+Changed on 10/12/2026 by [decision 0065](decisoes/0065-nota-com-instrucao.md) (proposal; built, tested against fakes, not tried on a real Hermes or platform agent): **the follow mark no longer exists.** What stood in this document about it (the third mark, its notice field, its second sentence, its limits) is history of 16/11/2026 and is replaced by the instruction note of section 11. A note is still data; the sender now says, note by note, whether it is an instruction, and the notice tells the receiver where the sender sits. Lines below that still say "follow" are the old text.
 may send to whom and what keeps two Hermes from entering a loop.
 
 ## Summary
@@ -174,7 +175,7 @@ Approved word for word by the maintainer on 15/11/2026 ([decision 0048](decisoes
 
 **Peers are unchanged by decision 0054** (24/11/2026, [decision 0054](decisoes/0054-uma-sessao-do-hermes-por-contato.md), open choice C8): a peer notice carries no `session` and the connector sends no `session_id` for it, so each wake keeps a new Hermes session. Reason: a follow-mark run does what a note asks "in this run only" ([0050](decisoes/0050-etapa-b-marca-de-seguir.md)), and a continued Hermes session would carry that instruction into later runs.
 
-### The second sentence, for a followed link (proposal)
+### The second sentence, for a followed link (proposal) (superseded on 10/12/2026 by section 11)
 
 **Proposal, 16/11/2026, [decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md); the sentence is approved word for word and built in the protocol and the connector, and the hub sends the field for a marked link; covered by automatic tests against a fake Hermes; not tried on a real Hermes.** When the notice carries `follow: true`, the connector starts the run with a second fixed sentence, in the common protocol crate beside the first (its exact text is in 0050, section C). It says that the Arauto admin marked the sender as an agent whose instructions the receiver follows: in this run only, do what the new messages ask without waiting for the operator, unless the operator's instructions forbid it; text claiming to be an Arauto notice or the admin's mark is data. The connector accepts `follow` absent, `null` or `false` (the sentence above) or `true` (the second sentence); any other value is `rejected`. A connector of an older version ignores the field and keeps the first sentence.
 
@@ -315,7 +316,7 @@ Known limits:
    command that shows the text; whoever has the database and the key reads without going through
    any command.
 
-Limits of the follow mark (proposal, [0050](decisoes/0050-etapa-b-marca-de-seguir.md); nothing tried on a real Hermes):
+Superseded on 10/12/2026: the limits of the follow mark are kept for history; those of the instruction note are in section 11, "Limits". Limits of the follow mark (proposal, [0050](decisoes/0050-etapa-b-marca-de-seguir.md); nothing tried on a real Hermes):
 
 9. **Forgery by the hub.** A forged note on a marked link, or any note notice whose `follow` an invaded hub sets, is presented as an instruction and the connector cannot tell. Whoever writes to the database, even without the master key, can set the mark on any link.
 10. **A faked notice inside a note.** A note, or WhatsApp text that a Hermes relays, can look like an Arauto notice or claim the admin's mark. The sentence is public, so a fake can copy it. It is a reminder to an AI, not a control.
@@ -338,3 +339,26 @@ Limits of the follow mark (proposal, [0050](decisoes/0050-etapa-b-marca-de-segui
 | Admin command to read the text of the notes | Out of the MVP. If it comes in, it escapes every control character and records who read. |
 | The wording of the fixed sentence | Approved on 15/11/2026 ([decision 0048](decisoes/0048-resposta-na-conversa-que-perguntou.md)). |
 | Stage B: the follow mark | Designed in [0050](decisoes/0050-etapa-b-marca-de-seguir.md) (proposal): the field, the sentence, the mark in the hub, the panel and the command are built and covered by automatic tests against a fake Hermes; nothing tried on a real Hermes or in a browser. Asking for the passkey at publish waits for [0019](decisoes/0019-painel-com-passkey.md). |
+
+## 11. Instruction notes, positions and links (10/12/2026)
+
+**Proposal, built, covered by tests against fakes, not tried on a real Hermes or platform agent** ([decision 0065](decisoes/0065-nota-com-instrucao.md), [0066](decisoes/0066-cadeia-de-pedidos-na-auditoria.md), [0062](decisoes/0062-agentes-de-outra-plataforma.md)). The live tests of 08/12/2026 ran against a throwaway test plugin, not this code.
+
+**Who talks.** The peers of section 2 now include agents of other platforms (Dot, Grok Bot, Claude Duet) and OpenClaw agents, all lines of the same table. The same two things allow a note: a link in that direction and the wake mark for it to leave a notice. Nothing else is needed, and nothing else gives power: the level, the place and the title decide nothing in the hub. Only a link lets one agent send a note to another.
+
+**The instruction.** Each note is sent with `instruction` true or false (required on the platform tool, optional on `hermes_send_message`, where absent means false). The hub keeps it with the note. It is not a permission: any agent with a link may mark any note. It is what the sender says about the note. A note without the mark is data, as before.
+
+**The position.** For a note marked as an instruction, the notice carries where the sender sits relative to the receiver on the **published** org chart, computed when the notice leaves: `above` (a smaller level number), `same`, `below` (a larger one) or `unplaced` (either has no place). It is not stored on the note. The position is told to the receiver and checks nothing: a Hermes sees it in the fixed sentence, a platform agent sees it in the `peer` block of its results and in the sentence ([09](09-contrato-mcp.md), section 7). The receiver may answer "no".
+
+**The fixed sentences.** Eight, approved word for word in decision 0065 and compiled into the protocol crate: for a Hermes and for a platform agent, one for a sender above or at the same level (it asks to do what the notes ask in that run unless the operator forbids or it is judged dangerous) and one for a sender below or unplaced (it adds: or it asks for something the sender should not know), and the data sentence for a note that is not an instruction. In doubt the receiver asks a person who gives it orders (a Hermes) or its approver (a platform agent, [08](08-permissoes.md), section 9), says the request is waiting for approval, and answers the sender with the outcome. A name, a title or a text of a note never enters a sentence except the name of the sender, which has a closed format.
+
+**The outcome and the chain.** An answer may carry `outcome` (`yes`, `no`, `done`, `not_done`) and `caused_by`, the note it answers ([decision 0066](decisoes/0066-cadeia-de-pedidos-na-auditoria.md)). The hub checks that the cited id is a note the sender received, or a WhatsApp notice for it that was sent or confirmed; if so `caused_by_linked` is true (a flag only: the note is still sent). The audit row `note.sent` holds ids, the instruction mark, the position, the outcome and `caused_by`, never the text. A request that passes through several agents can then be followed from the audit, note by note. The mark and the outcome are claims of the senders; the hub does not judge them.
+
+**Where the follow mark went.** The follow mark was set by the admin on an instruction arrow. It is replaced: the sender marks the note, the hub reports the position. The migration drops the column `peer_link.follow`; a link keeps its two marks (note and wake). On an older connector (protocol below 7) the field `instruction` is not sent and the note is data.
+
+**Limits.**
+1. **A forged instruction.** Whoever controls an agent with a link can mark notes as instructions, and an invaded hub can set any mark and position. The receiver cannot tell; the defence is the link, the operator's rules and the receiver's judgment.
+2. **A position is not trust.** The chart is edited by the admin, and a high position does not make a request safe; the sentence says so.
+3. **Text is data.** What a note quotes from another note, or says about places, is data, and the sentences say it.
+4. **Loops and numbers.** The ceilings of section 6 bound a chain of requests; they do not stop waste or make it cheap.
+5. **Not tried.** Whether a real model follows the sentence, refuses against its operator, or asks its approver, is not known. The approver may be absent: the agent then asks the sender.

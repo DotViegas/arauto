@@ -1285,7 +1285,8 @@ mod following {
                     &Notice::Peer {
                         from: arauto_protocol::names::HermesName::parse("bia").unwrap(),
                         count: NoticeCount::new(1).unwrap(),
-                        follow: kind == 3,
+                        instruction: (kind == 3)
+                            .then_some(arauto_protocol::instruction::Position::Above),
                     },
                 ),
             };

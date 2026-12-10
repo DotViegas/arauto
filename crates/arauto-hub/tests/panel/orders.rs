@@ -671,7 +671,7 @@ async fn what_is_typed_is_shown_as_text_and_names_that_are_not_names_open_nothin
     let ana = rig.world.fixture.hermes().await;
     let clean = |page: &str| {
         assert!(
-            !page.contains("<script>") && !page.contains("<img"),
+            !page.contains("<script>") && !page.contains("<img src=x"),
             "{page}"
         );
         assert!(!page.contains("\"'>"), "{page}");

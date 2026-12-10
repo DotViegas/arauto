@@ -13,6 +13,8 @@ use zeroize::Zeroizing;
 
 use super::html::{Arg, Html};
 use super::text::k;
+use arauto_protocol::instruction::AgentKind;
+
 use super::view::{self, Frame, HermesPage, Over};
 use crate::repo::invite::INVITE_VALIDITY_MS;
 
@@ -35,7 +37,7 @@ const SEND_HINT: &str = k(
 /// What the window of an approved line and the screen after the approval say of the
 /// confirmation.
 pub(super) const APPROVED_WAITING: &str = k(
-    "The connector confirms this approval when it runs. If the Hermes said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
+    "The connector confirms this approval when it runs. If the {who} said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
 );
 const ONE_OR_OTHER: &str = k("Send one or the other, not both: they carry the same invite.");
 
@@ -101,6 +103,8 @@ pub enum Screen {
         typed: String,
         /// Why it came back.
         error: Option<&'static str>,
+        /// Which kind of agent is being connected: a Hermes or an OpenClaw.
+        kind: AgentKind,
     },
     /// Step 2: the connection sentence and, behind it, the block: the only time they appear.
     Block {
@@ -288,23 +292,48 @@ fn hint(html: &mut Html, sentence: &'static str) {
 }
 
 #[allow(clippy::too_many_lines)]
-fn body(html: &mut Html, screen: &Screen) {
+fn hint_w(html: &mut Html, sentence: &'static str, args: &[(&str, Arg<'_>)]) {
+    html.raw("<p class=\"hint\">")
+        .fill(sentence, args)
+        .raw("</p>");
+}
+
+/// What the agent of this screen is called in the sentences: its kind.
+fn who_of(hermes: &HermesPage, screen: &Screen) -> &'static str {
+    if let Screen::Name { kind, .. } = screen {
+        return view::kind_label(*kind);
+    }
+    screen
+        .subject()
+        .and_then(|(name, _)| hermes.rows.iter().find(|row| row.name == name))
+        .map_or("Hermes", |row| view::kind_label(row.agent.kind))
+}
+
+#[allow(clippy::too_many_lines)]
+fn body(html: &mut Html, screen: &Screen, who: &str) {
+    let w = [("who", Arg::Text(who))];
     match screen {
-        Screen::Name { typed, error } => {
+        Screen::Name { typed, error, kind } => {
             html.raw("<div class=\"howto\"><p><b>")
                 .t(k("How it works:"))
                 .raw("</b></p><ol><li>")
-                .t(k("You give the Hermes a name here."))
+                .fill(k("You give the {who} a name here."), &w)
                 .raw("</li><li>")
-                .t(k("The hub draws an invite and writes a message with it, which you send in the command channel of that Hermes, and nowhere else."))
+                .t(if *kind == AgentKind::Openclaw {
+                    k("The hub draws an invite and writes a message with it, which you send to that OpenClaw in a chat where you give it commands, and nowhere else.")
+                } else {
+                    k("The hub draws an invite and writes a message with it, which you send in the command channel of that Hermes, and nowhere else.")
+                })
                 .raw("</li><li>")
-                .t(k("The Hermes downloads the connector from this hub and answers with a verification code of 6 digits."))
+                .fill(k("The {who} downloads the connector from this hub and answers with a verification code of 6 digits."), &w)
                 .raw("</li><li>")
-                .t(k("You type the code here and approve. Done: the Hermes shows as connected as soon as its connector confirms."))
+                .fill(k("You type the code here and approve. Done: the {who} shows as connected as soon as its connector confirms."), &w)
                 .raw("</li></ol></div><h3>")
-                .t(k("What name will this Hermes have in the panel?"))
-                .raw("</h3><form id=\"guide-form\" method=\"post\" action=\"/hermes/connect\" autocomplete=\"off\"><div class=\"field\"><label for=\"guide-name\">")
-                .t(k("Name of the Hermes"))
+                .fill(k("What name will this {who} have in the panel?"), &w)
+                .raw("</h3><form id=\"guide-form\" method=\"post\" action=\"/hermes/connect\" autocomplete=\"off\"><input type=\"hidden\" name=\"kind\" value=\"")
+                .raw(kind.as_str())
+                .raw("\"><div class=\"field\"><label for=\"guide-name\">")
+                .fill(k("Name of the {who}"), &w)
                 .raw("</label><input id=\"guide-name\" name=\"name\" type=\"text\" maxlength=\"32\" spellcheck=\"false\" autocapitalize=\"none\" required autofocus value=\"")
                 .text(typed)
                 .raw("\">");
@@ -361,14 +390,17 @@ fn body(html: &mut Html, screen: &Screen) {
             hint(html, SEND_HINT);
             html.raw("<p class=\"hint\">")
                 .fill(
-                    k("The Hermes reads the deadline in UTC: {utc}."),
-                    &[(
-                        "utc",
-                        Arg::Text(&format!(
-                            "{} UTC",
-                            crate::join_page::utc_minute(*expires_at)
-                        )),
-                    )],
+                    k("The {who} reads the deadline in UTC: {utc}."),
+                    &[
+                        ("who", Arg::Text(who)),
+                        (
+                            "utc",
+                            Arg::Text(&format!(
+                                "{} UTC",
+                                crate::join_page::utc_minute(*expires_at)
+                            )),
+                        ),
+                    ],
                 )
                 .raw("</p>");
             // The block of the command stays behind a control: the same invite, the way it
@@ -417,8 +449,8 @@ fn body(html: &mut Html, screen: &Screen) {
                 .t(k("This hub has no connector to serve"))
                 .raw("</h3><p>")
                 .fill(
-                    k("The message tells the Hermes to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server."),
-                    &[
+                    k("The message tells the {who} to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server."),
+                    &[("who", Arg::Text(who)), 
                         ("name", Arg::Text(name)),
                         ("command", Arg::Code("arauto-hub admin invite")),
                     ],
@@ -428,38 +460,40 @@ fn body(html: &mut Html, screen: &Screen) {
         Screen::Waiting { name, seconds, .. } => {
             html.raw("<h3>")
                 .fill(
-                    k("Waiting for the Hermes {name}"),
-                    &[("name", Arg::Text(name))],
+                    k("Waiting for the {who} {name}"),
+                    &[("who", Arg::Text(who)), ("name", Arg::Text(name))],
                 )
                 .raw("</h3>");
             observed(html, 1, None);
-            hint(
+            hint_w(
                 html,
                 k(
-                    "Each step lights up when the hub actually observes it. If the Hermes asks for approval to run the command, you are the one who approves, in the command channel.",
+                    "Each step lights up when the hub actually observes it. If the {who} asks for approval to run the command, you are the one who approves, in the command channel.",
                 ),
+                &w,
             );
-            hint(
+            hint_w(
                 html,
                 k(
-                    "The message of this invite cannot be shown again. If it did not reach the Hermes, issue another invite: this one then stops working.",
+                    "The message of this invite cannot be shown again. If it did not reach the {who}, issue another invite: this one then stops working.",
                 ),
+                &w,
             );
             if INVITE_VALIDITY_MS / 1_000 - *seconds >= QUIET_S {
                 html.raw("<div class=\"warnings\"><p><b>")
                     .t(k("Nothing has arrived yet"))
                     .raw("</b></p><ul><li>")
-                    .t(k(
-                        "The Hermes may be waiting for your approval to run the command, in the command channel.",
-                    ))
+                    .fill(k(
+                        "The {who} may be waiting for your approval to run the command, in the command channel.",
+                    ), &w)
                     .raw("</li><li>")
-                    .t(k(
-                        "The Hermes may not reach this hub: check that its machine reaches the address of the hub.",
-                    ))
+                    .fill(k(
+                        "The {who} may not reach this hub: check that its machine reaches the address of the hub.",
+                    ), &w)
                     .raw("</li><li>")
-                    .t(k(
-                        "The message may have gone to another chat: it only works in the command channel of this Hermes.",
-                    ))
+                    .fill(k(
+                        "The message may have gone to another chat: it only works in the command channel of this {who}.",
+                    ), &w)
                     .raw("</li></ul></div>");
             }
         }
@@ -493,8 +527,8 @@ fn body(html: &mut Html, screen: &Screen) {
                 .t(k("Said by the device"))
                 .raw("</dt><dd>")
                 .fill(
-                    k("machine \"{host}\" · system \"{os}\" · Hermes \"{version}\" (not verified)"),
-                    &[
+                    k("machine \"{host}\" · system \"{os}\" · {who} \"{version}\" (not verified)"),
+                    &[("who", Arg::Text(who)), 
                         ("host", Arg::Text(&facts.hostname)),
                         ("os", Arg::Text(&facts.os)),
                         ("version", Arg::Text(&facts.hermes)),
@@ -533,20 +567,22 @@ fn body(html: &mut Html, screen: &Screen) {
                     .raw("</span></label><label class=\"option\"><input type=\"radio\" name=\"use\" value=\"not-recognized\"><span>")
                     .t(k("I do not recognize it"))
                     .raw("</span></label>");
-                hint(
+                hint_w(
                     html,
-                    k("If the Hermes was off and there was use, someone used a copy."),
+                    k("If the {who} was off and there was use, someone used a copy."),
+                    &w,
                 );
                 html.raw("</fieldset>");
             }
             html.raw("<div class=\"field\"><label for=\"guide-code\">")
                 .t(k("Verification code"))
                 .raw("</label><input class=\"code\" id=\"guide-code\" name=\"code\" type=\"text\" inputmode=\"numeric\" maxlength=\"7\" placeholder=\"000-000\" spellcheck=\"false\" required autofocus>");
-            hint(
+            hint_w(
                 html,
                 k(
-                    "Type the code the Hermes answered in the command channel. The panel never shows this code.",
+                    "Type the code the {who} answered in the command channel. The panel never shows this code.",
                 ),
+                &w,
             );
             html.raw("</div></form>");
             if let Some(error) = error {
@@ -576,14 +612,14 @@ fn body(html: &mut Html, screen: &Screen) {
                 Ended::Nothing => (
                     k("{name} has no invite and no request waiting"),
                     k(
-                        "The invite expired, was cancelled, or the request was already resolved. If the Hermes answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
+                        "The invite expired, was cancelled, or the request was already resolved. If the {who} answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
                     ),
                 ),
             };
             html.raw("<h3>")
                 .fill(title, &[("name", Arg::Text(name))])
                 .raw("</h3><p>")
-                .t(said)
+                .fill(said, &w)
                 .raw("</p>");
         }
         Screen::Done {
@@ -617,7 +653,7 @@ fn body(html: &mut Html, screen: &Screen) {
                 },
             );
             if !*connected {
-                hint(html, APPROVED_WAITING);
+                hint_w(html, APPROVED_WAITING, &w);
             }
             html.raw("</div>");
         }
@@ -631,7 +667,7 @@ fn body(html: &mut Html, screen: &Screen) {
     }
 }
 
-fn footer(html: &mut Html, screen: &Screen) {
+fn footer(html: &mut Html, screen: &Screen, who: &str) {
     html.raw("<div class=\"modal-foot\">");
     match screen {
         Screen::Name { .. } => {
@@ -648,8 +684,8 @@ fn footer(html: &mut Html, screen: &Screen) {
                 .t(k("Next step"))
                 .raw("</a><span>")
                 .fill(
-                    k("After copying, paste it into the command channel of the Hermes {name}. Nowhere else."),
-                    &[("name", Arg::Text(name))],
+                    k("After copying, paste it into the command channel of the {who} {name}. Nowhere else."),
+                    &[("who", Arg::Text(who)), ("name", Arg::Text(name))],
                 )
                 .raw("</span>");
         }
@@ -714,6 +750,7 @@ fn footer(html: &mut Html, screen: &Screen) {
 /// The page of the Hermes with the guide over it.
 #[must_use]
 pub fn page(frame: &Frame, hermes: &HermesPage, screen: &Screen) -> String {
+    let who = who_of(hermes, screen);
     let mut html = Html::new(frame.lang);
     view::hermes_into(
         &mut html,
@@ -738,8 +775,11 @@ pub fn page(frame: &Frame, hermes: &HermesPage, screen: &Screen) -> String {
         Some((name, true)) => html.fill(k("Reconnect {name}"), &[("name", Arg::Text(name))]),
         Some((name, false)) => html.fill(k("Connect {name}"), &[("name", Arg::Text(name))]),
         // The first window of the first Hermes of the organization says so in its title.
-        None if hermes.rows.is_empty() => html.t(k("Let's connect your first Hermes")),
-        None => html.t(k("Connect Hermes")),
+        None if hermes.rows.is_empty() => html.fill(
+            k("Let's connect your first {who}"),
+            &[("who", Arg::Text(who))],
+        ),
+        None => html.fill(k("Connect {who}"), &[("who", Arg::Text(who))]),
     };
     html.raw("</h2><a class=\"close\" href=\"/\" aria-label=\"")
         .t(k("Close"))
@@ -761,9 +801,9 @@ pub fn page(frame: &Frame, hermes: &HermesPage, screen: &Screen) -> String {
         .raw("</span></li>");
     }
     html.raw("</ol><div class=\"modal-body\">");
-    body(&mut html, screen);
+    body(&mut html, screen, who);
     html.raw("</div>");
-    footer(&mut html, screen);
+    footer(&mut html, screen, who);
     html.raw("</dialog>").raw(view::TAIL);
     html.finish()
 }
@@ -916,6 +956,7 @@ mod tests {
         };
         for screen in [
             Screen::Name {
+                kind: AgentKind::Hermes,
                 typed: hostile(),
                 error: Some("Use only lowercase letters."),
             },
@@ -1057,6 +1098,7 @@ mod tests {
         );
 
         let name = shown(&Screen::Name {
+            kind: AgentKind::Hermes,
             typed: String::new(),
             error: None,
         });
@@ -1072,6 +1114,7 @@ mod tests {
         // With a Hermes in the list the window has the plain title again.
         let listed = HermesPage {
             rows: vec![crate::panel::view::HermesRow {
+                agent: crate::panel::view::AgentInfo::of(AgentKind::Hermes),
                 roles: Vec::new(),
                 order_old: Vec::new(),
                 steps_old: Vec::new(),
@@ -1095,6 +1138,7 @@ mod tests {
             &Frame::default(),
             &listed,
             &Screen::Name {
+                kind: AgentKind::Hermes,
                 typed: String::new(),
                 error: None,
             },

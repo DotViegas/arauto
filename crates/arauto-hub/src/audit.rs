@@ -235,6 +235,28 @@ actions! {
     /// The password of the database role of the hub was replaced by one the hub drew. The
     /// event says when; never the password, nor anything computed from it.
     DatabasePasswordReplaced => "database.password_replaced", true;
+    /// An agent of another platform was approved to sign in to a Hermes line.
+    OauthApproved => "oauth.approved", true;
+    /// The sign-in of an agent of another platform was refused.
+    OauthRefused => "oauth.refused", false;
+    /// The sign-in of an agent of another platform was ended.
+    OauthRevoked => "oauth.revoked", true;
+    /// A refresh credential was used twice: the hub ended the sign-in.
+    OauthRefreshReused => "oauth.refresh_reused", true;
+    /// An agent of another platform subscribed to an event.
+    EventSubscribed => "event.subscribed", false;
+    /// An agent of another platform ended an event subscription.
+    EventUnsubscribed => "event.unsubscribed", false;
+    /// The profile of a Hermes line in the network was changed.
+    ProfileChanged => "profile.changed", false;
+    /// The profile of a Hermes line in the network was deleted.
+    ProfileDeleted => "profile.deleted", false;
+    /// A note was sent from one Hermes line to another.
+    NoteSent => "note.sent", false;
+    /// The approver of a Hermes line was changed.
+    HermesApproverChanged => "hermes.approver_changed", true;
+    /// The panel opened the sign-in of an agent of another platform to a Hermes line.
+    HermesSigninOpened => "hermes.signin_opened", false;
 }
 
 impl fmt::Display for Action {
@@ -260,6 +282,11 @@ pub enum Actor {
     },
     /// The hub itself: a deadline, the restored mode, the purge.
     System,
+    /// An agent of another platform, signed in to a Hermes line.
+    Agent {
+        /// The row of the Hermes line it acts for.
+        hermes_id: Uuid,
+    },
 }
 
 /// The kind of thing an event is about.
@@ -287,6 +314,10 @@ pub enum TargetKind {
     Access,
     /// A level of the org chart.
     OrgLevel,
+    /// The sign-in of an agent of another platform to a Hermes line.
+    OauthGrant,
+    /// The subscription of an agent of another platform to an event.
+    EventSubscription,
 }
 
 impl TargetKind {
@@ -305,6 +336,8 @@ impl TargetKind {
             TargetKind::Number => "number",
             TargetKind::Access => "access",
             TargetKind::OrgLevel => "org_level",
+            TargetKind::OauthGrant => "oauth_grant",
+            TargetKind::EventSubscription => "event_subscription",
         }
     }
 }
@@ -546,17 +579,23 @@ pub async fn record<'e>(
     Ok(insert(executor, at, event).await?)
 }
 
+/// The columns `actor_kind`, `actor_id` and `actor_note` of an actor.
+fn actor_columns(actor: &Actor) -> (&'static str, Option<Uuid>, Option<&str>) {
+    match actor {
+        Actor::Admin { id, os_user } => ("admin", Some(*id), Some(os_user.as_str())),
+        Actor::Device { id } => ("device", Some(*id), None),
+        Actor::System => ("system", None, None),
+        Actor::Agent { hermes_id } => ("agent", Some(*hermes_id), None),
+    }
+}
+
 /// The one INSERT of the audit. The number comes from the only sequence of the schema.
 pub(crate) async fn insert<'e>(
     executor: impl PgExecutor<'e>,
     at: i64,
     event: &Event,
 ) -> Result<i64, sqlx::Error> {
-    let (actor_kind, actor_id, actor_note) = match &event.actor {
-        Actor::Admin { id, os_user } => ("admin", Some(*id), Some(os_user.as_str())),
-        Actor::Device { id } => ("device", Some(*id), None),
-        Actor::System => ("system", None, None),
-    };
+    let (actor_kind, actor_id, actor_note) = actor_columns(&event.actor);
     sqlx::query_scalar(
         "INSERT INTO audit (organization_id, at, actor_kind, actor_id, actor_note, action, \
                             target_kind, target_id, address, result, code, security, details) \
@@ -718,6 +757,11 @@ mod tests {
             "panel.passkey_registered",
             // Who can open the database is who can do anything.
             "database.password_replaced",
+            // Who may act for a Hermes line through another platform, and who approves it.
+            "oauth.approved",
+            "oauth.revoked",
+            "oauth.refresh_reused",
+            "hermes.approver_changed",
             // The keys of the official engine, where Meta delivers its events, and which
             // account's events reach the app: who speaks for the numbers of Meta.
             "meta.access_key_changed",
@@ -756,11 +800,50 @@ mod tests {
     #[test]
     fn the_stored_texts_are_the_ones_the_schema_accepts() {
         const MIGRATION: &str = include_str!("../migrations/0001_core.sql");
-        assert!(MIGRATION.contains("CHECK (actor_kind IN ('admin', 'device', 'system'))"));
+        const NETWORK: &str = include_str!("../migrations/0032_agents_network.sql");
+        assert!(NETWORK.contains("CHECK (actor_kind IN ('admin', 'device', 'system', 'agent'))"));
         assert!(MIGRATION.contains("CHECK (result IN ('ok', 'denied', 'error'))"));
         assert_eq!(Outcome::Ok.as_str(), "ok");
         assert_eq!(Outcome::Denied.as_str(), "denied");
         assert_eq!(Outcome::Error.as_str(), "error");
+    }
+
+    #[test]
+    fn the_agent_actor_is_stored_as_agent_with_its_hermes() {
+        let hermes = Uuid::from_u128(9);
+        assert_eq!(
+            actor_columns(&Actor::Agent { hermes_id: hermes }),
+            ("agent", Some(hermes), None)
+        );
+        assert_eq!(actor_columns(&Actor::System), ("system", None, None));
+    }
+
+    #[test]
+    fn the_agent_network_catalog_has_its_texts_and_targets() {
+        let new = [
+            (Action::OauthApproved, "oauth.approved", true),
+            (Action::OauthRefused, "oauth.refused", false),
+            (Action::OauthRevoked, "oauth.revoked", true),
+            (Action::OauthRefreshReused, "oauth.refresh_reused", true),
+            (Action::EventSubscribed, "event.subscribed", false),
+            (Action::EventUnsubscribed, "event.unsubscribed", false),
+            (Action::ProfileChanged, "profile.changed", false),
+            (Action::ProfileDeleted, "profile.deleted", false),
+            (Action::NoteSent, "note.sent", false),
+            (
+                Action::HermesApproverChanged,
+                "hermes.approver_changed",
+                true,
+            ),
+            (Action::HermesSigninOpened, "hermes.signin_opened", false),
+        ];
+        for (action, text, security) in new {
+            assert!(Action::ALL.contains(&action), "{text}");
+            assert_eq!(action.as_str(), text);
+            assert_eq!(action.is_security(), security, "{text}");
+        }
+        assert_eq!(TargetKind::OauthGrant.as_str(), "oauth_grant");
+        assert_eq!(TargetKind::EventSubscription.as_str(), "event_subscription");
     }
 
     #[test]

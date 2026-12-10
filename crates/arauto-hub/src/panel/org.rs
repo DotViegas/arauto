@@ -9,8 +9,9 @@
 //!
 //! **Proposal, not run in a real browser.** The page is written by the hub; the map is drawn by
 //! the script `org.js` from the state the page carries. What the map shows is for the admin:
-//! no Hermes is told about levels, roles or the kind of an arrow, and a note is still data,
-//! never an order. A read of this page writes nothing; a publish is a form of the panel with
+//! an agent is told only where a sender sits (above, same level or below) and only on a note
+//! marked as an instruction; any other note is data. A read of this page writes nothing; a
+//! publish is a form of the panel with
 //! the same session and `Origin` rules as every other.
 
 use axum::body::Body;
@@ -43,7 +44,7 @@ const FAILED: &str = k("Something failed in the hub. Nothing was published. See 
 const RESTORED: &str = k(
     "The database came back from an older backup and the hub has not handled it yet. Nothing was written. Restart the hub.",
 );
-const NO_HERMES: &str = k("No Hermes yet. Connect the first one in the Hermes tab.");
+const NO_HERMES: &str = k("No agent yet. Connect the first one in the AI agents tab.");
 const NO_SCRIPT: &str = k(
     "Editing the org chart needs the script of the panel. Without it, this is the org chart as it is published.",
 );
@@ -51,7 +52,7 @@ const HINT: &str = k(
     "Drag a Hermes to change its level. Pull the purple dot of a card to another card to create a link. Click an arrow or a card to adjust it.",
 );
 const STAGE_B: &str = k(
-    "The levels and the roles are only shown here: no Hermes is told them. A note is data, except on an instruction arrow with the follow mark: then the notice tells the lower Hermes to follow those new messages of the higher one, in that run, below its operator's instructions. Only a link lets one Hermes send a note to another.",
+    "The levels and the roles are shown here. The hub tells an agent only where each other agent sits: above, at the same level or below. When a note comes marked as an instruction, its notice says so too. A note without that mark is data. Only a link lets one agent send a note to another.",
 );
 const LEGEND: [&str; 3] = [
     k("From a higher level to a lower one: instruction"),
@@ -107,19 +108,6 @@ const SAY: &[(&str, &str)] = &[
     (
         "wake-hint",
         k("With this mark, a note on this link wakes {name}, within the notice limits."),
-    ),
-    ("follows-name", k("{to} follows the instructions of {from}")),
-    (
-        "follow-hint",
-        k(
-            "With this mark, the notice of a note tells {to} to do what {from} asks in that run, without waiting for its operator, unless its operator forbids it. Only on an instruction arrow, only with the wake mark; {to} needs the link back to report. It is a sentence to an AI, not a control.",
-        ),
-    ),
-    (
-        "follow-warning",
-        k(
-            "A Hermes that follows another does what it asks without waiting for its operator. Whoever misleads the higher Hermes, through WhatsApp or a note, reaches the lower one too, whoever controls the hub can write as any Hermes, and whoever holds a panel session can set these marks. A connector of an older version keeps treating these notes as data.",
-        ),
     ),
     ("way-back-create", k("Create the way back")),
     ("way-back-remove", k("Remove the way back")),
@@ -177,14 +165,6 @@ const SAY: &[(&str, &str)] = &[
         k("Link {from} → {to}: no longer wakes {to}"),
     ),
     ("change-link-removed", k("Link removed: {from} → {to}")),
-    (
-        "change-follow-on",
-        k("Link {from} → {to}: {to} now follows the instructions of {from}"),
-    ),
-    (
-        "change-follow-off",
-        k("Link {from} → {to}: {to} no longer follows the instructions of {from}"),
-    ),
     (
         "change-level",
         k("{name} changes level: {before} → {after}"),
@@ -377,7 +357,6 @@ fn state_json(page: &OrgPage, lang: Lang) -> String {
                 "from": link.from.as_str(),
                 "to": link.to.as_str(),
                 "wake": link.wake,
-                "follow": link.follow,
             })
         })
         .collect();
@@ -407,9 +386,6 @@ fn rule(html: &mut Html, invalid: OrgInvalid) {
             "A link joins two different Hermes, once in each direction.",
         )),
         OrgInvalid::TooLarge => html.t(k("The draft is too large to publish.")),
-        OrgInvalid::Follow => html.t(k(
-            "A follow mark goes only from a higher level to a lower one, on a link that wakes.",
-        )),
     };
 }
 
@@ -912,7 +888,7 @@ mod tests {
     }
 
     #[test]
-    fn the_state_of_the_page_and_the_echo_carry_the_follow_mark() {
+    fn the_state_of_the_page_and_the_echo_carry_no_follow_mark() {
         let mut page = page_with("");
         let (ana, bia) = (
             HermesName::parse("ana").unwrap(),
@@ -924,18 +900,14 @@ mod tests {
             to_id: Uuid::from_u128(2),
             to: bia,
             wake: true,
-            follow: true,
         }];
         let state: serde_json::Value =
             serde_json::from_str(&state_json(&page, Frame::default().lang)).unwrap();
-        assert_eq!(state["links"][0]["follow"], true);
-        page.chart.links[0].follow = false;
-        let state: serde_json::Value =
-            serde_json::from_str(&state_json(&page, Frame::default().lang)).unwrap();
-        assert_eq!(state["links"][0]["follow"], false);
+        assert_eq!(state["links"][0]["wake"], true);
+        assert!(state["links"][0].get("follow").is_none());
 
-        // The echo of a refused draft: the mark comes back, and an old script that sends no mark
-        // reads as off.
+        // The echo of a refused draft: an old script may still send the mark; it is ignored and
+        // never comes back.
         let draft = |link: serde_json::Value| {
             Draft::parse(
                 &serde_json::json!({
@@ -955,9 +927,9 @@ mod tests {
         };
         let on =
             draft(serde_json::json!({ "from": "ana", "to": "bia", "wake": true, "follow": true }));
-        assert_eq!(echoed(&on)["links"][0]["follow"], true);
         let absent = draft(serde_json::json!({ "from": "ana", "to": "bia", "wake": true }));
-        assert_eq!(echoed(&absent)["links"][0]["follow"], false);
+        assert_eq!(echoed(&on), echoed(&absent));
+        assert!(echoed(&on)["links"][0].get("follow").is_none());
     }
 
     #[test]
@@ -983,15 +955,17 @@ mod tests {
         assert!(html.contains("<div id=\"org\" class=\"frame org\" hidden "));
         assert_eq!(html.matches("<table class=\"list\">").count(), 3);
         // The stage-A sentence is always there.
-        assert!(html.contains("only shown here"));
-        assert!(html.contains("with the follow mark"));
+        assert!(html.contains("The levels and the roles are shown here."));
+        assert!(html.contains("only where each other agent sits"));
+        assert!(html.contains("When a note comes marked as an instruction"));
+        assert!(!html.contains("follow mark"));
         // Nobody on the chart: the empty state, and no editor.
         let empty = OrgPage {
             chart: Chart::default(),
             cards: vec![],
         };
         let html = write(&Frame::default(), &empty, Said::Nothing, None);
-        assert!(html.contains("No Hermes yet. Connect the first one in the Hermes tab."));
+        assert!(html.contains("No agent yet. Connect the first one in the AI agents tab."));
         assert!(!html.contains("id=\"org\""));
     }
 

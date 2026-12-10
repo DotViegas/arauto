@@ -733,13 +733,13 @@ async fn the_connect_guide_says_it_is_the_first_hermes_while_the_list_is_empty()
     let fixture = hub().await;
     let browser = Browser::of(&fixture);
     let cookie = browser.signed_in(&fixture).await;
-    let page = get_page(browser, "/hermes/connect", Some(&cookie)).await;
+    let page = get_page(browser, "/hermes/connect?kind=hermes", Some(&cookie)).await;
     assert!(page.contains("Let&#39;s connect your first Hermes"));
     assert!(page.contains("How it works:"));
     assert!(page.contains("You give the Hermes a name here."));
     assert!(page.contains("verification code of 6 digits"));
     fixture.hermes().await;
-    let page = get_page(browser, "/hermes/connect", Some(&cookie)).await;
+    let page = get_page(browser, "/hermes/connect?kind=hermes", Some(&cookie)).await;
     assert!(!page.contains("connect your first Hermes"));
     assert!(page.contains("How it works:"));
 }

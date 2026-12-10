@@ -19,6 +19,7 @@
 //! is discarded. No switch of the recipient is consulted (decisions 0045 and 0049).
 
 use arauto_protocol::errors::RetryAfter;
+use arauto_protocol::instruction::{AgentKind, Outcome, Position, position_of};
 use arauto_protocol::limits::{
     DAY_MS, HOUR_MS, MINUTE_MS, NOTICE_COUNT_MAX, PEER_BYTES_PER_SENDER_PER_DAY,
     PEER_MESSAGES_PER_LINK_PER_HOUR, PEER_MESSAGES_PER_SENDER_PER_DAY,
@@ -32,7 +33,7 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{Admin, RepoError, notify_hub};
-use crate::audit::{self, Action, Details, Event, SecurityWrite, TargetKind};
+use crate::audit::{self, Action, Actor, Details, Event, SecurityWrite, TargetKind};
 use crate::db::ResolvedOrg;
 use crate::mark::Mark;
 use crate::vault::{OrganizationKey, PeerMessageIds};
@@ -64,8 +65,6 @@ pub struct LinkLine {
     pub to: HermesName,
     /// Whether a message of `from` wakes `to`.
     pub wake: bool,
-    /// Whether `to` follows the instructions of `from` (decision 0050).
-    pub follow: bool,
     /// When it last changed, in milliseconds of the hub.
     pub changed_at: i64,
 }
@@ -86,9 +85,6 @@ pub enum LinkSet {
     Created,
     /// The link was there with the other wake mark.
     Changed,
-    /// The link was there with the follow mark, and the write took the mark away (the wake mark
-    /// may have changed too). Only the admin command can end so: it cannot set the mark.
-    FollowRemoved,
     /// It already was as asked: nothing was written.
     Unchanged,
     /// One end names no Hermes.
@@ -146,9 +142,7 @@ fn link_details(from: &HermesName, from_id: Uuid, to: &HermesName, to_id: Uuid) 
         .id("to_id", to_id)
 }
 
-/// Creates the link from `from` to `to`, or sets its wake mark. The command cannot set the
-/// follow mark (decision 0050): on a link that has it, the mark is taken away
-/// ([`LinkSet::FollowRemoved`]).
+/// Creates the link from `from` to `to`, or sets its wake mark.
 ///
 /// # Errors
 /// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
@@ -180,7 +174,7 @@ pub async fn link_set(
         admin,
         (from, from_id),
         (to, to_id),
-        (wake, false),
+        wake,
         now,
     )
     .await?;
@@ -195,9 +189,7 @@ pub async fn link_set(
 /// The body of [`link_set`], for a caller that already holds the write and has locked the two
 /// Hermes, in the order of their identifiers: the admin command, and the publish of the org
 /// chart, which applies its links through this same code. It writes nothing when the link
-/// already is as asked ([`LinkSet::Unchanged`]). `marks` is the wake mark and the follow mark
-/// wanted. This code reads no org table: whether the follow mark may be set is checked by the
-/// publish of the org chart, the only caller that sets it.
+/// already is as asked ([`LinkSet::Unchanged`]). `wake` is the wake mark wanted.
 ///
 /// # Errors
 /// [`RepoError::Database`] when the database refuses.
@@ -207,13 +199,12 @@ pub(crate) async fn set_locked(
     admin: &Admin,
     from: (&HermesName, Uuid),
     to: (&HermesName, Uuid),
-    marks: (bool, bool),
+    wake: bool,
     now: i64,
 ) -> Result<LinkSet, RepoError> {
     let ((from, from_id), (to, to_id)) = (from, to);
-    let (wake, follow) = marks;
-    let before: Option<(bool, bool)> = sqlx::query_as(
-        "SELECT wake, follow FROM peer_link \
+    let before: Option<bool> = sqlx::query_scalar(
+        "SELECT wake FROM peer_link \
          WHERE organization_id = $1 AND from_hermes_id = $2 AND to_hermes_id = $3 FOR UPDATE",
     )
     .bind(organization.id())
@@ -221,49 +212,37 @@ pub(crate) async fn set_locked(
     .bind(to_id)
     .fetch_optional(write.connection())
     .await?;
-    let details = link_details(from, from_id, to, to_id)
-        .flag("wake", wake)
-        .flag("follow", follow);
+    let details = link_details(from, from_id, to, to_id).flag("wake", wake);
     let (action, details, outcome) = match before {
-        Some(old) if old == (wake, follow) => return Ok(LinkSet::Unchanged),
-        Some((old_wake, old_follow)) => {
+        Some(old) if old == wake => return Ok(LinkSet::Unchanged),
+        Some(old_wake) => {
             sqlx::query(
-                "UPDATE peer_link SET wake = $4, follow = $5, changed_at = $6 \
+                "UPDATE peer_link SET wake = $4, changed_at = $5 \
                  WHERE organization_id = $1 AND from_hermes_id = $2 AND to_hermes_id = $3",
             )
             .bind(organization.id())
             .bind(from_id)
             .bind(to_id)
             .bind(wake)
-            .bind(follow)
             .bind(now)
             .execute(write.connection())
             .await?;
             (
                 Action::PeerLinkChanged,
-                details
-                    .flag("wake_before", old_wake)
-                    .flag("follow_before", old_follow),
-                // A write that takes the mark away is the command's (the publish with the mark
-                // off reports the removal from the diff it computed).
-                if old_follow && !follow {
-                    LinkSet::FollowRemoved
-                } else {
-                    LinkSet::Changed
-                },
+                details.flag("wake_before", old_wake),
+                LinkSet::Changed,
             )
         }
         None => {
             sqlx::query(
                 "INSERT INTO peer_link (organization_id, from_hermes_id, to_hermes_id, wake, \
-                                        follow, created_by, created_at, changed_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)",
+                                        created_by, created_at, changed_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $6)",
             )
             .bind(organization.id())
             .bind(from_id)
             .bind(to_id)
             .bind(wake)
-            .bind(follow)
             .bind(admin.id)
             .bind(now)
             .execute(write.connection())
@@ -396,8 +375,8 @@ async fn discard_notices(
 /// # Errors
 /// [`RepoError::Database`] when the database refuses.
 pub async fn links(pool: &PgPool, organization: ResolvedOrg) -> Result<Vec<LinkLine>, RepoError> {
-    let rows: Vec<(String, String, bool, bool, i64)> = sqlx::query_as(
-        "SELECT f.name, t.name, l.wake, l.follow, l.changed_at \
+    let rows: Vec<(String, String, bool, i64)> = sqlx::query_as(
+        "SELECT f.name, t.name, l.wake, l.changed_at \
          FROM peer_link l \
          JOIN hermes f ON f.id = l.from_hermes_id \
          JOIN hermes t ON t.id = l.to_hermes_id \
@@ -408,12 +387,11 @@ pub async fn links(pool: &PgPool, organization: ResolvedOrg) -> Result<Vec<LinkL
     .fetch_all(pool)
     .await?;
     rows.into_iter()
-        .map(|(from, to, wake, follow, changed_at)| {
+        .map(|(from, to, wake, changed_at)| {
             Ok(LinkLine {
                 from: name_of(&from)?,
                 to: name_of(&to)?,
                 wake,
-                follow,
                 changed_at,
             })
         })
@@ -486,6 +464,17 @@ pub struct NewMessage<'a> {
     pub text: &'a MessageText,
 }
 
+/// What a note says besides its text (decisions 0064 to 0066).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Note {
+    /// The note asks the receiver to do something.
+    pub instruction: bool,
+    /// The outcome of the request this note answers.
+    pub outcome: Option<Outcome>,
+    /// The note this one answers. Never a reason to refuse: an unmatched one is only said.
+    pub caused_by: Option<Uuid>,
+}
+
 /// The ceiling a message stopped at (`docs/13-conversa-entre-hermes.md`, section 6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ceiling {
@@ -516,7 +505,7 @@ impl Ceiling {
 }
 
 /// What [`send`] did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Sent {
     /// The message is kept.
     Done {
@@ -528,6 +517,17 @@ pub enum Sent {
         to: Uuid,
         /// A notice was created or grew: the session of the recipient has something to send.
         noticed: bool,
+        /// The name of the recipient.
+        to_name: HermesName,
+        /// The kind of the recipient.
+        to_kind: AgentKind,
+        /// Where the recipient is relative to the sender, in the published org chart.
+        position: Position,
+        /// The sender has a place in the org chart.
+        placed: bool,
+        /// `Some` when `caused_by` was given: whether it matched a note received or a
+        /// WhatsApp notice of the sender.
+        caused_by_linked: Option<bool>,
     },
     /// No peer of that name the sender has a link to: the same answer as a name that does not
     /// exist (AR-707).
@@ -655,22 +655,86 @@ enum NoticePlan {
     New,
 }
 
-/// Decides the notice of a message of `from` to `to`, whose link has the wake mark.
+/// The place of a Hermes in the PUBLISHED org chart: the position of its level, `None` when it
+/// has no row there. The chart is only written by the publish, so no draft is read here.
+async fn level_of(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    hermes: Uuid,
+) -> Result<Option<u8>, RepoError> {
+    let level: Option<i32> = sqlx::query_scalar(
+        "SELECT l.position FROM org_member m \
+         JOIN org_level l ON l.organization_id = m.organization_id AND l.id = m.level_id \
+         WHERE m.organization_id = $1 AND m.hermes_id = $2",
+    )
+    .bind(organization.id())
+    .bind(hermes)
+    .fetch_optional(connection)
+    .await?;
+    Ok(level.and_then(|position| u8::try_from(position).ok()))
+}
+
+fn level_number(position: Option<i32>) -> Option<u8> {
+    position.and_then(|position| u8::try_from(position).ok())
+}
+
+/// The place of a Hermes in the published org chart.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn level(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    hermes: Uuid,
+) -> Result<Option<u8>, RepoError> {
+    let mut connection = pool.acquire().await?;
+    level_of(&mut connection, organization, hermes).await
+}
+
+/// The kind of a line.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses; [`RepoError::Inconsistent`] when the
+/// line does not exist or its kind is unknown.
+pub async fn kind_of(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    hermes: Uuid,
+) -> Result<AgentKind, RepoError> {
+    let kind: Option<String> =
+        sqlx::query_scalar("SELECT kind FROM hermes WHERE organization_id = $1 AND id = $2")
+            .bind(organization.id())
+            .bind(hermes)
+            .fetch_optional(pool)
+            .await?;
+    kind.as_deref()
+        .and_then(AgentKind::parse)
+        .ok_or(RepoError::Inconsistent("the kind of a Hermes"))
+}
+
+/// Decides the notice of a message of `from` to `to`, whose link has the wake mark. A line of
+/// another platform is reachable while it has an active sign-in; a Hermes or OpenClaw, while it
+/// has an active device.
 async fn plan_notice(
     connection: &mut PgConnection,
     organization: ResolvedOrg,
     from: Uuid,
-    to: Uuid,
+    to: (Uuid, AgentKind),
     now: i64,
 ) -> Result<NoticePlan, RepoError> {
-    let active: bool = sqlx::query_scalar(
+    let (to, to_kind) = to;
+    let reachable = if to_kind.is_oauth() {
+        "SELECT EXISTS (SELECT 1 FROM oauth_grant \
+                        WHERE organization_id = $1 AND hermes_id = $2 AND state = 'active')"
+    } else {
         "SELECT EXISTS (SELECT 1 FROM device \
-                        WHERE organization_id = $1 AND hermes_id = $2 AND state = 'active')",
-    )
-    .bind(organization.id())
-    .bind(to)
-    .fetch_one(&mut *connection)
-    .await?;
+                        WHERE organization_id = $1 AND hermes_id = $2 AND state = 'active')"
+    };
+    let active: bool = sqlx::query_scalar(reachable)
+        .bind(organization.id())
+        .bind(to)
+        .fetch_one(&mut *connection)
+        .await?;
     if !active {
         return Ok(NoticePlan::None);
     }
@@ -712,17 +776,22 @@ async fn write_notice(
     organization: ResolvedOrg,
     from: Uuid,
     to: Uuid,
-    plan: NoticePlan,
+    (plan, thread, instruction): (NoticePlan, Uuid, bool),
     now: i64,
 ) -> Result<(), RepoError> {
     match plan {
         NoticePlan::None => {}
         NoticePlan::Grow(id) => {
-            sqlx::query("UPDATE notice SET count = LEAST(count + 1, $2) WHERE id = $1")
-                .bind(id)
-                .bind(i32::from(NOTICE_COUNT_MAX))
-                .execute(connection)
-                .await?;
+            sqlx::query(
+                "UPDATE notice SET count = LEAST(count + 1, $2), instruction = instruction OR $3, \
+                        thread_id = $4, event_done = '{}' WHERE id = $1",
+            )
+            .bind(id)
+            .bind(i32::from(NOTICE_COUNT_MAX))
+            .bind(instruction)
+            .bind(thread)
+            .execute(connection)
+            .await?;
         }
         NoticePlan::New => {
             // The queue of a Hermes holds 1,000: past it, the oldest expires.
@@ -741,8 +810,9 @@ async fn write_notice(
             .await?;
             sqlx::query(
                 "INSERT INTO notice (id, organization_id, hermes_id, kind, from_hermes_id, \
-                                     count, state, not_before, created_at, expires_at) \
-                 VALUES ($1, $2, $3, 'peer', $4, 1, 'pending', $5, $5, $6)",
+                                     count, state, not_before, created_at, expires_at, \
+                                     instruction, thread_id) \
+                 VALUES ($1, $2, $3, 'peer', $4, 1, 'pending', $5, $5, $6, $7, $8)",
             )
             .bind(Uuid::new_v4())
             .bind(organization.id())
@@ -750,6 +820,8 @@ async fn write_notice(
             .bind(from)
             .bind(now)
             .bind(now.saturating_add(NOTICE_LIFE_MS))
+            .bind(instruction)
+            .bind(thread)
             .execute(connection)
             .await?;
         }
@@ -757,16 +829,47 @@ async fn write_notice(
     Ok(())
 }
 
-/// Keeps a message of one Hermes for another, and its notice when one fits.
+/// Keeps a message that is no instruction and answers nothing, and its notice when one fits.
+/// The audit says the hub did it. The tools use [`send_note`].
 ///
 /// # Errors
-/// [`RepoError::Database`] when the database refuses; [`RepoError::Vault`] when the text
-/// cannot be encrypted.
+/// As [`send_note`].
 pub async fn send(
     pool: &PgPool,
     organization: ResolvedOrg,
     key: &OrganizationKey,
     new: NewMessage<'_>,
+    now: i64,
+) -> Result<Sent, RepoError> {
+    send_note(
+        pool,
+        organization,
+        key,
+        new,
+        Note::default(),
+        &Actor::System,
+        now,
+    )
+    .await
+}
+
+/// Keeps a message of one Hermes for another, and its notice when one fits. The audit event
+/// `note.sent` is written in the same transaction, by `actor`.
+///
+/// The note is never refused for its `caused_by`: it is linked when the sender received that
+/// note, or has a WhatsApp notice of that id that was sent or confirmed; else the audit says
+/// `caused_by_unmatched`.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses; [`RepoError::Vault`] when the text
+/// cannot be encrypted.
+pub async fn send_note(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    key: &OrganizationKey,
+    new: NewMessage<'_>,
+    note: Note,
+    actor: &Actor,
     now: i64,
 ) -> Result<Sent, RepoError> {
     let mut tx = pool.begin().await?;
@@ -804,8 +907,8 @@ pub async fn send(
         return Ok(Sent::NoPeer);
     };
     // The two Hermes, locked in order: nothing else writes about this pair meanwhile.
-    let locked: Vec<(Uuid, String, Option<i64>)> = sqlx::query_as(
-        "SELECT id, name, deleted_at FROM hermes \
+    let locked: Vec<(Uuid, String, Option<i64>, String)> = sqlx::query_as(
+        "SELECT id, name, deleted_at, kind FROM hermes \
          WHERE organization_id = $1 AND id = ANY($2) ORDER BY id FOR NO KEY UPDATE",
     )
     .bind(organization.id())
@@ -821,9 +924,11 @@ pub async fn send(
     } else {
         Sent::NoPeer
     };
-    let Some((_, other_name, None)) = other_row else {
+    let Some((_, other_name, None, other_kind)) = other_row else {
         return Ok(missing);
     };
+    let other_kind =
+        AgentKind::parse(other_kind).ok_or(RepoError::Inconsistent("the kind of a Hermes"))?;
     if !sender_there {
         return Ok(missing);
     }
@@ -863,7 +968,7 @@ pub async fn send(
         });
     }
     let plan = if wake {
-        plan_notice(&mut tx, organization, new.from, other, now).await?
+        plan_notice(&mut tx, organization, new.from, (other, other_kind), now).await?
     } else {
         NoticePlan::None
     };
@@ -917,8 +1022,9 @@ pub async fn send(
     )?;
     sqlx::query(
         "INSERT INTO peer_message (id, organization_id, thread_id, from_hermes_id, \
-                                   to_hermes_id, sent_at, size, nonce, text_enc, woke, purge_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+                                   to_hermes_id, sent_at, size, nonce, text_enc, woke, purge_at, \
+                                   instruction, outcome) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
     )
     .bind(message)
     .bind(organization.id())
@@ -931,16 +1037,86 @@ pub async fn send(
     .bind(sealed.text_enc.as_slice())
     .bind(plan == NoticePlan::New)
     .bind(now.saturating_add(days.saturating_mul(DAY_MS)))
+    .bind(note.instruction)
+    .bind(note.outcome.map(Outcome::as_str))
     .execute(&mut *tx)
     .await?;
-    write_notice(&mut tx, organization, new.from, other, plan, now).await?;
+    write_notice(
+        &mut tx,
+        organization,
+        new.from,
+        other,
+        (plan, thread, note.instruction),
+        now,
+    )
+    .await?;
+    // Where the sender is relative to the receiver, in the published chart, at this moment.
+    let from_level = level_of(&mut tx, organization, new.from).await?;
+    let to_level = level_of(&mut tx, organization, other).await?;
+    let caused_by_linked = match note.caused_by {
+        Some(caused_by) => {
+            Some(caused_by_is_linked(&mut tx, organization, new.from, caused_by).await?)
+        }
+        None => None,
+    };
+    let mut details = Details::new()
+        .id("note_id", message)
+        .id("thread_id", thread)
+        .id("from_hermes_id", new.from)
+        .id("to_hermes_id", other)
+        .flag("instruction", note.instruction)
+        .word("position", position_of(from_level, to_level).as_str());
+    if let Some(outcome) = note.outcome {
+        details = details.word("outcome", outcome.as_str());
+    }
+    match (note.caused_by, caused_by_linked) {
+        (Some(caused_by), Some(true)) => details = details.id("caused_by", caused_by),
+        (Some(_), _) => details = details.flag("caused_by_unmatched", true),
+        (None, _) => {}
+    }
+    audit::record(
+        &mut *tx,
+        now,
+        &Event::new(Action::NoteSent, actor.clone())
+            .in_organization(organization)
+            .about(TargetKind::Hermes, other)
+            .with(details),
+    )
+    .await?;
     tx.commit().await?;
     Ok(Sent::Done {
         thread,
         message,
         to: other,
         noticed: plan != NoticePlan::None,
+        to_name: name_of(other_name)?,
+        to_kind: other_kind,
+        position: position_of(to_level, from_level),
+        placed: from_level.is_some(),
+        caused_by_linked,
     })
+}
+
+/// Whether the note or notice `caused_by` is one the `sender` can answer: a note it received,
+/// or a WhatsApp notice for it that was sent or confirmed.
+async fn caused_by_is_linked(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    sender: Uuid,
+    caused_by: Uuid,
+) -> Result<bool, RepoError> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM peer_message \
+                        WHERE id = $2 AND organization_id = $1 AND to_hermes_id = $3) \
+             OR EXISTS (SELECT 1 FROM notice \
+                        WHERE id = $2 AND organization_id = $1 AND hermes_id = $3 \
+                          AND kind = 'whatsapp' AND state IN ('sent', 'confirmed'))",
+    )
+    .bind(organization.id())
+    .bind(caused_by)
+    .bind(sender)
+    .fetch_one(connection)
+    .await?)
 }
 
 // ---------------------------------------------------------------------------- reading
@@ -956,6 +1132,10 @@ pub struct ThreadLine {
     pub last_message_at: i64,
     /// The messages for the reader it has not read and may read now.
     pub unread: i64,
+    /// The kind of the other participant.
+    pub kind: AgentKind,
+    /// Where the other participant is relative to the reader, in the published org chart.
+    pub position: Position,
 }
 
 /// A page of threads.
@@ -965,6 +1145,8 @@ pub struct Threads {
     pub threads: Vec<ThreadLine>,
     /// There are older ones.
     pub more: bool,
+    /// The reader has a place in the org chart.
+    pub placed: bool,
 }
 
 /// The threads of `hermes` whose two participants still have a link, in either direction.
@@ -983,7 +1165,11 @@ pub async fn threads(
                 (SELECT count(*) FROM peer_message m \
                  WHERE m.thread_id = t.id AND m.to_hermes_id = $2 AND m.read_at IS NULL \
                    AND EXISTS (SELECT 1 FROM peer_link l \
-                               WHERE l.from_hermes_id = o.id AND l.to_hermes_id = $2)) \
+                               WHERE l.from_hermes_id = o.id AND l.to_hermes_id = $2)), \
+                o.kind, \
+                (SELECT v.position FROM org_member g \
+                 JOIN org_level v ON v.organization_id = g.organization_id AND v.id = g.level_id \
+                 WHERE g.organization_id = t.organization_id AND g.hermes_id = o.id) \
          FROM peer_thread t \
          JOIN hermes o ON o.id = CASE WHEN t.hermes_a = $2 THEN t.hermes_b ELSE t.hermes_a END \
          WHERE t.organization_id = $1 AND (t.hermes_a = $2 OR t.hermes_b = $2) \
@@ -994,7 +1180,7 @@ pub async fn threads(
     let cursor: Option<(i64, Uuid)> = match before {
         None => None,
         Some(before) => {
-            let row: Option<(Uuid, String, i64, i64)> =
+            let row: Option<(Uuid, String, i64, i64, String, Option<i32>)> =
                 sqlx::query_as(sqlx::AssertSqlSafe(format!("{VISIBLE} AND t.id = $3")))
                     .bind(organization.id())
                     .bind(hermes)
@@ -1002,37 +1188,46 @@ pub async fn threads(
                     .fetch_optional(pool)
                     .await?;
             match row {
-                Some((id, _, at, _)) => Some((at, id)),
+                Some((id, _, at, ..)) => Some((at, id)),
                 None => return Ok(None),
             }
         }
     };
     let take = i64::from(limit).saturating_add(1);
-    let rows: Vec<(Uuid, String, i64, i64)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "{VISIBLE} AND ($3::BIGINT IS NULL OR (t.last_message_at, t.id) < ($3, $4)) \
+    let rows: Vec<(Uuid, String, i64, i64, String, Option<i32>)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "{VISIBLE} AND ($3::BIGINT IS NULL OR (t.last_message_at, t.id) < ($3, $4)) \
          ORDER BY t.last_message_at DESC, t.id DESC LIMIT $5"
-    )))
-    .bind(organization.id())
-    .bind(hermes)
-    .bind(cursor.map(|(at, _)| at))
-    .bind(cursor.map(|(_, id)| id))
-    .bind(take)
-    .fetch_all(pool)
-    .await?;
+        )))
+        .bind(organization.id())
+        .bind(hermes)
+        .bind(cursor.map(|(at, _)| at))
+        .bind(cursor.map(|(_, id)| id))
+        .bind(take)
+        .fetch_all(pool)
+        .await?;
     let more = rows.len() > limit as usize;
+    let mine = level(pool, organization, hermes).await?;
     let threads = rows
         .into_iter()
         .take(limit as usize)
-        .map(|(id, peer, last_message_at, unread)| {
+        .map(|(id, peer, last_message_at, unread, kind, level)| {
             Ok(ThreadLine {
                 id,
                 peer: name_of(&peer)?,
                 last_message_at,
                 unread,
+                kind: AgentKind::parse(&kind)
+                    .ok_or(RepoError::Inconsistent("the kind of a Hermes"))?,
+                position: position_of(level.and_then(|p| u8::try_from(p).ok()), mine),
             })
         })
         .collect::<Result<Vec<_>, RepoError>>()?;
-    Ok(Some(Threads { threads, more }))
+    Ok(Some(Threads {
+        threads,
+        more,
+        placed: mine.is_some(),
+    }))
 }
 
 /// What to read of a thread.
@@ -1048,6 +1243,9 @@ pub struct ReadRequest {
     pub before: Option<Uuid>,
     /// Only the messages after this one.
     pub after: Option<Uuid>,
+    /// The reader is an agent of another platform: it has no notice queue to drain, so the
+    /// read also ends the notices of the notes it read, and says who it may ask for approval.
+    pub platform: bool,
 }
 
 /// One message of a thread, open.
@@ -1061,6 +1259,10 @@ pub struct ReadMessage {
     pub sent_at: i64,
     /// Its text.
     pub text: MessageText,
+    /// The message asks the receiver to do something.
+    pub instruction: bool,
+    /// The outcome of the request it answers.
+    pub outcome: Option<Outcome>,
 }
 
 /// What [`read`] found.
@@ -1070,6 +1272,16 @@ pub enum Read {
     Messages {
         /// The other participant.
         peer: HermesName,
+        /// The kind of the other participant.
+        peer_kind: AgentKind,
+        /// Where the other participant is relative to the reader.
+        position: Position,
+        /// The reader has a place in the org chart.
+        placed: bool,
+        /// Only for a platform reader, and only when the thread held unread instruction
+        /// notes of the peer before this read: whom the sentence names as the approver (the
+        /// valid approver of the reader, else the peer).
+        approver: Option<HermesName>,
         /// The messages.
         messages: Vec<ReadMessage>,
         /// There are more in the direction that was read.
@@ -1082,10 +1294,20 @@ pub enum Read {
     NoCursor,
 }
 
-type MessageRow = (Uuid, Uuid, Uuid, i64, Vec<u8>, Vec<u8>, Option<i64>);
+type MessageRow = (
+    Uuid,
+    Uuid,
+    Uuid,
+    i64,
+    Vec<u8>,
+    Vec<u8>,
+    Option<i64>,
+    bool,
+    Option<String>,
+);
 
-const MESSAGE_COLUMNS: &str =
-    "m.id, m.from_hermes_id, m.to_hermes_id, m.sent_at, m.nonce, m.text_enc, m.read_at";
+const MESSAGE_COLUMNS: &str = "m.id, m.from_hermes_id, m.to_hermes_id, m.sent_at, m.nonce, \
+     m.text_enc, m.read_at, m.instruction, m.outcome";
 
 /// What the reader may see of the thread `$2`: what it wrote, what it already read, and the
 /// unread ones only while the link of the sender to it exists (`$4`).
@@ -1109,10 +1331,10 @@ pub async fn read(
 ) -> Result<Read, RepoError> {
     let mut tx = pool.begin().await?;
     let me = request.hermes;
-    let seen: Option<(Uuid, String, bool)> = sqlx::query_as(
+    let seen: Option<(Uuid, String, bool, String)> = sqlx::query_as(
         "SELECT o.id, o.name, \
                 EXISTS (SELECT 1 FROM peer_link l \
-                        WHERE l.from_hermes_id = o.id AND l.to_hermes_id = $2) \
+                        WHERE l.from_hermes_id = o.id AND l.to_hermes_id = $2), o.kind \
          FROM peer_thread t \
          JOIN hermes o ON o.id = CASE WHEN t.hermes_a = $2 THEN t.hermes_b ELSE t.hermes_a END \
          WHERE t.organization_id = $1 AND t.id = $3 AND (t.hermes_a = $2 OR t.hermes_b = $2) \
@@ -1126,10 +1348,55 @@ pub async fn read(
     .bind(request.thread)
     .fetch_optional(&mut *tx)
     .await?;
-    let Some((_, peer, inbound)) = seen else {
+    let Some((peer_id, peer, inbound, peer_kind)) = seen else {
         return Ok(Read::NoThread);
     };
     let peer = name_of(&peer)?;
+    let peer_kind =
+        AgentKind::parse(&peer_kind).ok_or(RepoError::Inconsistent("the kind of a Hermes"))?;
+    let my_level = level_of(&mut tx, organization, me).await?;
+    let peer_level = level_of(&mut tx, organization, peer_id).await?;
+    // Before the messages are marked read: does this thread hold instruction notes of the peer
+    // the reader has not read? Only then the platform reader is given the sentence.
+    let approver = if request.platform && inbound {
+        let unread_instruction: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM peer_message \
+                            WHERE organization_id = $1 AND thread_id = $2 \
+                              AND from_hermes_id = $3 AND to_hermes_id = $4 \
+                              AND read_at IS NULL AND instruction)",
+        )
+        .bind(organization.id())
+        .bind(request.thread)
+        .bind(peer_id)
+        .bind(me)
+        .fetch_one(&mut *tx)
+        .await?;
+        if unread_instruction {
+            let named: Option<String> = sqlx::query_scalar(
+                "SELECT a.name FROM hermes r \
+                 JOIN hermes a ON a.organization_id = r.organization_id \
+                              AND a.id = r.approver_hermes_id \
+                 WHERE r.organization_id = $1 AND r.id = $2 \
+                   AND a.kind = 'hermes' AND a.deleted_at IS NULL \
+                   AND EXISTS (SELECT 1 FROM peer_link l WHERE l.organization_id = $1 \
+                               AND l.from_hermes_id = r.id AND l.to_hermes_id = a.id) \
+                   AND EXISTS (SELECT 1 FROM peer_link l WHERE l.organization_id = $1 \
+                               AND l.from_hermes_id = a.id AND l.to_hermes_id = r.id)",
+            )
+            .bind(organization.id())
+            .bind(me)
+            .fetch_optional(&mut *tx)
+            .await?;
+            Some(match named {
+                Some(name) => name_of(&name)?,
+                None => peer.clone(),
+            })
+        } else {
+            None
+        }
+    } else {
+        None
+    };
     let take = i64::from(request.limit).saturating_add(1);
     let cursor_of = |id: Uuid| {
         sqlx::query_as::<_, (i64, Uuid)>(
@@ -1230,7 +1497,7 @@ pub async fn read(
     let mut messages = Vec::new();
     let mut read_now = Vec::new();
     let mut bytes = 0usize;
-    for (id, from, to, sent_at, nonce, text_enc, read_at) in
+    for (id, from, to, sent_at, nonce, text_enc, read_at, instruction, outcome) in
         rows.into_iter().take(request.limit as usize)
     {
         let ids = PeerMessageIds {
@@ -1259,6 +1526,8 @@ pub async fn read(
             mine: from == me,
             sent_at,
             text,
+            instruction,
+            outcome: outcome.as_deref().and_then(Outcome::parse),
         });
     }
     if newest_first {
@@ -1277,9 +1546,31 @@ pub async fn read(
         .execute(&mut *tx)
         .await?;
     }
+    if request.platform {
+        // A platform agent has no queue to drain: the notice of a sender ends when nothing of
+        // that sender is left unread.
+        sqlx::query(
+            "UPDATE notice SET state = 'discarded', resolved_at = $4, leased_until = NULL \
+             WHERE organization_id = $1 AND hermes_id = $2 AND kind = 'peer' \
+               AND from_hermes_id = $3 AND state IN ('pending', 'sent') \
+               AND NOT EXISTS (SELECT 1 FROM peer_message m \
+                               WHERE m.organization_id = $1 AND m.to_hermes_id = $2 \
+                                 AND m.from_hermes_id = $3 AND m.read_at IS NULL)",
+        )
+        .bind(organization.id())
+        .bind(me)
+        .bind(peer_id)
+        .bind(now)
+        .execute(&mut *tx)
+        .await?;
+    }
     tx.commit().await?;
     Ok(Read::Messages {
+        position: position_of(peer_level, my_level),
+        placed: my_level.is_some(),
         peer,
+        peer_kind,
+        approver,
         messages,
         more,
     })
@@ -1308,8 +1599,8 @@ pub enum NoticeTarget {
     Peer {
         /// The Hermes that sent them.
         from: HermesName,
-        /// The link had the follow mark when the notice left (decision 0050).
-        follow: bool,
+        /// Whether the notes ask for something, and where the sender is (decision 0065).
+        instruction: Option<Position>,
     },
     /// Messages in a chat of a number of WhatsApp.
     Whatsapp {
@@ -1422,7 +1713,8 @@ pub async fn lease_with(
     for id in lapsed {
         back_to_pending(&mut tx, organization, id, now, now).await?;
     }
-    let rows: Vec<(Uuid, i32, String, bool, bool)> = sqlx::query_as(
+    type DueRow = (Uuid, i32, String, bool, bool, Option<i32>, Option<i32>);
+    let rows: Vec<DueRow> = sqlx::query_as(
         "SELECT n.id, n.count, f.name, \
                 (f.organization_id = n.organization_id AND f.deleted_at IS NULL \
                  AND h.deleted_at IS NULL \
@@ -1430,13 +1722,18 @@ pub async fn lease_with(
                              WHERE l.organization_id = n.organization_id \
                                AND l.from_hermes_id = n.from_hermes_id \
                                AND l.to_hermes_id = n.hermes_id AND l.wake)), \
-                COALESCE((SELECT l.follow AND l.wake FROM peer_link l \
-                          WHERE l.organization_id = n.organization_id \
-                            AND l.from_hermes_id = n.from_hermes_id \
-                            AND l.to_hermes_id = n.hermes_id), FALSE) \
+                n.instruction, sl.position, rl.position \
          FROM notice n \
          JOIN hermes f ON f.id = n.from_hermes_id \
          JOIN hermes h ON h.id = n.hermes_id \
+         LEFT JOIN org_member sm ON sm.organization_id = n.organization_id \
+                                AND sm.hermes_id = n.from_hermes_id \
+         LEFT JOIN org_level sl ON sl.organization_id = sm.organization_id \
+                               AND sl.id = sm.level_id \
+         LEFT JOIN org_member rm ON rm.organization_id = n.organization_id \
+                                AND rm.hermes_id = n.hermes_id \
+         LEFT JOIN org_level rl ON rl.organization_id = rm.organization_id \
+                               AND rl.id = rm.level_id \
          WHERE n.organization_id = $1 AND n.hermes_id = $2 AND n.kind = 'peer' \
            AND n.state = 'pending' AND n.not_before <= $3 \
            AND NOT EXISTS (SELECT 1 FROM notice s \
@@ -1453,13 +1750,15 @@ pub async fn lease_with(
     .fetch_all(&mut *tx)
     .await?;
     let mut judged: Vec<(Uuid, i32, i32, Option<NoticeTarget>)> = Vec::new();
-    for (id, count, from, still, follow) in rows {
+    for (id, count, from, still, instruction, sender, receiver) in rows {
         // A notice of a Hermes has no key to build: no engine failures to count.
         let failures = 0;
         let target = if still {
             Some(NoticeTarget::Peer {
                 from: name_of(&from)?,
-                follow,
+                // The place is read now, in the published chart: never kept on the notice.
+                instruction: instruction
+                    .then(|| position_of(level_number(sender), level_number(receiver))),
             })
         } else {
             None
@@ -1813,7 +2112,9 @@ pub async fn engine_answered(
 }
 
 /// Puts a sent notice back in the queue, to leave again from `not_before`. When its sender
-/// already has another pending notice, the two become one: the count is added to that one.
+/// already has another pending notice, the two become one: the count is added to that one, the
+/// instruction mark is the OR of both, and the thread is the newest one (the pending notice
+/// is the newer).
 async fn back_to_pending(
     connection: &mut PgConnection,
     organization: ResolvedOrg,
@@ -1824,7 +2125,9 @@ async fn back_to_pending(
     let merged: Option<Uuid> = sqlx::query_scalar(
         "UPDATE notice p SET count = LEAST(p.count + s.count, $2), \
                 engine_failures = GREATEST(p.engine_failures, s.engine_failures), \
-                sent_by_hub = p.sent_by_hub OR s.sent_by_hub \
+                sent_by_hub = p.sent_by_hub OR s.sent_by_hub, \
+                instruction = p.instruction OR s.instruction, \
+                thread_id = COALESCE(p.thread_id, s.thread_id) \
          FROM notice s \
          WHERE s.id = $1 AND s.organization_id = $3 AND p.organization_id = $3 \
            AND p.kind = s.kind AND p.state = 'pending' AND p.hermes_id = s.hermes_id \

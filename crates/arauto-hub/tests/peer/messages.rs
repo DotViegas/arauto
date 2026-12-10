@@ -64,7 +64,7 @@ async fn a_message_is_kept_listed_and_read_and_reading_marks_it() {
         .call("hermes_read_thread", json!({"thread": thread}))
         .await);
     assert_eq!(texts(&read), ["first", "second"]);
-    assert_eq!(read["peer"], a.name.as_str());
+    assert_eq!(read["peer"]["name"], a.name.as_str());
     let first = &read["messages"][0];
     assert_eq!(first["from"], a.name.as_str());
     assert_eq!(first["mine"], false);

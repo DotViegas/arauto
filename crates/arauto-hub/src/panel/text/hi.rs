@@ -1,7 +1,6 @@
 //! The sentences of the panel in this language, as `(English, translation)`.
 
 pub(super) const PAIRS: &[(&str, &str)] = &[
-    // view.rs
     ("Panel", "पैनल"),
     ("Language", "भाषा"),
     ("Change", "बदलें"),
@@ -26,7 +25,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Accesses", "पहुँच"),
     ("none", "कोई नहीं"),
-    ("Your Hermes and their [numbers]", "आपके Hermes और उनके [नंबर]"),
     (
         "Connected: {connected} · Waiting: {waiting} · On alert: {stopped}",
         "कनेक्टेड: {connected} · प्रतीक्षा में: {waiting} · अलर्ट पर: {stopped}",
@@ -37,19 +35,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connector", "कनेक्टर"),
     ("Seen", "देखा गया"),
     ("Actions", "कार्रवाइयाँ"),
-    (
-        "No Hermes yet. Connect the first one with the \"Connect Hermes\" button.",
-        "अभी कोई Hermes नहीं है। पहला Hermes \"Hermes कनेक्ट करें\" बटन से कनेक्ट करें।",
-    ),
     ("yes", "हाँ"),
     ("no", "नहीं"),
     ("Connect", "कनेक्ट करें"),
     ("Reconnect", "फिर से कनेक्ट करें"),
     ("Revoke", "निरस्त करें"),
-    (
-        "\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified.",
-        "\"नंबर\" वे हैं जिन तक Hermes पहुँचता है। कनेक्टर वही है जो डिवाइस ने बताया: यह सत्यापित नहीं है।",
-    ),
     ("Engine", "इंजन"),
     (
         "There is no engine yet. Set it with {command}.",
@@ -164,7 +154,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "गलती से यह पेज छोड़ दिया? वही कोड फिर से लिखें: वह तभी इस्तेमाल हुआ माना जाता है जब पासकी बन जाती है।",
     ),
     ("Check the installation", "इंस्टॉलेशन की जाँच करें"),
-    // guide.rs
     ("Name", "नाम"),
     ("Code", "कोड"),
     ("Done", "पूर्ण"),
@@ -184,11 +173,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("waiting…", "प्रतीक्षा में…"),
     (
-        "What name will this Hermes have in the panel?",
-        "पैनल में इस Hermes का नाम क्या होगा?",
-    ),
-    ("Name of the Hermes", "Hermes का नाम"),
-    (
         "Preparing a secure connection",
         "सुरक्षित कनेक्शन तैयार किया जा रहा है",
     ),
@@ -199,10 +183,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Invite for {name} · valid for another {time} · until {deadline} · single use",
         "{name} के लिए आमंत्रण · अभी {time} और मान्य · {deadline} तक · केवल एक बार इस्तेमाल",
-    ),
-    (
-        "The Hermes reads the deadline in UTC: {utc}.",
-        "Hermes यह समय-सीमा UTC में पढ़ता है: {utc}।",
     ),
     ("Copied", "कॉपी किया गया"),
     (
@@ -234,14 +214,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "इस हब के पास देने के लिए कोई कनेक्टर नहीं है",
     ),
     (
-        "Waiting for the Hermes {name}",
-        "Hermes {name} की प्रतीक्षा में",
-    ),
-    (
-        "Each step lights up when the hub actually observes it. If the Hermes asks for approval to run the command, you are the one who approves, in the command channel.",
-        "हर चरण तभी जलता है जब हब उसे सचमुच देखता है। अगर Hermes कमांड चलाने के लिए स्वीकृति माँगे, तो स्वीकृति आप ही देते हैं, कमांड चैनल में।",
-    ),
-    (
         "A device used the invite of {name}",
         "एक डिवाइस ने {name} का आमंत्रण इस्तेमाल किया",
     ),
@@ -249,10 +221,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Seen by the hub", "हब ने देखा"),
     ("address {address}, {when}", "पता {address}, {when}"),
     ("Said by the device", "डिवाइस ने बताया"),
-    (
-        "machine \"{host}\" · system \"{os}\" · Hermes \"{version}\" (not verified)",
-        "मशीन \"{host}\" · सिस्टम \"{os}\" · Hermes \"{version}\" (सत्यापित नहीं)",
-    ),
     (
         "Last use of the current device: {when}, from {address}. Do you recognize it?",
         "मौजूदा डिवाइस का आखिरी इस्तेमाल: {when}, पता {address} से। क्या आप इसे पहचानते हैं?",
@@ -263,15 +231,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("I recognize it", "मैं इसे पहचानता हूँ"),
     ("I do not recognize it", "मैं इसे नहीं पहचानता"),
-    (
-        "If the Hermes was off and there was use, someone used a copy.",
-        "अगर Hermes बंद था और फिर भी इस्तेमाल हुआ, तो किसी ने कॉपी इस्तेमाल की।",
-    ),
     ("Verification code", "सत्यापन कोड"),
-    (
-        "Type the code the Hermes answered in the command channel. The panel never shows this code.",
-        "वह कोड लिखें जो Hermes ने कमांड चैनल में जवाब में दिया। पैनल यह कोड कभी नहीं दिखाता।",
-    ),
     (
         "The request of {name} was denied",
         "{name} का अनुरोध अस्वीकार कर दिया गया",
@@ -300,10 +260,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} has no invite and no request waiting",
         "{name} का न कोई आमंत्रण है और न कोई अनुरोध प्रतीक्षा में",
     ),
-    (
-        "The invite expired, was cancelled, or the request was already resolved. If the Hermes answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
-        "आमंत्रण की समय-सीमा खत्म हो गई, वह रद्द कर दिया गया, या अनुरोध पहले ही निपटाया जा चुका है। अगर Hermes ने कोई कोड नहीं दिया, तो स्वीकृत न करें; अगर उसने AR-102 दिया, तो किसी दूसरे डिवाइस ने आमंत्रण इस्तेमाल किया। कनेक्ट करने के लिए दूसरा आमंत्रण जारी करें।",
-    ),
     ("{name} is connected", "{name} कनेक्टेड है"),
     ("{name} was approved", "{name} स्वीकृत हुआ"),
     (
@@ -326,10 +282,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Cancel", "रद्द करें"),
     ("Next step", "अगला चरण"),
     (
-        "After copying, paste it into the command channel of the Hermes {name}. Nowhere else.",
-        "कॉपी करने के बाद इसे Hermes {name} के कमांड चैनल में पेस्ट करें। और कहीं नहीं।",
-    ),
-    (
         "The invite is valid for another {time}. This screen refreshes by itself.",
         "आमंत्रण अभी {time} और मान्य है। यह स्क्रीन अपने आप रीफ़्रेश होती है।",
     ),
@@ -349,23 +301,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {name}", "{name} को कनेक्ट करें"),
     ("Steps", "चरण"),
     ("How it works:", "यह कैसे काम करता है:"),
-    (
-        "You give the Hermes a name here.",
-        "आप यहाँ Hermes को एक नाम देते हैं।",
-    ),
-    (
-        "The Hermes downloads the connector from this hub and answers with a verification code of 6 digits.",
-        "Hermes इस हब से कनेक्टर डाउनलोड करता है और 6 अंकों के सत्यापन कोड के साथ जवाब देता है।",
-    ),
-    (
-        "You type the code here and approve. Done: the Hermes shows as connected as soon as its connector confirms.",
-        "आप कोड यहाँ लिखते हैं और स्वीकृत करते हैं। बस: उसका कनेक्टर पुष्टि करते ही Hermes कनेक्टेड दिखने लगता है।",
-    ),
-    (
-        "Let's connect your first Hermes",
-        "आइए आपका पहला Hermes कनेक्ट करें",
-    ),
-    // editor.rs
     (
         "Being woken requires reading. Nothing was saved.",
         "जगाए जाने के लिए पढ़ना ज़रूरी है। कुछ भी सहेजा नहीं गया।",
@@ -470,7 +405,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The accesses are kept and apply again when a new device is connected. The only way back is a new invite.",
         "पहुँच सुरक्षित रहती है और नया डिवाइस कनेक्ट होने पर फिर से लागू होती है। वापसी का एकमात्र रास्ता नया आमंत्रण है।",
     ),
-    // data.rs
     ("never", "कभी नहीं"),
     ("now", "अभी"),
     ("{n} min ago", "{n} मिनट पहले"),
@@ -527,6 +461,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "the connection of {hermes} was taken by another one.",
         "{hermes} का कनेक्शन किसी दूसरे ने ले लिया।",
+    ),
+    ("Agent sign-in", "एजेंट साइन-इन"),
+    (
+        "The sign-in of {name} was used twice: the hub ended it. Approve a new sign-in if it was you.",
+        "{name} का साइन-इन दो बार इस्तेमाल हुआ: हब ने उसे समाप्त कर दिया। अगर यह आपने किया था, तो नया साइन-इन मंज़ूर करें।",
     ),
     ("Closing", "बंद करना"),
     (
@@ -607,7 +546,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias}: {n} Hermes send in the same chats.",
         "{alias}: एक ही चैट में भेजने वाले Hermes: {n}।",
     ),
-    // connect.rs
     (
         "There already is a Hermes with that name. To link another device to it, use the button on its line.",
         "इस नाम का Hermes पहले से मौजूद है। उससे दूसरा डिवाइस जोड़ने के लिए उसकी पंक्ति का बटन इस्तेमाल करें।",
@@ -656,12 +594,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The code does not match. Attempt {attempts} of {max}. Type the last code the Hermes answered.",
         "कोड मेल नहीं खाता। प्रयास {attempts}, कुल {max} में से। वह आखिरी कोड लिखें जो Hermes ने जवाब में दिया।",
     ),
-    // mod.rs
     (
         "Too many attempts right now. Wait a minute and try again.",
         "अभी बहुत ज़्यादा प्रयास हुए हैं। एक मिनट रुकें और फिर से कोशिश करें।",
     ),
-    // check.rs
     ("ok", "ठीक"),
     ("check", "देखें"),
     ("attention", "ध्यान दें"),
@@ -720,7 +656,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The hub checked a few things by itself. Nothing here changes anything: it is only so you know how it turned out.",
         "हब ने कुछ चीज़ें अपने आप जाँचीं। यहाँ से कुछ भी नहीं बदलता: यह सिर्फ़ इसलिए है कि आपको पता रहे कि नतीजा क्या रहा।",
     ),
-    // installation.rs
     (
         "Step 3 · Let's check the installation",
         "चरण 3 · आइए इंस्टॉलेशन की जाँच करें",
@@ -769,10 +704,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. The name appears in the message and does not change afterwards.",
         "छोटे अक्षर, अंक, हाइफ़न और अंडरस्कोर, अधिकतम 32 वर्ण, शुरुआत अक्षर या अंक से। नाम संदेश में दिखता है और बाद में बदलता नहीं।",
     ),
-    (
-        "The message tells the Hermes to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
-        "संदेश Hermes को इस हब से कनेक्टर डाउनलोड करने को कहता है, और डाउनलोड फ़ोल्डर खाली है। कुछ भी जारी नहीं हुआ। {name} का आमंत्रण हब के सर्वर पर {command} कमांड से जारी करें।",
-    ),
     ("Org chart", "संगठन चार्ट"),
     ("Who talks to [whom]", "कौन [किससे] बात करता है"),
     (
@@ -797,8 +728,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Same level: note", "समान स्तर: नोट"),
     (
-        "The levels and the roles are only shown here: no Hermes is told them. A note is data, except on an instruction arrow with the follow mark: then the notice tells the lower Hermes to follow those new messages of the higher one, in that run, below its operator's instructions. Only a link lets one Hermes send a note to another.",
-        "स्तर और भूमिकाएँ केवल यहीं दिखते हैं: किसी Hermes को इनके बारे में नहीं बताया जाता। नोट डेटा है, सिवाय उस निर्देश वाले तीर के जिस पर पालन का निशान हो: तब सूचना नीचे वाले Hermes से कहती है कि ऊपर वाले के उन नए संदेशों का उस रन में पालन करे, अपने ऑपरेटर के निर्देशों के नीचे रहते हुए। केवल लिंक ही एक Hermes को दूसरे को नोट भेजने देता है।",
+        "The levels and the roles are shown here. The hub tells an agent only where each other agent sits: above, at the same level or below. When a note comes marked as an instruction, its notice says so too. A note without that mark is data. Only a link lets one agent send a note to another.",
+        "स्तर और भूमिकाएँ यहाँ दिखाई जाती हैं। हब एजेंट को केवल यह बताता है कि हर दूसरा एजेंट कहाँ है: ऊपर, उसी स्तर पर या नीचे। जब कोई नोट निर्देश के रूप में चिह्नित होकर आता है, तो उसकी सूचना भी यह बताती है। इस चिह्न के बिना नोट डेटा है। केवल लिंक ही एक एजेंट को दूसरे को नोट भेजने देता है।",
     ),
     ("instruction", "निर्देश"),
     ("request", "अनुरोध"),
@@ -947,8 +878,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "संगठन चार्ट संपादित करने के लिए पैनल की स्क्रिप्ट चाहिए। उसके बिना यह संगठन चार्ट वैसा ही है जैसा प्रकाशित है।",
     ),
     (
-        "No Hermes yet. Connect the first one in the Hermes tab.",
-        "अभी कोई Hermes नहीं है। पहला Hermes, Hermes टैब में कनेक्ट करें।",
+        "No agent yet. Connect the first one in the AI agents tab.",
+        "अभी कोई एजेंट नहीं है। पहला एजेंट, एआई एजेंट टैब में कनेक्ट करें।",
     ),
     ("Connect WhatsApp (WAHA)", "WhatsApp कनेक्ट करें (WAHA)"),
     (
@@ -1239,37 +1170,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "On the phone: WhatsApp › Linked devices › Link a device › Link with phone number instead, and type this code:",
         "फ़ोन पर: WhatsApp › लिंक किए गए डिवाइस › डिवाइस लिंक करें › इसके बजाय फ़ोन नंबर से लिंक करें, और यह कोड लिखें:",
     ),
-    // decision 0045
     (
         "With this mark, a note on this link wakes {name}, within the notice limits.",
         "इस निशान के साथ, इस लिंक से भेजा गया नोट {name} को जगाता है, सूचना की सीमाओं के भीतर।",
     ),
-    // decision 0050
-    (
-        "{to} follows the instructions of {from}",
-        "{to} {from} के निर्देशों का पालन करता है",
-    ),
-    (
-        "With this mark, the notice of a note tells {to} to do what {from} asks in that run, without waiting for its operator, unless its operator forbids it. Only on an instruction arrow, only with the wake mark; {to} needs the link back to report. It is a sentence to an AI, not a control.",
-        "इस निशान के साथ, नोट की सूचना {to} से कहती है कि उस रन में वह वही करे जो {from} कहे, अपने ऑपरेटर का इंतज़ार किए बिना, जब तक उसका ऑपरेटर मना न करे। केवल निर्देश वाले तीर पर, केवल जगाने के निशान के साथ; रिपोर्ट करने के लिए {to} को लौटने वाला लिंक चाहिए। यह एक AI को दिया गया वाक्य है, नियंत्रण नहीं।",
-    ),
-    (
-        "Link {from} → {to}: {to} now follows the instructions of {from}",
-        "लिंक {from} → {to}: अब {to}, {from} के निर्देशों का पालन करता है",
-    ),
-    (
-        "Link {from} → {to}: {to} no longer follows the instructions of {from}",
-        "लिंक {from} → {to}: अब {to}, {from} के निर्देशों का पालन नहीं करता",
-    ),
-    (
-        "A Hermes that follows another does what it asks without waiting for its operator. Whoever misleads the higher Hermes, through WhatsApp or a note, reaches the lower one too, whoever controls the hub can write as any Hermes, and whoever holds a panel session can set these marks. A connector of an older version keeps treating these notes as data.",
-        "जो Hermes किसी दूसरे का पालन करता है, वह अपने ऑपरेटर का इंतज़ार किए बिना वही करता है जो दूसरा कहता है। जो ऊपर वाले Hermes को WhatsApp या किसी नोट से भटकाता है, वह नीचे वाले तक भी पहुँच जाता है; जो हब को नियंत्रित करता है, वह किसी भी Hermes की तरह लिख सकता है; और जिसके पास पैनल सत्र है, वह ये निशान लगा सकता है। पुराने संस्करण का कनेक्टर इन नोटों को अब भी डेटा ही मानता है।",
-    ),
-    (
-        "A follow mark goes only from a higher level to a lower one, on a link that wakes.",
-        "पालन का निशान केवल ऊँचे स्तर से नीचे के स्तर तक जाता है, और केवल ऐसे लिंक पर जो जगाता है।",
-    ),
-    // orders.rs, and the actions and tags of the lists (decision 0051)
     ("Who gives it orders", "उसे आदेश कौन देता है"),
     ("not recorded", "दर्ज नहीं"),
     ("its own chat", "अपनी ही चैट"),
@@ -1508,23 +1412,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Dismiss", "हटाएँ"),
     ("Dismiss: {title}", "हटाएँ: {title}"),
-    (
-        "The message of this invite cannot be shown again. If it did not reach the Hermes, issue another invite: this one then stops working.",
-        "इस आमंत्रण का संदेश दोबारा नहीं दिखाया जा सकता। अगर वह Hermes तक नहीं पहुँचा, तो दूसरा आमंत्रण जारी करें: तब यह वाला काम करना बंद कर देगा।",
-    ),
     ("Nothing has arrived yet", "अभी तक कुछ नहीं पहुँचा"),
-    (
-        "The Hermes may be waiting for your approval to run the command, in the command channel.",
-        "हो सकता है Hermes कमांड चलाने के लिए आपकी स्वीकृति का इंतज़ार कर रहा हो, कमांड चैनल में।",
-    ),
-    (
-        "The Hermes may not reach this hub: check that its machine reaches the address of the hub.",
-        "हो सकता है Hermes इस हब तक न पहुँच पा रहा हो: जाँचें कि उसकी मशीन हब के पते तक पहुँचती है।",
-    ),
-    (
-        "The message may have gone to another chat: it only works in the command channel of this Hermes.",
-        "हो सकता है संदेश किसी दूसरी चैट में चला गया हो: वह केवल इस Hermes के कमांड चैनल में काम करता है।",
-    ),
     (
         "Type the name {name} to confirm.",
         "पुष्टि के लिए नाम {name} लिखें।",
@@ -1555,7 +1443,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Saved. {hermes} takes its orders outside WhatsApp: Arauto refuses nothing for it.",
         "सहेजा गया। {hermes} अपने आदेश WhatsApp के बाहर से लेता है: Arauto उसके लिए कुछ भी मना नहीं करता।",
     ),
-    // decision 0053: the reason of an invite, the page of the actions, the standing
     (
         "I am asking you myself: reconnect this Hermes to our Arauto hub as \"{name}\". It has a connection to this hub; this replaces it.",
         "यह मेरा अपना अनुरोध है: इस Hermes को हमारे Arauto हब से \"{name}\" नाम से फिर से कनेक्ट करें। इसका इस हब से एक कनेक्शन है; यह उसे बदल देता है।",
@@ -1646,10 +1533,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} ऐसा कनेक्टर बता रहा है जो इस हब द्वारा दिए जाने वाले कनेक्टरों में से नहीं है।",
     ),
     (
-        "The connector confirms this approval when it runs. If the Hermes said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
-        "कनेक्टर चलने पर इस स्वीकृति की पुष्टि करता है। अगर Hermes ने कहा कि उसका प्रोग्राम बदला गया या कुंजी बनी, तो उसका gateway एक बार रीस्टार्ट करना होगा। दूसरा आमंत्रण जारी करने से यह स्वीकृति रद्द हो जाती है।",
-    ),
-    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} इस हब से कनेक्टेड है, लेकिन उसका कनेक्टर {ago} से हब तक नहीं पहुँचा है। पहले उसके gateway को रीस्टार्ट करके देखें। दोबारा कनेक्ट तभी करें जब वह दूसरी मशीन पर चला गया हो या उसका .arauto फ़ोल्डर खो गया हो।",
     ),
@@ -1666,7 +1549,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "समाप्त"),
     ("Left", "छोड़ा"),
     ("Restart pending", "रीस्टार्ट बाकी"),
-    // official.rs
     ("stage|Start", "शुरुआत"),
     ("stage|Meta", "Meta"),
     ("stage|Keys", "कुंजियाँ"),
@@ -2421,7 +2303,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("official · Meta", "आधिकारिक · Meta"),
     ("Setting up", "सेटअप हो रहा है"),
     ("Continue setup", "सेटअप जारी रखें"),
-    // official.rs (R8)
     (
         "Meta did not say when this access token expires: create a permanent token (mission 4).",
         "Meta ने नहीं बताया कि यह एक्सेस टोकन कब समाप्त होगा: एक स्थायी टोकन बनाएँ (मिशन 4)।",
@@ -2458,7 +2339,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "सिर्फ़ वही ऐप इस्तेमाल करें जो मिशन 2 में Arauto के लिए बनाया गया था। एक ऐप अपनी WhatsApp इवेंट सिर्फ़ एक पते पर भेजता है: किसी दूसरे सिस्टम के ऐप को Arauto की ओर मोड़ने से वह सिस्टम कट जाएगा।",
     ),
-    // push 2 of the official engine: the test message and the move
     (
         "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
         "आपका जवाब Arauto में पहुँच गया: Meta इस नंबर के संदेश हब तक पहुँचाता है।",
@@ -2867,7 +2747,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "वही उपनाम और पहुँच; नंबर फ़ोन ऐप और WAHA से हट जाता है। आधिकारिक गाइड को उसके आख़िरी चरण पर खोलता है।",
     ),
     ("Move to the official API", "आधिकारिक API पर ले जाएँ"),
-    // push 2 of the official engine: the test message and the move
     (
         "WhatsApp restricted {alias}: it cannot send now.",
         "WhatsApp ने {alias} पर प्रतिबंध लगा दिया: वह अभी भेज नहीं सकता।",
@@ -2884,7 +2763,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
         "{alias} Cloud API पर रजिस्टर नहीं है। उसे दोबारा रजिस्टर करें: Arauto एक बार फिर PIN माँगता है।",
     ),
-    // push 2 of the official engine: the test message and the move
     ("High", "ऊँची"),
     ("Medium", "मध्यम"),
     ("Low", "कम"),
@@ -3036,7 +2914,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp ने {alias} पर प्रतिबंध लगा दिया: वह अभी भेज नहीं सकता। Meta की Business settings में अकाउंट के अलर्ट देखें।",
     ),
-    // Roles of the numbers (decision 0058).
     (
         "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
         "{alias} {hermes} के लिए आदेश लेता है। इसे आधिकारिक API पर ले जाने से पहले जनता के लिए सेवा पर सेट करें। कुछ नहीं बदला।",
@@ -3156,8 +3033,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "सूची के फ़ोन आदेश देते हैं, हर एक अपनी बातचीत में। बाकी सभी को आम जनता की तरह जवाब मिलता है, और सूची के उस व्यक्ति को भी, जिसका फ़ोन नंबर WhatsApp नहीं बताता।",
     ),
     (
-        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
-        "Hermes टैब में {hermes} को आदेश देने वाले फ़ोन से भरी गई है। उन्हें जाँच लें: अब से यह सूची अलग है।",
+        "Filled in with the telephones that give {hermes} orders in the AI agents tab. Check them: from here on this list is separate.",
+        "एआई एजेंट टैब में {hermes} को आदेश देने वाले फ़ोन से भरी गई है। उन्हें जाँच लें: अब से यह सूची अलग है।",
     ),
     (
         "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
@@ -3212,7 +3089,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "आपके यह विंडो खोलने के बाद {alias} बदल गया। कुछ भी सहेजा नहीं गया। विंडो अब वही दिखा रही है जो सहेजा हुआ है: अपना बदलाव फिर से करें।",
     ),
-    // official accounts (more than one Meta account per organization)
     ("stage|Number", "नंबर"),
     ("Have a template approved", "टेम्पलेट मंज़ूर करवाएँ"),
     (
@@ -3430,5 +3306,367 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Meta refused the keys of the account {account} (mission 4).",
         "Meta ने अकाउंट {account} की कुंजियाँ अस्वीकार कर दीं (मिशन 4)।",
+    ),
+    ("AI agents", "एआई एजेंट"),
+    ("Your [AI agents]", "आपके [एआई एजेंट]"),
+    ("Connect an agent", "एजेंट जोड़ें"),
+    ("Agent", "एजेंट"),
+    ("Connection", "कनेक्शन"),
+    (
+        "No agent yet. Connect the first one with the \"Connect an agent\" button.",
+        "अभी कोई एजेंट नहीं है। पहला एजेंट \"एजेंट जोड़ें\" बटन से जोड़ें।",
+    ),
+    ("OAuth sign-in · {platform}", "OAuth साइन-इन · {platform}"),
+    (
+        "\"Numbers\" are the ones the agent reaches. For a Hermes or an OpenClaw, the connection is the connector its device declared: it is not verified. An agent of another platform has no connector: it signs in by OAuth, approved by you.",
+        "\"नंबर\" वे हैं जिन तक एजेंट पहुँचता है। Hermes या OpenClaw के लिए कनेक्शन वह कनेक्टर है जिसे उसके डिवाइस ने बताया: उसकी पुष्टि नहीं होती। दूसरे प्लेटफ़ॉर्म के एजेंट का कोई कनेक्टर नहीं होता: वह OAuth से साइन इन करता है, जिसे आप मंज़ूर करते हैं।",
+    ),
+    ("Continue sign-in", "साइन-इन जारी रखें"),
+    (
+        "The connector confirms this approval when it runs. If the {who} said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
+        "कनेक्टर चलने पर इस स्वीकृति की पुष्टि करता है। अगर {who} ने कहा कि उसका प्रोग्राम बदला गया या कुंजी बनी, तो उसका gateway एक बार रीस्टार्ट करना होगा। दूसरा आमंत्रण जारी करने से यह स्वीकृति रद्द हो जाती है।",
+    ),
+    (
+        "You give the {who} a name here.",
+        "आप यहाँ {who} को एक नाम देते हैं।",
+    ),
+    (
+        "The hub draws an invite and writes a message with it, which you send to that OpenClaw in a chat where you give it commands, and nowhere else.",
+        "हब एक आमंत्रण बनाता है और उसके साथ एक संदेश लिखता है, जिसे आप उस OpenClaw को ऐसी चैट में भेजते हैं जहाँ आप उसे आदेश देते हैं, और कहीं नहीं।",
+    ),
+    (
+        "The {who} downloads the connector from this hub and answers with a verification code of 6 digits.",
+        "{who} इस हब से कनेक्टर डाउनलोड करता है और 6 अंकों के सत्यापन कोड के साथ जवाब देता है।",
+    ),
+    (
+        "You type the code here and approve. Done: the {who} shows as connected as soon as its connector confirms.",
+        "आप कोड यहाँ लिखते हैं और स्वीकृत करते हैं। बस: उसका कनेक्टर पुष्टि करते ही {who} कनेक्टेड दिखने लगता है।",
+    ),
+    (
+        "What name will this {who} have in the panel?",
+        "पैनल में इस {who} का नाम क्या होगा?",
+    ),
+    ("Name of the {who}", "{who} का नाम"),
+    (
+        "The {who} reads the deadline in UTC: {utc}.",
+        "{who} यह समय-सीमा UTC में पढ़ता है: {utc}।",
+    ),
+    (
+        "The message tells the {who} to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
+        "संदेश {who} को इस हब से कनेक्टर डाउनलोड करने को कहता है, और डाउनलोड फ़ोल्डर खाली है। कुछ भी जारी नहीं हुआ। {name} का आमंत्रण हब के सर्वर पर {command} कमांड से जारी करें।",
+    ),
+    ("Waiting for the {who} {name}", "{who} {name} की प्रतीक्षा में"),
+    (
+        "Each step lights up when the hub actually observes it. If the {who} asks for approval to run the command, you are the one who approves, in the command channel.",
+        "हर चरण तभी जलता है जब हब उसे सचमुच देखता है। अगर {who} कमांड चलाने के लिए स्वीकृति माँगे, तो स्वीकृति आप ही देते हैं, कमांड चैनल में।",
+    ),
+    (
+        "The message of this invite cannot be shown again. If it did not reach the {who}, issue another invite: this one then stops working.",
+        "इस आमंत्रण का संदेश दोबारा नहीं दिखाया जा सकता। अगर वह {who} तक नहीं पहुँचा, तो दूसरा आमंत्रण जारी करें: तब यह वाला काम करना बंद कर देगा।",
+    ),
+    (
+        "The {who} may be waiting for your approval to run the command, in the command channel.",
+        "हो सकता है {who} कमांड चलाने के लिए आपकी स्वीकृति का इंतज़ार कर रहा हो, कमांड चैनल में।",
+    ),
+    (
+        "The {who} may not reach this hub: check that its machine reaches the address of the hub.",
+        "हो सकता है {who} इस हब तक न पहुँच पा रहा हो: जाँचें कि उसकी मशीन हब के पते तक पहुँचती है।",
+    ),
+    (
+        "The message may have gone to another chat: it only works in the command channel of this {who}.",
+        "हो सकता है संदेश किसी दूसरी चैट में चला गया हो: वह केवल इस {who} के कमांड चैनल में काम करता है।",
+    ),
+    (
+        "machine \"{host}\" · system \"{os}\" · {who} \"{version}\" (not verified)",
+        "मशीन \"{host}\" · सिस्टम \"{os}\" · {who} \"{version}\" (सत्यापित नहीं)",
+    ),
+    (
+        "If the {who} was off and there was use, someone used a copy.",
+        "अगर {who} बंद था और फिर भी इस्तेमाल हुआ, तो किसी ने कॉपी इस्तेमाल की।",
+    ),
+    (
+        "Type the code the {who} answered in the command channel. The panel never shows this code.",
+        "वह कोड लिखें जो {who} ने कमांड चैनल में जवाब में दिया। पैनल यह कोड कभी नहीं दिखाता।",
+    ),
+    (
+        "The invite expired, was cancelled, or the request was already resolved. If the {who} answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
+        "आमंत्रण की समय-सीमा खत्म हो गई, वह रद्द कर दिया गया, या अनुरोध पहले ही निपटाया जा चुका है। अगर {who} ने कोई कोड नहीं दिया, तो स्वीकृत न करें; अगर उसने AR-102 दिया, तो किसी दूसरे डिवाइस ने आमंत्रण इस्तेमाल किया। कनेक्ट करने के लिए दूसरा आमंत्रण जारी करें।",
+    ),
+    (
+        "After copying, paste it into the command channel of the {who} {name}. Nowhere else.",
+        "कॉपी करने के बाद इसे {who} {name} के कमांड चैनल में पेस्ट करें। और कहीं नहीं।",
+    ),
+    (
+        "Let's connect your first {who}",
+        "आइए आपका पहला {who} कनेक्ट करें",
+    ),
+    ("Connect {who}", "{who} कनेक्ट करें"),
+    ("Waiting for sign-in", "साइन-इन की प्रतीक्षा"),
+    ("Sign-in revoked", "साइन-इन रद्द"),
+    (
+        "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
+        "{name} की नई नोट्स की कोई सदस्यता नहीं है: उसके लिए नोट तब तक रुकी रहती है जब तक वह हब को कॉल न करे। {platform} पर {name} से सदस्यता लेने को कहें।",
+    ),
+    (
+        "The title has from 1 to 60 characters, in one line.",
+        "शीर्षक में 1 से 60 अक्षर होते हैं, एक ही पंक्ति में।",
+    ),
+    (
+        "The specialty has from 1 to 120 characters, in one line.",
+        "विशेषज्ञता में 1 से 120 अक्षर होते हैं, एक ही पंक्ति में।",
+    ),
+    (
+        "{name} is already the name of an agent. Choose another one.",
+        "{name} पहले से किसी एजेंट का नाम है। कोई दूसरा चुनें।",
+    ),
+    (
+        "Runs on your server. An invite in its command channel and a code you type here.",
+        "आपके सर्वर पर चलता है। उसके कमांड चैनल में एक आमंत्रण और एक कोड जो आप यहाँ लिखते हैं।",
+    ),
+    (
+        "Runs on your server, beside the OpenClaw gateway. The same connector: an invite and a code you type here.",
+        "आपके सर्वर पर OpenClaw गेटवे के बगल में चलता है। वही कनेक्टर: एक आमंत्रण और एक कोड जो आप यहाँ लिखते हैं।",
+    ),
+    (
+        "Runs on ChatGPT. You add this hub's address there and approve the sign-in here. Once it subscribes, a new note wakes it.",
+        "ChatGPT पर चलता है। आप वहाँ इस हब का पता जोड़ते हैं और साइन-इन यहाँ मंज़ूर करते हैं। सदस्यता लेने के बाद नई नोट उसे जगा देती है।",
+    ),
+    (
+        "Runs on xAI's cloud. You add this hub's address to the bot and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "xAI के क्लाउड पर चलता है। आप बॉट में इस हब का पता जोड़ते हैं और साइन-इन यहाँ मंज़ूर करते हैं। वह हब को कॉल करते समय अपनी नोट्स पढ़ता है: अभी कुछ उसे जगाता नहीं।",
+    ),
+    (
+        "Runs on Anthropic's cloud. You add this hub's address on Claude as a connector and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "Anthropic के क्लाउड पर चलता है। आप Claude में इस हब का पता कनेक्टर के रूप में जोड़ते हैं और साइन-इन यहाँ मंज़ूर करते हैं। वह हब को कॉल करते समय अपनी नोट्स पढ़ता है: अभी कुछ उसे जगाता नहीं।",
+    ),
+    ("Sign-in", "साइन-इन"),
+    ("Which kind of agent?", "किस प्रकार का एजेंट?"),
+    (
+        "On your server · with the connector",
+        "आपके सर्वर पर · कनेक्टर के साथ",
+    ),
+    (
+        "On another platform · with OAuth sign-in",
+        "दूसरे प्लेटफ़ॉर्म पर · OAuth साइन-इन के साथ",
+    ),
+    ("Not available yet", "अभी उपलब्ध नहीं"),
+    (
+        "You give the agent a name, a title and a specialty here.",
+        "यहाँ आप एजेंट को एक नाम, एक शीर्षक और एक विशेषज्ञता देते हैं।",
+    ),
+    (
+        "On {platform}, you add this hub's address and start the sign-in.",
+        "{platform} पर आप इस हब का पता जोड़ते हैं और साइन-इन शुरू करते हैं।",
+    ),
+    (
+        "{platform} opens a page of this hub: you choose this agent there and approve, with your passkey.",
+        "{platform} इस हब का एक पेज खोलता है: वहाँ आप इस एजेंट को चुनते हैं और अपनी पासकी से मंज़ूर करते हैं।",
+    ),
+    (
+        "Done: the agent shows as connected. It has no WhatsApp numbers in this version.",
+        "हो गया: एजेंट जुड़ा हुआ दिखता है। इस संस्करण में उसके पास कोई WhatsApp नंबर नहीं है।",
+    ),
+    ("Name of the agent", "एजेंट का नाम"),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. It does not change afterwards.",
+        "छोटे अक्षर, अंक, हाइफ़न और अंडरस्कोर, अधिकतम 32 अक्षर, शुरुआत अक्षर या अंक से। यह बाद में नहीं बदलता।",
+    ),
+    ("Title", "शीर्षक"),
+    ("Specialty", "विशेषज्ञता"),
+    (
+        "Title and specialty appear to the other agents in the directory.",
+        "शीर्षक और विशेषज्ञता डायरेक्टरी में दूसरे एजेंटों को दिखती है।",
+    ),
+    ("Create the line", "पंक्ति बनाएँ"),
+    ("Open the org chart", "संगठन चार्ट खोलें"),
+    (
+        "{name} stays waiting for its sign-in. Continue from its line.",
+        "{name} अपने साइन-इन की प्रतीक्षा में रहता है। उसकी पंक्ति से जारी रखें।",
+    ),
+    ("{name} is connected.", "{name} जुड़ गया है।"),
+    (
+        "On {platform}, ask {name} to subscribe to new notes: then a note wakes it. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "{platform} पर {name} से नई नोट्स की सदस्यता लेने को कहें: तब कोई नोट उसे जगा देगी। उसे संगठन चार्ट में रखें और उसके लिंक बनाएँ: लिंक के बिना कोई नोट उस तक नहीं पहुँचती।",
+    ),
+    (
+        "{name} reads its notes when it calls the hub. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "{name} हब को कॉल करते समय अपनी नोट्स पढ़ता है। उसे संगठन चार्ट में रखें और उसके लिंक बनाएँ: लिंक के बिना कोई नोट उस तक नहीं पहुँचती।",
+    ),
+    ("Add this hub to {platform}", "इस हब को {platform} में जोड़ें"),
+    ("Add to Claude", "Claude में जोड़ें"),
+    ("(opens Claude in a new tab)", "(Claude नए टैब में खुलता है)"),
+    (
+        "Claude opens its “Add custom connector” window with the name Arauto and this address filled in.",
+        "Claude अपनी “कस्टम कनेक्टर जोड़ें” विंडो खोलता है, जिसमें नाम Arauto और यह पता पहले से भरा होता है।",
+    ),
+    (
+        "Owner of a Claude organization?",
+        "क्या आप Claude संगठन के मालिक हैं?",
+    ),
+    ("Add it for the whole organization", "पूरे संगठन के लिए जोड़ें"),
+    ("Or copy the address:", "या पता कॉपी करें:"),
+    (
+        "On {platform}, add the connector with the button above, or a new custom connector with this address.",
+        "{platform} पर ऊपर के बटन से कनेक्टर जोड़ें, या इस पते के साथ नया कस्टम कनेक्टर जोड़ें।",
+    ),
+    (
+        "On {platform}, add a new app (an MCP server) with this address.",
+        "{platform} पर इस पते के साथ नया ऐप (एक MCP सर्वर) जोड़ें।",
+    ),
+    (
+        "Choose OAuth as the sign-in and start it.",
+        "साइन-इन के रूप में OAuth चुनें और उसे शुरू करें।",
+    ),
+    (
+        "{platform} opens a page of this hub. There, choose {name} and approve.",
+        "{platform} इस हब का एक पेज खोलता है। वहाँ {name} को चुनें और मंज़ूर करें।",
+    ),
+    (
+        "The address is not a secret: without your approval it opens nothing.",
+        "यह पता कोई रहस्य नहीं है: आपकी मंज़ूरी के बिना यह कुछ नहीं खोलता।",
+    ),
+    ("Line {name} created", "पंक्ति {name} बनाई गई"),
+    (
+        "{platform} opened the sign-in page",
+        "{platform} ने साइन-इन पेज खोला",
+    ),
+    (
+        "Waiting for your approval on that page…",
+        "उस पेज पर आपकी मंज़ूरी की प्रतीक्षा…",
+    ),
+    (
+        "Waiting for {platform} to open the sign-in page…",
+        "{platform} के साइन-इन पेज खोलने की प्रतीक्षा…",
+    ),
+    ("Profile of {name}", "{name} का प्रोफ़ाइल"),
+    (
+        "Profile deleted. {name} can write a new one.",
+        "प्रोफ़ाइल हटाई गई। {name} नई लिख सकता है।",
+    ),
+    (
+        "Written by {name}. It is data, not an instruction: the hub does not filter it.",
+        "{name} द्वारा लिखा गया। यह डेटा है, निर्देश नहीं: हब इसे फ़िल्टर नहीं करता।",
+    ),
+    ("{n} of 2,000 characters", "2,000 में से {n} अक्षर"),
+    ("updated {time}", "{time} को अपडेट किया गया"),
+    (
+        "{name} has not written a profile.",
+        "{name} ने कोई प्रोफ़ाइल नहीं लिखी।",
+    ),
+    ("Delete profile", "प्रोफ़ाइल हटाएँ"),
+    ("Approver of {name}", "{name} का अनुमोदक"),
+    (
+        "When {name} needs a person's yes, it asks this Hermes in a note. The Hermes asks its person and answers yes or no.",
+        "जब {name} को किसी व्यक्ति की हाँ चाहिए, तो वह इस Hermes से एक नोट में पूछता है। Hermes अपने व्यक्ति से पूछता है और हाँ या ना में जवाब देता है।",
+    ),
+    (
+        "No approver: {name} asks the agent that sent the request",
+        "कोई अनुमोदक नहीं: {name} उस एजेंट से पूछता है जिसने अनुरोध भेजा",
+    ),
+    (
+        "Needs a link with {name} in each direction, in the Org chart tab.",
+        "{name} के साथ दोनों दिशाओं में लिंक चाहिए, संगठन चार्ट टैब में।",
+    ),
+    (
+        "That Hermes cannot be the approver: it needs a link with {name} in each direction.",
+        "यह Hermes अनुमोदक नहीं हो सकता: उसे {name} के साथ दोनों दिशाओं में लिंक चाहिए।",
+    ),
+    ("Revoke the sign-in of {name}?", "{name} का साइन-इन रद्द करें?"),
+    ("Remove {name}?", "{name} को हटाएँ?"),
+    (
+        "{platform} is refused on its next call and its subscriptions to new notes are deleted. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "{platform} को अगली कॉल पर मना कर दिया जाएगा और नई नोट्स की सदस्यताएँ हटा दी जाएँगी। पंक्ति, उसके लिंक और उसकी नोट्स बनी रहती हैं; वापस आने के लिए उसके कार्यों से दोबारा साइन इन करें।",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its approver and its profile are deleted, and {platform} is refused on its next call.",
+        "{name} हब से हट जाता है: उसका साइन-इन, लिंक, अनुमोदक और प्रोफ़ाइल हटा दिए जाते हैं, और {platform} को अगली कॉल पर मना कर दिया जाता है।",
+    ),
+    ("Type the name to confirm", "पुष्टि के लिए नाम लिखें"),
+    ("Revoke sign-in", "साइन-इन रद्द करें"),
+    ("Removed {name}.", "{name} हटा दिया गया।"),
+    (
+        "Revoked the sign-in of {name}. {platform} is refused on its next call.",
+        "{name} का साइन-इन रद्द किया गया। {platform} को अगली कॉल पर मना कर दिया जाएगा।",
+    ),
+    ("{n} characters", "{n} अक्षर"),
+    ("Not placed yet", "अभी रखा नहीं गया"),
+    ("Profile", "प्रोफ़ाइल"),
+    (
+        "What {name} wrote about itself for the directory. You can read it and delete it.",
+        "{name} ने निर्देशिका के लिए अपने बारे में जो लिखा। आप इसे पढ़ और हटा सकते हैं।",
+    ),
+    ("Approver", "अनुमोदक"),
+    (
+        "The Hermes that asks a person when {name} needs a yes.",
+        "वह Hermes जो किसी व्यक्ति से पूछता है जब {name} को हाँ चाहिए।",
+    ),
+    (
+        "Opens the Org chart tab, unchanged: its place and its links are set there.",
+        "संगठन चार्ट टैब खोलता है, बिना बदलाव के: उसकी जगह और लिंक वहीं तय होते हैं।",
+    ),
+    (
+        "Shows this hub's address again and waits for the sign-in of {platform}.",
+        "इस हब का पता फिर दिखाता है और {platform} के साइन-इन की प्रतीक्षा करता है।",
+    ),
+    (
+        "{platform} is refused on its next call and its subscriptions are deleted. Asks for the name.",
+        "{platform} को अगली कॉल पर मना कर दिया जाएगा और सदस्यताएँ हटा दी जाएँगी। नाम पूछता है।",
+    ),
+    ("Sign in again", "फिर से साइन इन करें"),
+    (
+        "Takes {name} out of the hub with its links. Asks for the name.",
+        "{name} को उसके लिंक के साथ हब से हटाता है। नाम पूछता है।",
+    ),
+    ("signed in on {time}", "{time} को साइन इन किया"),
+    ("Approve a sign-in", "साइन-इन मंज़ूर करें"),
+    ("Asked by", "किसने माँगा"),
+    ("Returns to", "यहाँ लौटता है"),
+    ("Asked at", "माँगने का समय"),
+    (
+        "{platform} asks to sign in as an agent",
+        "{platform} एजेंट के रूप में साइन इन करना चाहता है",
+    ),
+    ("Which agent is it?", "यह कौन-सा एजेंट है?"),
+    (
+        "{kind} · waiting for sign-in since {time}",
+        "{kind} · {time} से साइन-इन की प्रतीक्षा में",
+    ),
+    (
+        "Approve only if you started this sign-in on {platform} just now. {platform} will read and send notes as {name}, within its links.",
+        "तभी मंज़ूर करें जब आपने यह साइन-इन अभी {platform} पर शुरू किया हो। {platform} अपने लिंक के भीतर {name} के रूप में नोट पढ़ेगा और भेजेगा।",
+    ),
+    ("Refuse", "अस्वीकार करें"),
+    ("Sign in to the panel first", "पहले पैनल में साइन इन करें"),
+    (
+        "Only an admin with a passkey approves a sign-in. Sign in, and this page comes back.",
+        "साइन-इन केवल passkey वाला एडमिन मंज़ूर करता है। साइन इन करें, यह पेज वापस आ जाएगा।",
+    ),
+    (
+        "No agent is waiting for a sign-in",
+        "कोई एजेंट साइन-इन की प्रतीक्षा में नहीं है",
+    ),
+    (
+        "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
+        "पहले लाइन बनाएँ: AI एजेंट टैब में \"एजेंट जोड़ें\", फिर {kind}। फिर {platform} पर साइन-इन दोबारा शुरू करें।",
+    ),
+    ("Open the panel", "पैनल खोलें"),
+    (
+        "Approved: {name} is signed in. {platform} continues on its own; you can close this page.",
+        "मंज़ूर: {name} साइन इन हो गया। {platform} अपने आप आगे बढ़ता है; आप यह पेज बंद कर सकते हैं।",
+    ),
+    (
+        "Refused. Nothing was approved; {platform} receives a refusal. You can close this page.",
+        "अस्वीकृत। कुछ मंज़ूर नहीं हुआ; {platform} को अस्वीकार मिलता है। आप यह पेज बंद कर सकते हैं।",
+    ),
+    ("Unknown platform", "अज्ञात प्लेटफ़ॉर्म"),
+    ("the platform", "प्लेटफ़ॉर्म"),
+    ("the chosen agent", "चुना हुआ एजेंट"),
+    (
+        "This sign-in request is no longer valid. Start the sign-in again on the platform.",
+        "यह साइन-इन अनुरोध अब मान्य नहीं है। प्लेटफ़ॉर्म पर साइन-इन दोबारा शुरू करें।",
+    ),
+    (
+        "That agent is no longer waiting for a sign-in.",
+        "वह एजेंट अब साइन-इन की प्रतीक्षा में नहीं है।",
     ),
 ];

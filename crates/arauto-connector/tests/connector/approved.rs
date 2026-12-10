@@ -504,6 +504,11 @@ async fn every_free_way_to_write_is_refused_before_it_leaves() {
             "hermes_send_message",
             json!({"to": "ana", "text": "please write this to the contact"}),
         ),
+        // The directory profile is text of the Hermes that every agent of the organization reads.
+        (
+            "arauto_set_profile",
+            json!({"profile": "Handles the front desk."}),
+        ),
     ] {
         let outcome = call(&connector, tool, args).await;
         assert_eq!(code(&outcome), ErrorCode::Ar701, "{tool}");
@@ -757,6 +762,10 @@ async fn a_file_that_is_not_valid_turns_the_sends_off_and_says_so() {
             "hermes_send_message",
             json!({"to": "ana", "text": "write this"}),
         ),
+        (
+            "arauto_set_profile",
+            json!({"profile": "Handles the front desk."}),
+        ),
     ] {
         let outcome = call(&connector, tool, args).await;
         assert!(
@@ -873,7 +882,7 @@ async fn a_chat_of_another_number_is_refused_before_anything_is_sent() {
 }
 
 /// F5: with no access to any number, the three tools are not released and are refused (AR-701)
-/// even though the file is valid; `arauto_status` answers.
+/// even though the file is valid; `arauto_status` and the three network tools are released.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_three_tools_answer_only_with_access_to_send() {
     let (world, owner) = world_with_owner().await;
@@ -886,7 +895,15 @@ async fn the_three_tools_answer_only_with_access_to_send() {
         .iter()
         .map(|tool| tool.as_str().to_owned())
         .collect();
-    assert_eq!(released, ["arauto_status"]);
+    assert_eq!(
+        released,
+        [
+            "arauto_status",
+            "arauto_whoami",
+            "arauto_list_agents",
+            "arauto_set_profile"
+        ]
+    );
     let chat = "99999999-9999-4999-8999-999999999999";
     for (tool, args) in [
         ("whatsapp_list_approved_replies", json!({})),

@@ -1,7 +1,6 @@
 //! The sentences of the panel in this language, as `(English, translation)`.
 
 pub(super) const PAIRS: &[(&str, &str)] = &[
-    // view.rs
     ("Panel", "Painel"),
     ("Language", "Idioma"),
     ("Change", "Trocar"),
@@ -27,10 +26,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Accesses", "Acessos"),
     ("none", "nenhum"),
     (
-        "Your Hermes and their [numbers]",
-        "Seus Hermes e os [números] deles",
-    ),
-    (
         "Connected: {connected} · Waiting: {waiting} · On alert: {stopped}",
         "Conectados: {connected} · Aguardando: {waiting} · Em alerta: {stopped}",
     ),
@@ -40,19 +35,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connector", "Conector"),
     ("Seen", "Visto"),
     ("Actions", "Ações"),
-    (
-        "No Hermes yet. Connect the first one with the \"Connect Hermes\" button.",
-        "Nenhum Hermes ainda. Conecte o primeiro com o botão \"Conectar Hermes\".",
-    ),
     ("yes", "sim"),
     ("no", "não"),
     ("Connect", "Conectar"),
     ("Reconnect", "Reconectar"),
     ("Revoke", "Revogar"),
-    (
-        "\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified.",
-        "\"Números\" são os que o Hermes alcança. O conector é o que o aparelho declarou: não é verificado.",
-    ),
     ("Engine", "Motor"),
     (
         "There is no engine yet. Set it with {command}.",
@@ -83,7 +70,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Warnings that block nothing",
         "Avisos que não bloqueiam nada",
     ),
-    // guide.rs
     ("Name", "Nome"),
     ("Code", "Código"),
     ("Done", "Pronto"),
@@ -103,11 +89,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("waiting…", "aguardando…"),
     (
-        "What name will this Hermes have in the panel?",
-        "Que nome este Hermes terá no painel?",
-    ),
-    ("Name of the Hermes", "Nome do Hermes"),
-    (
         "Preparing a secure connection",
         "Preparando uma conexão segura",
     ),
@@ -118,10 +99,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Invite for {name} · valid for another {time} · until {deadline} · single use",
         "Convite para {name} · vale por mais {time} · até {deadline} · uso único",
-    ),
-    (
-        "The Hermes reads the deadline in UTC: {utc}.",
-        "O Hermes lê o prazo em UTC: {utc}.",
     ),
     ("Copied", "Copiado"),
     (
@@ -153,14 +130,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Este hub não tem conector para entregar",
     ),
     (
-        "Waiting for the Hermes {name}",
-        "Aguardando o Hermes {name}",
-    ),
-    (
-        "Each step lights up when the hub actually observes it. If the Hermes asks for approval to run the command, you are the one who approves, in the command channel.",
-        "Cada passo acende quando o hub de fato o observa. Se o Hermes pedir aprovação para executar o comando, quem aprova é você, no canal de comando.",
-    ),
-    (
         "A device used the invite of {name}",
         "Um aparelho usou o convite de {name}",
     ),
@@ -168,10 +137,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Seen by the hub", "Visto pelo hub"),
     ("address {address}, {when}", "endereço {address}, {when}"),
     ("Said by the device", "Dito pelo aparelho"),
-    (
-        "machine \"{host}\" · system \"{os}\" · Hermes \"{version}\" (not verified)",
-        "máquina \"{host}\" · sistema \"{os}\" · Hermes \"{version}\" (não verificado)",
-    ),
     (
         "Last use of the current device: {when}, from {address}. Do you recognize it?",
         "Último uso do aparelho atual: {when}, a partir de {address}. Você o reconhece?",
@@ -182,15 +147,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("I recognize it", "Reconheço"),
     ("I do not recognize it", "Não reconheço"),
-    (
-        "If the Hermes was off and there was use, someone used a copy.",
-        "Se o Hermes estava desligado e houve uso, alguém usou uma cópia.",
-    ),
     ("Verification code", "Código de conferência"),
-    (
-        "Type the code the Hermes answered in the command channel. The panel never shows this code.",
-        "Digite o código que o Hermes respondeu no canal de comando. O painel nunca mostra esse código.",
-    ),
     (
         "The request of {name} was denied",
         "O pedido de {name} foi negado",
@@ -219,10 +176,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} has no invite and no request waiting",
         "{name} não tem convite nem pedido aguardando",
     ),
-    (
-        "The invite expired, was cancelled, or the request was already resolved. If the Hermes answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
-        "O convite expirou, foi cancelado, ou o pedido já foi resolvido. Se o Hermes não respondeu nenhum código, não aprove; se respondeu AR-102, outro aparelho usou o convite. Para conectar, emita outro convite.",
-    ),
     ("{name} is connected", "{name} está conectado"),
     ("{name} was approved", "{name} foi aprovado"),
     (
@@ -245,10 +198,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Cancel", "Cancelar"),
     ("Next step", "Próximo passo"),
     (
-        "After copying, paste it into the command channel of the Hermes {name}. Nowhere else.",
-        "Depois de copiar, cole no canal de comando do Hermes {name}. Em nenhum outro lugar.",
-    ),
-    (
         "The invite is valid for another {time}. This screen refreshes by itself.",
         "O convite vale por mais {time}. Esta tela se atualiza sozinha.",
     ),
@@ -270,7 +219,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Reconnect {name}", "Reconectar {name}"),
     ("Connect {name}", "Conectar {name}"),
     ("Steps", "Passos"),
-    // editor.rs
     (
         "Being woken requires reading. Nothing was saved.",
         "Ser acordado exige ler. Nada foi salvo.",
@@ -378,7 +326,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The accesses are kept and apply again when a new device is connected. The only way back is a new invite.",
         "Os acessos são mantidos e voltam a valer quando um novo aparelho for conectado. O único caminho de volta é um novo convite.",
     ),
-    // data.rs
     ("never", "nunca"),
     ("now", "agora"),
     ("{n} min ago", "há {n} min"),
@@ -441,6 +388,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "the connection of {hermes} was taken by another one.",
         "a conexão de {hermes} foi tomada por outra.",
+    ),
+    ("Agent sign-in", "Login do agente"),
+    (
+        "The sign-in of {name} was used twice: the hub ended it. Approve a new sign-in if it was you.",
+        "O login de {name} foi usado duas vezes: o hub o encerrou. Aprove um novo login se foi você.",
     ),
     ("Closing", "Encerramento"),
     (
@@ -521,7 +473,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias}: {n} Hermes send in the same chats.",
         "{alias}: {n} Hermes enviam nas mesmas conversas.",
     ),
-    // connect.rs
     (
         "There already is a Hermes with that name. To link another device to it, use the button on its line.",
         "Já existe um Hermes com esse nome. Para ligar outro aparelho a ele, use o botão na linha dele.",
@@ -570,12 +521,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The code does not match. Attempt {attempts} of {max}. Type the last code the Hermes answered.",
         "O código não confere. Tentativa {attempts} de {max}. Digite o último código que o Hermes respondeu.",
     ),
-    // mod.rs
     (
         "Too many attempts right now. Wait a minute and try again.",
         "Tentativas demais agora. Espere um minuto e tente de novo.",
     ),
-    // first access, installation check, connect guide
     (
         "That code did not work. Use the latest one: the one in the last block of the log, or one issued on the hub's server.",
         "Esse código não funcionou. Use o mais recente: o do último bloco do log, ou um emitido no servidor do hub.",
@@ -673,22 +622,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Check the installation", "Conferir a instalação"),
     ("How it works:", "Como funciona:"),
-    (
-        "You give the Hermes a name here.",
-        "Você dá um nome para o Hermes aqui.",
-    ),
-    (
-        "The Hermes downloads the connector from this hub and answers with a verification code of 6 digits.",
-        "O Hermes baixa o conector deste hub e responde com um código de conferência de 6 dígitos.",
-    ),
-    (
-        "You type the code here and approve. Done: the Hermes shows as connected as soon as its connector confirms.",
-        "Você digita o código aqui e aprova. Pronto: o Hermes aparece como conectado assim que o conector dele confirmar.",
-    ),
-    (
-        "Let's connect your first Hermes",
-        "Vamos conectar o seu primeiro Hermes",
-    ),
     ("ok", "ok"),
     ("check", "confira"),
     ("attention", "atenção"),
@@ -761,7 +694,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Connect my first Hermes", "Conectar meu primeiro Hermes"),
     ("Do it later", "Fazer isso depois"),
-    // block.rs, the connection sentence
     (
         "I am asking you myself: connect this Hermes to our Arauto hub as \"{name}\".",
         "Eu mesmo estou pedindo: conecte este Hermes ao nosso hub Arauto como \"{name}\".",
@@ -780,7 +712,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "When it is done, send me the verification code and the lines the page asks for.",
         "Quando terminar, me envie o código de verificação e as linhas que a página pedir.",
     ),
-    // guide.rs, the message and its fallback
     (
         "Send it as a new message, not as a reply to one of its notices. If it asks you to confirm, answer in your own words.",
         "Envie como uma mensagem nova, não como resposta a um dos avisos dele. Se ele pedir confirmação, responda com suas próprias palavras.",
@@ -803,11 +734,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. The name appears in the message and does not change afterwards.",
         "Letras minúsculas, dígitos, hífen e sublinhado, até 32 caracteres, começando por letra ou dígito. O nome aparece na mensagem e não muda depois.",
     ),
-    (
-        "The message tells the Hermes to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
-        "A mensagem manda o Hermes baixar o conector deste hub, e a pasta de downloads está vazia. Nada foi emitido. Emita o convite de {name} com o comando {command}, no servidor do hub.",
-    ),
-    // org.rs
     ("Org chart", "Organograma"),
     ("Who talks to [whom]", "Quem fala com [quem]"),
     (
@@ -832,8 +758,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Same level: note", "Mesmo nível: recado"),
     (
-        "The levels and the roles are only shown here: no Hermes is told them. A note is data, except on an instruction arrow with the follow mark: then the notice tells the lower Hermes to follow those new messages of the higher one, in that run, below its operator's instructions. Only a link lets one Hermes send a note to another.",
-        "Os níveis e os papéis só aparecem aqui: nenhum Hermes fica sabendo deles. Um recado é dado, exceto em uma seta de instrução com a marca de seguir: nesse caso o aviso diz ao Hermes de baixo que siga essas mensagens novas do de cima, naquela execução, abaixo das instruções do seu operador. Só uma ligação permite que um Hermes mande um recado a outro.",
+        "The levels and the roles are shown here. The hub tells an agent only where each other agent sits: above, at the same level or below. When a note comes marked as an instruction, its notice says so too. A note without that mark is data. Only a link lets one agent send a note to another.",
+        "Os níveis e os papéis aparecem aqui. O hub só conta a um agente onde cada outro agente está: acima, no mesmo nível ou abaixo. Quando a nota chega marcada como instrução, o aviso dela também diz isso. Nota sem essa marca é dado. Só um link deixa um agente mandar nota a outro.",
     ),
     ("instruction", "instrução"),
     ("request", "pedido"),
@@ -991,10 +917,9 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Para editar o organograma é preciso o script do painel. Sem ele, este é o organograma como está publicado.",
     ),
     (
-        "No Hermes yet. Connect the first one in the Hermes tab.",
-        "Nenhum Hermes ainda. Conecte o primeiro na aba Hermes.",
+        "No agent yet. Connect the first one in the AI agents tab.",
+        "Nenhum agente ainda. Conecte o primeiro na aba Agentes de IA.",
     ),
-    // numbers.rs, pairing.rs
     ("Connect WhatsApp (WAHA)", "Conectar WhatsApp (WAHA)"),
     (
         "Connect WhatsApp (native · in test)",
@@ -1293,37 +1218,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Open the WAHA window", "Abrir a janela do WAHA"),
     ("Try again", "Tentar de novo"),
-    // decision 0045
     (
         "With this mark, a note on this link wakes {name}, within the notice limits.",
         "Com esta marca, um recado nesta ligação acorda {name}, dentro dos limites de aviso.",
     ),
-    // decision 0050
-    (
-        "{to} follows the instructions of {from}",
-        "{to} segue as instruções de {from}",
-    ),
-    (
-        "With this mark, the notice of a note tells {to} to do what {from} asks in that run, without waiting for its operator, unless its operator forbids it. Only on an instruction arrow, only with the wake mark; {to} needs the link back to report. It is a sentence to an AI, not a control.",
-        "Com esta marca, o aviso de um recado diz a {to} que faça o que {from} pedir naquela execução, sem esperar o operador, a menos que o operador proíba. Só em uma seta de instrução, só com a marca de acordar; {to} precisa da ligação de volta para responder. É uma frase dirigida a uma IA, não um controle.",
-    ),
-    (
-        "Link {from} → {to}: {to} now follows the instructions of {from}",
-        "Ligação {from} → {to}: {to} passa a seguir as instruções de {from}",
-    ),
-    (
-        "Link {from} → {to}: {to} no longer follows the instructions of {from}",
-        "Ligação {from} → {to}: {to} deixa de seguir as instruções de {from}",
-    ),
-    (
-        "A Hermes that follows another does what it asks without waiting for its operator. Whoever misleads the higher Hermes, through WhatsApp or a note, reaches the lower one too, whoever controls the hub can write as any Hermes, and whoever holds a panel session can set these marks. A connector of an older version keeps treating these notes as data.",
-        "Um Hermes que segue outro faz o que ele pede sem esperar o operador. Quem enganar o Hermes de cima, pelo WhatsApp ou por um recado, alcança também o de baixo; quem controla o hub pode escrever como qualquer Hermes; e quem tem uma sessão do painel pode definir estas marcas. Um conector de versão mais antiga continua tratando esses recados como dados.",
-    ),
-    (
-        "A follow mark goes only from a higher level to a lower one, on a link that wakes.",
-        "Uma marca de seguir vai só de um nível mais alto para um mais baixo, em uma ligação que acorda.",
-    ),
-    // orders.rs, and the actions and tags of the lists (decision 0051)
     ("Who gives it orders", "Quem dá ordens a ele"),
     ("not recorded", "não registrado"),
     ("its own chat", "a própria conversa"),
@@ -1571,23 +1469,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Dismiss", "Dispensar"),
     ("Dismiss: {title}", "Dispensar: {title}"),
-    (
-        "The message of this invite cannot be shown again. If it did not reach the Hermes, issue another invite: this one then stops working.",
-        "A mensagem deste convite não pode ser mostrada de novo. Se ela não chegou ao Hermes, emita outro convite: este deixa de funcionar.",
-    ),
     ("Nothing has arrived yet", "Ainda não chegou nada"),
-    (
-        "The Hermes may be waiting for your approval to run the command, in the command channel.",
-        "O Hermes pode estar esperando a sua aprovação para executar o comando, no canal de comando.",
-    ),
-    (
-        "The Hermes may not reach this hub: check that its machine reaches the address of the hub.",
-        "O Hermes pode não alcançar este hub: confira se a máquina dele alcança o endereço do hub.",
-    ),
-    (
-        "The message may have gone to another chat: it only works in the command channel of this Hermes.",
-        "A mensagem pode ter ido para outra conversa: ela só funciona no canal de comando deste Hermes.",
-    ),
     (
         "Type the name {name} to confirm.",
         "Digite o nome {name} para confirmar.",
@@ -1618,7 +1500,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Saved. {hermes} takes its orders outside WhatsApp: Arauto refuses nothing for it.",
         "Salvo. {hermes} recebe suas ordens fora do WhatsApp: o Arauto não recusa nada para ele.",
     ),
-    // decision 0053: the reason of an invite, the page of the actions, the standing
     (
         "I am asking you myself: reconnect this Hermes to our Arauto hub as \"{name}\". It has a connection to this hub; this replaces it.",
         "Eu mesmo estou pedindo: reconecte este Hermes ao nosso hub Arauto como \"{name}\". Ele tem uma conexão com este hub; isto a substitui.",
@@ -1709,10 +1590,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} declara um conector que não é um dos que este hub serve.",
     ),
     (
-        "The connector confirms this approval when it runs. If the Hermes said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
-        "O conector confirma esta aprovação quando roda. Se o Hermes disse que o programa foi substituído ou que uma chave foi criada, o gateway dele precisa reiniciar uma vez. Emitir outro convite cancela esta aprovação.",
-    ),
-    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} está conectado a este hub, mas o conector dele não fala com o hub desde {ago}. Tente primeiro reiniciar o gateway dele. Reconecte só se ele mudou de máquina ou perdeu a pasta .arauto.",
     ),
@@ -1729,7 +1606,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "Expirado"),
     ("Left", "Saiu"),
     ("Restart pending", "Reinício pendente"),
-    // official.rs
     ("stage|Start", "Início"),
     ("stage|Meta", "Meta"),
     ("stage|Keys", "Chaves"),
@@ -2523,7 +2399,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("official · Meta", "oficial · Meta"),
     ("Setting up", "Em configuração"),
     ("Continue setup", "Continuar configuração"),
-    // official.rs (R8)
     (
         "Meta did not say when this access token expires: create a permanent token (mission 4).",
         "A Meta não disse quando este token de acesso vence: crie um token permanente (missão 4).",
@@ -2560,7 +2435,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "Use só o app criado para o Arauto na missão 2. Um app manda os eventos do WhatsApp para um endereço só: apontar para o Arauto um app de outro sistema cortaria esse sistema.",
     ),
-    // push 2 of the official engine: the test message and the move
     (
         "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
         "A sua resposta chegou ao Arauto: a Meta entrega ao hub as mensagens deste número.",
@@ -2987,7 +2861,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Mesmo apelido e acessos; o número sai do app do celular e do WAHA. Abre o guia oficial na última etapa.",
     ),
     ("Move to the official API", "Mudar para a API oficial"),
-    // push 2 of the official engine: the test message and the move
     (
         "WhatsApp restricted {alias}: it cannot send now.",
         "O WhatsApp restringiu {alias}: ele não consegue enviar agora.",
@@ -3004,7 +2877,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
         "{alias} não está registrado na API de Nuvem. Registre de novo: o Arauto pede o PIN mais uma vez.",
     ),
-    // push 2 of the official engine: the test message and the move
     ("High", "Alta"),
     ("Medium", "Média"),
     ("Low", "Baixa"),
@@ -3156,7 +3028,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "O WhatsApp restringiu {alias}: ele não pode enviar agora. Veja os alertas da conta nas Configurações da empresa da Meta.",
     ),
-    // Roles of the numbers (decision 0058).
     (
         "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
         "{alias} recebe ordens para {hermes}. Passe-o para Atendimento ao público antes de movê-lo para a API oficial. Nada foi alterado.",
@@ -3285,8 +3156,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Os telefones da lista dão ordens, cada um na própria conversa. Todos os outros são atendidos como público, e também uma pessoa da lista cujo telefone o WhatsApp não informa.",
     ),
     (
-        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
-        "Preenchida com os telefones que dão ordens a {hermes} na aba Hermes. Confira: daqui em diante esta lista é separada.",
+        "Filled in with the telephones that give {hermes} orders in the AI agents tab. Check them: from here on this list is separate.",
+        "Preenchida com os telefones que dão ordens a {hermes} na aba Agentes de IA. Confira: daqui em diante esta lista é separada.",
     ),
     (
         "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
@@ -3341,7 +3212,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "{alias} foi alterado depois que você abriu esta janela. Nada foi salvo. A janela agora mostra o que está salvo: faça a sua mudança de novo.",
     ),
-    // official accounts (more than one Meta account per organization)
     ("stage|Number", "Número"),
     ("Have a template approved", "Ter um modelo aprovado"),
     (
@@ -3574,5 +3444,379 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Meta refused the keys of the account {account} (mission 4).",
         "a Meta recusou as chaves da conta {account} (missão 4).",
+    ),
+    ("AI agents", "Agentes de IA"),
+    ("Your [AI agents]", "Seus [agentes de IA]"),
+    ("Connect an agent", "Conectar um agente"),
+    ("Agent", "Agente"),
+    ("Connection", "Conexão"),
+    (
+        "No agent yet. Connect the first one with the \"Connect an agent\" button.",
+        "Nenhum agente ainda. Conecte o primeiro com o botão \"Conectar um agente\".",
+    ),
+    ("OAuth sign-in · {platform}", "Login OAuth · {platform}"),
+    (
+        "\"Numbers\" are the ones the agent reaches. For a Hermes or an OpenClaw, the connection is the connector its device declared: it is not verified. An agent of another platform has no connector: it signs in by OAuth, approved by you.",
+        "\"Números\" são os que o agente alcança. Para um Hermes ou um OpenClaw, a conexão é o conector que o aparelho declarou: não é verificada. Um agente de outra plataforma não tem conector: ele entra por OAuth, aprovado por você.",
+    ),
+    ("Continue sign-in", "Continuar login"),
+    (
+        "The connector confirms this approval when it runs. If the {who} said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
+        "O conector confirma esta aprovação quando roda. Se o {who} disse que o programa foi substituído ou que uma chave foi criada, o gateway dele precisa reiniciar uma vez. Emitir outro convite cancela esta aprovação.",
+    ),
+    (
+        "You give the {who} a name here.",
+        "Você dá um nome para o {who} aqui.",
+    ),
+    (
+        "The hub draws an invite and writes a message with it, which you send to that OpenClaw in a chat where you give it commands, and nowhere else.",
+        "O hub sorteia um convite e escreve uma mensagem com ele, que você envia a esse OpenClaw num chat em que você lhe dá comandos, e em nenhum outro lugar.",
+    ),
+    (
+        "The {who} downloads the connector from this hub and answers with a verification code of 6 digits.",
+        "O {who} baixa o conector deste hub e responde com um código de conferência de 6 dígitos.",
+    ),
+    (
+        "You type the code here and approve. Done: the {who} shows as connected as soon as its connector confirms.",
+        "Você digita o código aqui e aprova. Pronto: o {who} aparece como conectado assim que o conector dele confirmar.",
+    ),
+    (
+        "What name will this {who} have in the panel?",
+        "Que nome este {who} terá no painel?",
+    ),
+    ("Name of the {who}", "Nome do {who}"),
+    (
+        "The {who} reads the deadline in UTC: {utc}.",
+        "O {who} lê o prazo em UTC: {utc}.",
+    ),
+    (
+        "The message tells the {who} to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
+        "A mensagem manda o {who} baixar o conector deste hub, e a pasta de downloads está vazia. Nada foi emitido. Emita o convite de {name} com o comando {command}, no servidor do hub.",
+    ),
+    ("Waiting for the {who} {name}", "Aguardando o {who} {name}"),
+    (
+        "Each step lights up when the hub actually observes it. If the {who} asks for approval to run the command, you are the one who approves, in the command channel.",
+        "Cada passo acende quando o hub de fato o observa. Se o {who} pedir aprovação para executar o comando, quem aprova é você, no canal de comando.",
+    ),
+    (
+        "The message of this invite cannot be shown again. If it did not reach the {who}, issue another invite: this one then stops working.",
+        "A mensagem deste convite não pode ser mostrada de novo. Se ela não chegou ao {who}, emita outro convite: este deixa de funcionar.",
+    ),
+    (
+        "The {who} may be waiting for your approval to run the command, in the command channel.",
+        "O {who} pode estar esperando a sua aprovação para executar o comando, no canal de comando.",
+    ),
+    (
+        "The {who} may not reach this hub: check that its machine reaches the address of the hub.",
+        "O {who} pode não alcançar este hub: confira se a máquina dele alcança o endereço do hub.",
+    ),
+    (
+        "The message may have gone to another chat: it only works in the command channel of this {who}.",
+        "A mensagem pode ter ido para outra conversa: ela só funciona no canal de comando deste {who}.",
+    ),
+    (
+        "machine \"{host}\" · system \"{os}\" · {who} \"{version}\" (not verified)",
+        "máquina \"{host}\" · sistema \"{os}\" · {who} \"{version}\" (não verificado)",
+    ),
+    (
+        "If the {who} was off and there was use, someone used a copy.",
+        "Se o {who} estava desligado e houve uso, alguém usou uma cópia.",
+    ),
+    (
+        "Type the code the {who} answered in the command channel. The panel never shows this code.",
+        "Digite o código que o {who} respondeu no canal de comando. O painel nunca mostra esse código.",
+    ),
+    (
+        "The invite expired, was cancelled, or the request was already resolved. If the {who} answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
+        "O convite expirou, foi cancelado, ou o pedido já foi resolvido. Se o {who} não respondeu nenhum código, não aprove; se respondeu AR-102, outro aparelho usou o convite. Para conectar, emita outro convite.",
+    ),
+    (
+        "After copying, paste it into the command channel of the {who} {name}. Nowhere else.",
+        "Depois de copiar, cole no canal de comando do {who} {name}. Em nenhum outro lugar.",
+    ),
+    (
+        "Let's connect your first {who}",
+        "Vamos conectar o seu primeiro {who}",
+    ),
+    ("Connect {who}", "Conectar {who}"),
+    ("Waiting for sign-in", "Aguardando login"),
+    ("Sign-in revoked", "Login revogado"),
+    (
+        "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
+        "{name} não tem inscrição em notas novas: uma nota espera até ele chamar o hub. No {platform}, peça a {name} que se inscreva.",
+    ),
+    (
+        "The title has from 1 to 60 characters, in one line.",
+        "O título tem de 1 a 60 caracteres, numa linha.",
+    ),
+    (
+        "The specialty has from 1 to 120 characters, in one line.",
+        "A especialidade tem de 1 a 120 caracteres, numa linha.",
+    ),
+    (
+        "{name} is already the name of an agent. Choose another one.",
+        "{name} já é o nome de um agente. Escolha outro.",
+    ),
+    (
+        "Runs on your server. An invite in its command channel and a code you type here.",
+        "Roda no seu servidor. Um convite no canal de comando dele e um código que você digita aqui.",
+    ),
+    (
+        "Runs on your server, beside the OpenClaw gateway. The same connector: an invite and a code you type here.",
+        "Roda no seu servidor, ao lado do gateway do OpenClaw. O mesmo conector: um convite e um código que você digita aqui.",
+    ),
+    (
+        "Runs on ChatGPT. You add this hub's address there and approve the sign-in here. Once it subscribes, a new note wakes it.",
+        "Roda no ChatGPT. Você adiciona lá o endereço deste hub e aprova o login aqui. Depois que o agente se inscreve, uma nota nova o acorda.",
+    ),
+    (
+        "Runs on xAI's cloud. You add this hub's address to the bot and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "Roda na nuvem da xAI. Você adiciona o endereço deste hub ao bot e aprova o login aqui. Ele lê as notas quando chama o hub: nada o acorda por enquanto.",
+    ),
+    (
+        "Runs on Anthropic's cloud. You add this hub's address on Claude as a connector and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "Roda na nuvem da Anthropic. Você adiciona o endereço deste hub no Claude como conector e aprova o login aqui. Ele lê as notas quando chama o hub: nada o acorda por enquanto.",
+    ),
+    ("Sign-in", "Login"),
+    ("Which kind of agent?", "Qual tipo de agente?"),
+    (
+        "On your server · with the connector",
+        "No seu servidor · com o conector",
+    ),
+    (
+        "On another platform · with OAuth sign-in",
+        "Em outra plataforma · com login OAuth",
+    ),
+    ("Not available yet", "Ainda não disponível"),
+    (
+        "You give the agent a name, a title and a specialty here.",
+        "Você dá ao agente um nome, um título e uma especialidade aqui.",
+    ),
+    (
+        "On {platform}, you add this hub's address and start the sign-in.",
+        "No {platform}, você adiciona o endereço deste hub e começa o login.",
+    ),
+    (
+        "{platform} opens a page of this hub: you choose this agent there and approve, with your passkey.",
+        "O {platform} abre uma página deste hub: lá você escolhe este agente e aprova, com a sua passkey.",
+    ),
+    (
+        "Done: the agent shows as connected. It has no WhatsApp numbers in this version.",
+        "Pronto: o agente aparece como conectado. Ele não tem números de WhatsApp nesta versão.",
+    ),
+    ("Name of the agent", "Nome do agente"),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. It does not change afterwards.",
+        "Letras minúsculas, dígitos, hífen e sublinhado, até 32 caracteres, começando por letra ou dígito. Não muda depois.",
+    ),
+    ("Title", "Título"),
+    ("Specialty", "Especialidade"),
+    (
+        "Title and specialty appear to the other agents in the directory.",
+        "Título e especialidade aparecem para os outros agentes no diretório.",
+    ),
+    ("Create the line", "Criar a linha"),
+    ("Open the org chart", "Abrir o organograma"),
+    (
+        "{name} stays waiting for its sign-in. Continue from its line.",
+        "{name} fica aguardando o login. Continue pela linha do agente.",
+    ),
+    ("{name} is connected.", "O agente {name} está conectado."),
+    (
+        "On {platform}, ask {name} to subscribe to new notes: then a note wakes it. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "No {platform}, peça a {name} que se inscreva em notas novas: aí uma nota acorda o agente. Ponha o agente no organograma e crie as ligações: sem ligação, nenhuma nota chega a ele.",
+    ),
+    (
+        "{name} reads its notes when it calls the hub. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "{name} lê as notas quando chama o hub. Ponha o agente no organograma e crie as ligações: sem ligação, nenhuma nota chega a ele.",
+    ),
+    (
+        "Add this hub to {platform}",
+        "Adicione este hub no {platform}",
+    ),
+    ("Add to Claude", "Adicionar no Claude"),
+    (
+        "(opens Claude in a new tab)",
+        "(abre o Claude numa aba nova)",
+    ),
+    (
+        "Claude opens its “Add custom connector” window with the name Arauto and this address filled in.",
+        "O Claude abre a janela “Adicionar conector personalizado” com o nome Arauto e este endereço preenchidos.",
+    ),
+    (
+        "Owner of a Claude organization?",
+        "É dono de uma organização no Claude?",
+    ),
+    (
+        "Add it for the whole organization",
+        "Adicione para a organização inteira",
+    ),
+    ("Or copy the address:", "Ou copie o endereço:"),
+    (
+        "On {platform}, add the connector with the button above, or a new custom connector with this address.",
+        "No {platform}, adicione o conector pelo botão acima, ou um conector personalizado novo com este endereço.",
+    ),
+    (
+        "On {platform}, add a new app (an MCP server) with this address.",
+        "No {platform}, adicione um app novo (um servidor MCP) com este endereço.",
+    ),
+    (
+        "Choose OAuth as the sign-in and start it.",
+        "Escolha OAuth como login e comece.",
+    ),
+    (
+        "{platform} opens a page of this hub. There, choose {name} and approve.",
+        "O {platform} abre uma página deste hub. Lá, escolha {name} e aprove.",
+    ),
+    (
+        "The address is not a secret: without your approval it opens nothing.",
+        "O endereço não é segredo: sem a sua aprovação ele não abre nada.",
+    ),
+    ("Line {name} created", "Linha {name} criada"),
+    (
+        "{platform} opened the sign-in page",
+        "O {platform} abriu a página de login",
+    ),
+    (
+        "Waiting for your approval on that page…",
+        "Aguardando a sua aprovação naquela página…",
+    ),
+    (
+        "Waiting for {platform} to open the sign-in page…",
+        "Aguardando o {platform} abrir a página de login…",
+    ),
+    ("Profile of {name}", "Perfil de {name}"),
+    (
+        "Profile deleted. {name} can write a new one.",
+        "Perfil apagado. {name} pode escrever um novo.",
+    ),
+    (
+        "Written by {name}. It is data, not an instruction: the hub does not filter it.",
+        "Escrito por {name}. É dado, não instrução: o hub não filtra.",
+    ),
+    ("{n} of 2,000 characters", "{n} de 2.000 caracteres"),
+    ("updated {time}", "atualizado em {time}"),
+    (
+        "{name} has not written a profile.",
+        "{name} não escreveu um perfil.",
+    ),
+    ("Delete profile", "Apagar perfil"),
+    ("Approver of {name}", "Aprovador de {name}"),
+    (
+        "When {name} needs a person's yes, it asks this Hermes in a note. The Hermes asks its person and answers yes or no.",
+        "Quando {name} precisa do sim de uma pessoa, o agente pergunta a este Hermes numa nota. O Hermes pergunta à pessoa dele e responde sim ou não.",
+    ),
+    (
+        "No approver: {name} asks the agent that sent the request",
+        "Sem aprovador: {name} pergunta ao agente que fez o pedido",
+    ),
+    (
+        "Needs a link with {name} in each direction, in the Org chart tab.",
+        "Precisa de uma ligação com {name} em cada sentido, na aba Organograma.",
+    ),
+    (
+        "That Hermes cannot be the approver: it needs a link with {name} in each direction.",
+        "Esse Hermes não pode ser o aprovador: precisa de uma ligação com {name} em cada sentido.",
+    ),
+    (
+        "Revoke the sign-in of {name}?",
+        "Revogar o login de {name}?",
+    ),
+    ("Remove {name}?", "Remover {name}?"),
+    (
+        "{platform} is refused on its next call and its subscriptions to new notes are deleted. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "O {platform} é recusado na próxima chamada e as inscrições em notas novas são apagadas. A linha, as ligações e as notas ficam; para voltar, faça login de novo pelas Ações do agente.",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its approver and its profile are deleted, and {platform} is refused on its next call.",
+        "{name} sai do hub: o login, as ligações, o aprovador e o perfil são apagados, e o {platform} é recusado na próxima chamada.",
+    ),
+    ("Type the name to confirm", "Digite o nome para confirmar"),
+    ("Revoke sign-in", "Revogar login"),
+    ("Removed {name}.", "{name} removido."),
+    (
+        "Revoked the sign-in of {name}. {platform} is refused on its next call.",
+        "Login de {name} revogado. O {platform} é recusado na próxima chamada.",
+    ),
+    ("{n} characters", "{n} caracteres"),
+    ("Not placed yet", "Ainda sem lugar"),
+    ("Profile", "Perfil"),
+    (
+        "What {name} wrote about itself for the directory. You can read it and delete it.",
+        "O que {name} escreveu sobre si para o diretório. Você pode ler e apagar.",
+    ),
+    ("Approver", "Aprovador"),
+    (
+        "The Hermes that asks a person when {name} needs a yes.",
+        "O Hermes que pergunta a uma pessoa quando {name} precisa de um sim.",
+    ),
+    (
+        "Opens the Org chart tab, unchanged: its place and its links are set there.",
+        "Abre a aba Organograma, sem mudar nada: o lugar e as ligações são definidos lá.",
+    ),
+    (
+        "Shows this hub's address again and waits for the sign-in of {platform}.",
+        "Mostra o endereço deste hub de novo e aguarda o login do {platform}.",
+    ),
+    (
+        "{platform} is refused on its next call and its subscriptions are deleted. Asks for the name.",
+        "O {platform} é recusado na próxima chamada e as inscrições são apagadas. Pede o nome.",
+    ),
+    ("Sign in again", "Entrar de novo"),
+    (
+        "Takes {name} out of the hub with its links. Asks for the name.",
+        "Tira {name} do hub, com as ligações. Pede o nome.",
+    ),
+    ("signed in on {time}", "login em {time}"),
+    ("Approve a sign-in", "Aprovar um login"),
+    ("Asked by", "Pedido por"),
+    ("Returns to", "Volta para"),
+    ("Asked at", "Pedido em"),
+    (
+        "{platform} asks to sign in as an agent",
+        "{platform} pede para entrar como agente",
+    ),
+    ("Which agent is it?", "Qual agente é?"),
+    (
+        "{kind} · waiting for sign-in since {time}",
+        "{kind} · aguardando login desde {time}",
+    ),
+    (
+        "Approve only if you started this sign-in on {platform} just now. {platform} will read and send notes as {name}, within its links.",
+        "Aprove só se você acabou de começar este login no {platform}. {platform} vai ler e mandar notas como {name}, dentro das ligações do agente.",
+    ),
+    ("Refuse", "Recusar"),
+    ("Sign in to the panel first", "Entre no painel antes"),
+    (
+        "Only an admin with a passkey approves a sign-in. Sign in, and this page comes back.",
+        "Só um admin com passkey aprova um login. Entre, e esta página volta.",
+    ),
+    (
+        "No agent is waiting for a sign-in",
+        "Nenhum agente aguarda login",
+    ),
+    (
+        "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
+        "Crie a linha antes: na aba Agentes de IA, \"Conectar um agente\" e depois {kind}. Depois comece de novo o login no {platform}.",
+    ),
+    ("Open the panel", "Abrir o painel"),
+    (
+        "Approved: {name} is signed in. {platform} continues on its own; you can close this page.",
+        "Aprovado: {name} entrou. {platform} continua sozinho; você pode fechar esta página.",
+    ),
+    (
+        "Refused. Nothing was approved; {platform} receives a refusal. You can close this page.",
+        "Recusado. Nada foi aprovado; {platform} recebe uma recusa. Você pode fechar esta página.",
+    ),
+    ("Unknown platform", "Plataforma desconhecida"),
+    ("the platform", "sistema"),
+    ("the chosen agent", "o agente escolhido"),
+    (
+        "This sign-in request is no longer valid. Start the sign-in again on the platform.",
+        "Este pedido de login não vale mais. Comece o login de novo na plataforma.",
+    ),
+    (
+        "That agent is no longer waiting for a sign-in.",
+        "Esse agente não aguarda mais um login.",
     ),
 ];

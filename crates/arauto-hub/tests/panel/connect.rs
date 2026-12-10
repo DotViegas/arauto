@@ -23,7 +23,7 @@ const CONNECTOR: &str = "arauto-connector-linux-x86_64";
 const CONNECTOR_SHA256: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
 /// A hub that serves a connector: the only kind the panel makes a block for.
-async fn serving() -> Fixture {
+pub async fn serving() -> Fixture {
     let mut fixture = Fixture::stopped(
         support::install().await,
         fixture::settings(),
@@ -170,7 +170,9 @@ async fn the_guide_connects_a_hermes_from_the_name_to_the_session() {
     let cookie = browser.signed_in(&fixture).await;
 
     // Step 1: the name. The page under the guide cannot be reached while it is open.
-    let asks = browser.get("/hermes/connect", Some(&cookie)).await;
+    let asks = browser
+        .get("/hermes/connect?kind=hermes", Some(&cookie))
+        .await;
     assert_eq!(asks.status, 200);
     let asks = asks.text();
     assert!(asks.contains("What name will this Hermes have in the panel?"));
@@ -950,7 +952,7 @@ async fn what_a_device_says_of_itself_is_shown_as_text() {
         "{page}"
     );
     assert!(page.contains("&quot;&gt;&lt;img src=x onerror=alert(2)&gt;"));
-    assert!(!page.contains("<script>alert") && !page.contains("<img"));
+    assert!(!page.contains("<script>alert") && !page.contains("<img src=x"));
     assert_eq!(
         page.matches("</dialog>").count(),
         1,

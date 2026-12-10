@@ -814,6 +814,19 @@ async fn serve() -> anyhow::Result<Report> {
         }
         None => {}
     }
+    match running.agents_addr() {
+        Some(agents) => {
+            tracing::info!(%agents, "the port of the agents of other platforms is listening");
+        }
+        None if config.agents.is_none()
+            && std::env::var_os(arauto_hub::config::names::LISTEN_AGENTS).is_some() =>
+        {
+            tracing::info!(
+                "the port of the agents of other platforms is off until ARAUTO_AGENTS_URL is set: the address they reach"
+            );
+        }
+        None => {}
+    }
     // The block with the start code, and the task that repeats it while the code is unspent.
     // The first thing a hub with no panel says is that, in the same place.
     let first_access =
@@ -1284,10 +1297,7 @@ async fn run_installed(
                 );
                 let text = std::fs::read_to_string(&file)?;
                 match arauto_hub::core::org::Draft::parse(&text) {
-                    Ok(draft) => {
-                        let dropped = session.org_follow_dropped(&draft, base).await?;
-                        org::published(&session.org_publish(&draft, base, now).await?, &dropped)
-                    }
+                    Ok(draft) => org::published(&session.org_publish(&draft, base, now).await?),
                     Err(reason) => Report {
                         text: format!("{reason} Nothing was published.\n"),
                         done: false,

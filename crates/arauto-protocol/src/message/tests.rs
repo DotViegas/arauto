@@ -111,19 +111,19 @@ fn golden() -> Vec<(Message, String)> {
     vec![
         (
             hello(Purpose::Channel),
-            r#"{"t":"hello","proto":[1,6],"connector":"0.1.0","purpose":"channel"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,7],"connector":"0.1.0","purpose":"channel"}"#.to_owned(),
         ),
         (
             Message::Hello(Hello {
-                proto: ProtoRange::new(1, 6).unwrap(),
+                proto: ProtoRange::new(1, 7).unwrap(),
                 connector: declared_text("0.2.0-rc.1"),
                 purpose: Purpose::Enroll,
             }),
-            r#"{"t":"hello","proto":[1,6],"connector":"0.2.0-rc.1","purpose":"enroll"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,7],"connector":"0.2.0-rc.1","purpose":"enroll"}"#.to_owned(),
         ),
         (
             hello(Purpose::Leave),
-            r#"{"t":"hello","proto":[1,6],"connector":"0.1.0","purpose":"leave"}"#.to_owned(),
+            r#"{"t":"hello","proto":[1,7],"connector":"0.1.0","purpose":"leave"}"#.to_owned(),
         ),
         (Message::HelloOk(HelloOk::Agreed(1)), r#"{"t":"hello_ok","proto":1}"#.to_owned()),
         (
@@ -148,6 +148,7 @@ fn golden() -> Vec<(Message, String)> {
                 nonce: EnrollNonce::from_bytes([0u8; 32]),
                 confirm_within_s: ConfirmWithin::new(600).unwrap(),
                 enrollment: EnrollmentNumber::new(1).unwrap(),
+                kind: None,
             }),
             format!(r#"{{"t":"enrolled","nonce":"{nonce32}","confirm_within_s":600,"enrollment":1}}"#),
         ),
@@ -262,7 +263,7 @@ fn golden() -> Vec<(Message, String)> {
                 &Notice::Peer {
                     from: HermesName::parse("ana").unwrap(),
                     count: NoticeCount::new(2).unwrap(),
-                    follow: false,
+                    instruction: None,
                 },
             )),
             format!(r#"{{"t":"notice","id":"{NOTICE_ID}","kind":"peer","from":"ana","count":2}}"#),
@@ -397,7 +398,7 @@ fn unknown_fields_are_ignored() {
     );
     assert!(matches!(read(&text), Ok(Message::Enroll(_))));
     // And in a different order, with white space around.
-    let text = " {\n  \"purpose\": \"channel\",\n  \"connector\": \"0.1.0\",\n  \"proto\": [1, 6],\n  \"t\": \"hello\"\n}\n";
+    let text = " {\n  \"purpose\": \"channel\",\n  \"connector\": \"0.1.0\",\n  \"proto\": [1, 7],\n  \"t\": \"hello\"\n}\n";
     assert_eq!(read(text), Ok(hello(Purpose::Channel)));
 }
 
@@ -1186,7 +1187,8 @@ fn the_connector_checks_the_agreed_version_against_what_it_offered() {
     assert!(ProtoRange::CURRENT.contains(4));
     assert!(ProtoRange::CURRENT.contains(5));
     assert!(ProtoRange::CURRENT.contains(6));
-    assert!(!ProtoRange::CURRENT.contains(7));
+    assert!(ProtoRange::CURRENT.contains(7));
+    assert!(!ProtoRange::CURRENT.contains(8));
     assert!(range(u32::MAX, u32::MAX).contains(u32::MAX));
     assert!(range(1, u32::MAX).contains(1));
 
@@ -1889,6 +1891,7 @@ fn messages_that_travel_before_the_session_fit_its_limit_at_their_largest() {
             nonce: EnrollNonce::from_bytes([0xff; 32]),
             confirm_within_s: ConfirmWithin::MAX,
             enrollment: EnrollmentNumber::MAX,
+            kind: None,
         }),
         Message::Saved(Saved {
             generation: Generation::MAX,
@@ -2078,14 +2081,14 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
     assert_eq!(ProtoRange::new(0, 1), None);
     assert_eq!(ProtoRange::new(2, 1), None);
     assert_eq!(ProtoRange::new(0, 0), None);
-    assert_eq!(ProtoRange::CURRENT, range(1, 6));
+    assert_eq!(ProtoRange::CURRENT, range(1, 7));
     assert_eq!(
         (
             PROTOCOL_VERSION,
             ProtoRange::CURRENT.min(),
             ProtoRange::CURRENT.max()
         ),
-        (6, 1, 6)
+        (7, 1, 7)
     );
 
     let hub = range(3, 5);
@@ -2101,7 +2104,7 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
     assert_eq!(hub.negotiate(range(6, 6)), Negotiation::ConnectorTooNew);
     assert_eq!(
         ProtoRange::CURRENT.negotiate(ProtoRange::CURRENT),
-        Negotiation::Agreed(6)
+        Negotiation::Agreed(7)
     );
     // A connector of the first version keeps working.
     assert_eq!(
@@ -2125,7 +2128,11 @@ fn protocol_versions_are_negotiated_to_the_highest_in_common() {
         Negotiation::Agreed(5)
     );
     assert_eq!(
-        ProtoRange::CURRENT.negotiate(range(7, 7)),
+        ProtoRange::CURRENT.negotiate(range(6, 6)),
+        Negotiation::Agreed(6)
+    );
+    assert_eq!(
+        ProtoRange::CURRENT.negotiate(range(8, 8)),
         Negotiation::ConnectorTooNew
     );
 }

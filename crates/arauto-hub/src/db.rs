@@ -633,6 +633,38 @@ pub async fn organization_of_media_link<'e>(
     Ok(id.map(|id| ResolvedOrg { id }))
 }
 
+/// The organization of the sign-in of a platform agent that holds the code with this digest, in any state.
+///
+/// # Errors
+/// [`DbError::Query`] when the database does not answer.
+pub async fn organization_of_oauth_code<'e>(
+    executor: impl PgExecutor<'e>,
+    digest: &[u8; 32],
+) -> Result<Option<ResolvedOrg>, DbError> {
+    let id: Option<Uuid> =
+        sqlx::query_scalar("SELECT organization_id FROM oauth_grant WHERE code_digest = $1")
+            .bind(digest.as_slice())
+            .fetch_optional(executor)
+            .await?;
+    Ok(id.map(|id| ResolvedOrg { id }))
+}
+
+/// The organization of the access or refresh credential with this digest, in any state.
+///
+/// # Errors
+/// [`DbError::Query`] when the database does not answer.
+pub async fn organization_of_oauth_credential<'e>(
+    executor: impl PgExecutor<'e>,
+    digest: &[u8; 32],
+) -> Result<Option<ResolvedOrg>, DbError> {
+    let id: Option<Uuid> =
+        sqlx::query_scalar("SELECT organization_id FROM oauth_credential WHERE digest = $1")
+            .bind(digest.as_slice())
+            .fetch_optional(executor)
+            .await?;
+    Ok(id.map(|id| ResolvedOrg { id }))
+}
+
 /// The organization of the passkey with this credential, while the passkey is active.
 ///
 /// # Errors
@@ -835,6 +867,9 @@ pub enum SystemTask {
     /// The supervision of the official engine (decision 0057), at the start and every 5
     /// minutes: the state of each official number, its quality and limit, and the templates.
     OfficialEngine,
+    /// The delivery of events to the platform agents: the subscriptions that
+    /// expired and the notes still to deliver.
+    Events,
 }
 
 /// Every organization, for a named task of the hub itself, oldest first. The supervision of

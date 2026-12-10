@@ -2,8 +2,6 @@
 
 use std::fmt::Write as _;
 
-use arauto_protocol::names::HermesName;
-
 use super::{Report, escape};
 use crate::core::org::{Chart, Kind, kind};
 use crate::repo::org::{PublishOutcome, Published};
@@ -66,9 +64,7 @@ pub fn show(chart: &Chart) -> Report {
             chart.position_of_member(&link.from),
             chart.position_of_member(&link.to),
         );
-        let marks = if link.follow {
-            format!("may send and wake; {} follows its instructions", link.to)
-        } else if link.wake {
+        let marks = if link.wake {
             "wakes".to_owned()
         } else {
             "does not wake".to_owned()
@@ -82,18 +78,17 @@ pub fn show(chart: &Chart) -> Report {
         );
     }
     text.push_str(
-        "The levels, the roles and the kinds of arrow are only shown: no Hermes is told them. A \
-         note is data, except on a link with the follow mark, whose notice tells the receiver to \
-         follow it in that run.\n",
+        "The levels and the roles are shown here. The hub tells an agent only where each other \
+         agent sits: above, at the same level or below. When a note comes marked as an \
+         instruction, its notice says so too. A note without that mark is data.\n",
     );
     let _ = writeln!(text, "version: {}", chart.version().to_hex());
     Report::done(text)
 }
 
-/// `admin org publish`. `follow_dropped` are the links the file kept without the mark they had:
-/// the publish removed it, and the report says so, link by link.
+/// `admin org publish`.
 #[must_use]
-pub fn published(outcome: &PublishOutcome, follow_dropped: &[(HermesName, HermesName)]) -> Report {
+pub fn published(outcome: &PublishOutcome) -> Report {
     match outcome {
         PublishOutcome::Published(Published {
             levels_added,
@@ -113,12 +108,6 @@ pub fn published(outcome: &PublishOutcome, follow_dropped: &[(HermesName, Hermes
                  {members_changed} ({roles_changed} roles). Links: {links_created} created, \
                  {links_changed} changed, {links_removed} removed.\n"
             );
-            for (from, to) in follow_dropped {
-                let _ = writeln!(
-                    text,
-                    "The follow mark of {from} -> {to} was removed: the file does not set it."
-                );
-            }
             let _ = writeln!(text, "version: {}", version.to_hex());
             Report::done(text)
         }

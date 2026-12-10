@@ -3,11 +3,13 @@
 //! A name has the restricted format, is not one of the reserved ones, never changes and is
 //! never reused: the row of a removed Hermes stays, with the date, and keeps the name taken.
 
+use arauto_protocol::instruction::{AgentKind, AgentSpecialty, AgentTitle};
 use arauto_protocol::names::HermesName;
 use sqlx::postgres::PgPool;
 use uuid::Uuid;
 
 use super::closing::{Closed, close_everything};
+use super::oauth::{self, EndReason};
 use super::{Admin, RepoError, lock_hermes_by_name, notify_hub};
 use crate::audit::{self, Action, Details, Event, TargetKind};
 use crate::core::model::{Device, Hermes, Slot};
@@ -39,10 +41,64 @@ pub async fn create(
     name: &HermesName,
     now: i64,
 ) -> Result<CreateOutcome, RepoError> {
+    create_agent(
+        pool,
+        mark,
+        organization,
+        admin,
+        name,
+        NewAgent::hermes(),
+        now,
+    )
+    .await
+}
+
+/// What the admin gives a new line besides its name: the kind, fixed for the life of the line,
+/// and the directory fields.
+#[derive(Debug, Clone, Copy)]
+pub struct NewAgent<'a> {
+    /// The kind of the line. It never changes.
+    pub kind: AgentKind,
+    /// The title in the directory.
+    pub title: Option<&'a AgentTitle>,
+    /// The specialty in the directory.
+    pub specialty: Option<&'a AgentSpecialty>,
+}
+
+impl NewAgent<'_> {
+    /// A line of kind Hermes with no directory fields: what [`create`] makes.
+    #[must_use]
+    pub const fn hermes() -> Self {
+        NewAgent {
+            kind: AgentKind::Hermes,
+            title: None,
+            specialty: None,
+        }
+    }
+}
+
+/// Creates a line of any kind. A line of an OAuth kind is born waiting for its sign-in
+/// (`signin_open_at = now`, audit `hermes.signin_opened`); the others are born as [`create`]
+/// makes them.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+pub async fn create_agent(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    name: &HermesName,
+    agent: NewAgent<'_>,
+    now: i64,
+) -> Result<CreateOutcome, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
     let id = Uuid::new_v4();
+    let signin_open_at = agent.kind.is_oauth().then_some(now);
     let created: Option<Hermes> = sqlx::query_as(
-        "INSERT INTO hermes (id, organization_id, name, created_at) VALUES ($1, $2, $3, $4) \
+        "INSERT INTO hermes (id, organization_id, name, created_at, kind, title, specialty, \
+                             signin_open_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
          ON CONFLICT (organization_id, name) DO NOTHING \
          RETURNING *",
     )
@@ -50,6 +106,10 @@ pub async fn create(
     .bind(organization.id())
     .bind(name.as_str())
     .bind(now)
+    .bind(agent.kind.as_str())
+    .bind(agent.title.map(AgentTitle::as_str))
+    .bind(agent.specialty.map(AgentSpecialty::as_str))
+    .bind(signin_open_at)
     .fetch_optional(write.connection())
     .await?;
     let Some(created) = created else {
@@ -76,6 +136,17 @@ pub async fn create(
                 .with(Details::new().name("name", name)),
         )
         .await?;
+    if agent.kind.is_oauth() {
+        write
+            .record(
+                now,
+                &Event::new(Action::HermesSigninOpened, admin.actor())
+                    .in_organization(organization)
+                    .about(TargetKind::Hermes, id)
+                    .with(Details::new().name("name", name)),
+            )
+            .await?;
+    }
     write.commit().await?;
     Ok(CreateOutcome::Created(created))
 }
@@ -270,6 +341,18 @@ pub async fn remove(
         return Ok(RemoveOutcome::NotFound);
     };
     let closed = close_everything(&mut write, organization, &locked, admin, now).await?;
+    // The sign-ins of an agent of another platform end with it: the credentials are revoked
+    // and the event subscriptions deleted.
+    oauth::end_for_hermes(
+        &mut write,
+        organization,
+        locked.hermes.id,
+        &locked.hermes.name,
+        EndReason::Removed,
+        &admin.actor(),
+        now,
+    )
+    .await?;
     // Its accesses to numbers end with it.
     super::access::end_all(
         &mut write,
@@ -313,7 +396,8 @@ pub async fn remove(
             .await?;
     }
     sqlx::query(
-        "UPDATE hermes SET deleted_at = $3 \
+        "UPDATE hermes SET deleted_at = $3, profile = NULL, profile_set_at = NULL, \
+                approver_hermes_id = NULL, signin_open_at = NULL \
          WHERE organization_id = $1 AND id = $2",
     )
     .bind(organization.id())
@@ -337,4 +421,142 @@ pub async fn remove(
         closed,
         links_removed: u64::try_from(links.len()).unwrap_or(u64::MAX),
     }))
+}
+
+/// The kind of a line that was not removed. `None` when there is no such line.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses; [`RepoError::Inconsistent`] for a stored
+/// kind that is not known.
+pub async fn kind_of_line(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    name: &HermesName,
+) -> Result<Option<AgentKind>, RepoError> {
+    let kind: Option<String> = sqlx::query_scalar(
+        "SELECT kind FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL",
+    )
+    .bind(organization.id())
+    .bind(name.as_str())
+    .fetch_optional(pool)
+    .await?;
+    kind.map(|kind| {
+        AgentKind::parse(&kind).ok_or(RepoError::Inconsistent("a stored kind is not known"))
+    })
+    .transpose()
+}
+
+/// The outcome of [`reopen_signin`] and [`revoke_signin`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SigninOutcome {
+    /// Done. For a revocation, how many sign-ins ended (0 when none was live).
+    Done(u64),
+    /// There is no such line.
+    NotFound,
+    /// The line is not of an OAuth kind: it has no sign-in.
+    NotOauth,
+}
+
+/// Locks the line and returns its id and name when it is of an OAuth kind.
+async fn lock_oauth_line(
+    write: &mut crate::audit::SecurityWrite,
+    organization: ResolvedOrg,
+    name: &HermesName,
+) -> Result<Result<(Uuid, HermesName), SigninOutcome>, RepoError> {
+    let Some(locked) = lock_hermes_by_name(write.connection(), organization, name).await? else {
+        return Ok(Err(SigninOutcome::NotFound));
+    };
+    let kind: String =
+        sqlx::query_scalar("SELECT kind FROM hermes WHERE organization_id = $1 AND id = $2")
+            .bind(organization.id())
+            .bind(locked.hermes.id)
+            .fetch_one(write.connection())
+            .await?;
+    let oauth = AgentKind::parse(&kind).is_some_and(AgentKind::is_oauth);
+    Ok(if oauth {
+        Ok((locked.hermes.id, locked.hermes.name))
+    } else {
+        Err(SigninOutcome::NotOauth)
+    })
+}
+
+/// Opens the sign-in of an OAuth line again (`signin_open_at = now`, audit
+/// `hermes.signin_opened`): the next approval in the panel may replace the earlier grant.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+pub async fn reopen_signin(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    name: &HermesName,
+    now: i64,
+) -> Result<SigninOutcome, RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    let (id, name) = match lock_oauth_line(&mut write, organization, name).await? {
+        Ok(found) => found,
+        Err(outcome) => {
+            write.rollback().await?;
+            return Ok(outcome);
+        }
+    };
+    sqlx::query("UPDATE hermes SET signin_open_at = $3 WHERE organization_id = $1 AND id = $2")
+        .bind(organization.id())
+        .bind(id)
+        .bind(now)
+        .execute(write.connection())
+        .await?;
+    write
+        .record(
+            now,
+            &Event::new(Action::HermesSigninOpened, admin.actor())
+                .in_organization(organization)
+                .about(TargetKind::Hermes, id)
+                .with(Details::new().name("name", &name)),
+        )
+        .await?;
+    write.commit().await?;
+    Ok(SigninOutcome::Done(1))
+}
+
+/// The admin revokes the sign-in of an OAuth line: every live grant ends (`revoked`), its
+/// credentials are revoked and its subscriptions deleted, and a sign-in waiting for approval is
+/// closed. The line stays.
+///
+/// # Errors
+/// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
+pub async fn revoke_signin(
+    pool: &PgPool,
+    mark: &Mark,
+    organization: ResolvedOrg,
+    admin: &Admin,
+    name: &HermesName,
+    now: i64,
+) -> Result<SigninOutcome, RepoError> {
+    let mut write = audit::begin_security(pool, mark).await?;
+    let (id, name) = match lock_oauth_line(&mut write, organization, name).await? {
+        Ok(found) => found,
+        Err(outcome) => {
+            write.rollback().await?;
+            return Ok(outcome);
+        }
+    };
+    let ended = oauth::end_for_hermes(
+        &mut write,
+        organization,
+        id,
+        &name,
+        EndReason::Revoked,
+        &admin.actor(),
+        now,
+    )
+    .await?;
+    sqlx::query("UPDATE hermes SET signin_open_at = NULL WHERE organization_id = $1 AND id = $2")
+        .bind(organization.id())
+        .bind(id)
+        .execute(write.connection())
+        .await?;
+    write.commit().await?;
+    Ok(SigninOutcome::Done(ended))
 }

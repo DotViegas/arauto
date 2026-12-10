@@ -1,7 +1,6 @@
 //! The sentences of the panel in this language, as `(English, translation)`.
 
 pub(super) const PAIRS: &[(&str, &str)] = &[
-    // view.rs
     ("Panel", "面板"),
     ("Language", "语言"),
     ("Change", "更改"),
@@ -26,7 +25,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Accesses", "访问权限"),
     ("none", "无"),
-    ("Your Hermes and their [numbers]", "您的 Hermes 及其 [号码]"),
     (
         "Connected: {connected} · Waiting: {waiting} · On alert: {stopped}",
         "已连接：{connected} · 等待中：{waiting} · 告警中：{stopped}",
@@ -37,19 +35,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connector", "连接器"),
     ("Seen", "最近出现"),
     ("Actions", "操作"),
-    (
-        "No Hermes yet. Connect the first one with the \"Connect Hermes\" button.",
-        "还没有 Hermes。用“连接 Hermes”按钮连接第一个。",
-    ),
     ("yes", "是"),
     ("no", "否"),
     ("Connect", "连接"),
     ("Reconnect", "重新连接"),
     ("Revoke", "撤销"),
-    (
-        "\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified.",
-        "“号码”指该 Hermes 可以访问的号码。连接器一栏是设备自行声明的内容，未经验证。",
-    ),
     ("Engine", "引擎"),
     (
         "There is no engine yet. Set it with {command}.",
@@ -164,7 +154,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "不小心离开了这个页面？再输入同一个安装码即可：只有在创建通行密钥时它才会被用掉。",
     ),
     ("Check the installation", "检查安装情况"),
-    // guide.rs
     ("Name", "名称"),
     ("Code", "验证码"),
     ("Done", "完成"),
@@ -183,11 +172,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "有设备使用了邀请，来自 {address}",
     ),
     ("waiting…", "等待中…"),
-    (
-        "What name will this Hermes have in the panel?",
-        "这个 Hermes 在面板中叫什么名称？",
-    ),
-    ("Name of the Hermes", "Hermes 的名称"),
     ("Preparing a secure connection", "正在准备安全连接"),
     (
         "The hub drew the invite of {name}.",
@@ -196,10 +180,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Invite for {name} · valid for another {time} · until {deadline} · single use",
         "{name} 的邀请 · 剩余有效期 {time} · 截止 {deadline} · 仅限使用一次",
-    ),
-    (
-        "The Hermes reads the deadline in UTC: {utc}.",
-        "Hermes 按 UTC 读取该截止时间：{utc}。",
     ),
     ("Copied", "已复制"),
     ("Click the block to copy it.", "点击文本块即可复制。"),
@@ -224,11 +204,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "This hub has no connector to serve",
         "此 hub 没有可提供的连接器",
     ),
-    ("Waiting for the Hermes {name}", "正在等待 Hermes {name}"),
-    (
-        "Each step lights up when the hub actually observes it. If the Hermes asks for approval to run the command, you are the one who approves, in the command channel.",
-        "hub 实际观察到某一步时，该步骤才会亮起。如果 Hermes 请求批准运行命令，由您在指令通道中批准。",
-    ),
     (
         "A device used the invite of {name}",
         "有设备使用了 {name} 的邀请",
@@ -237,10 +212,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Seen by the hub", "hub 观察到的"),
     ("address {address}, {when}", "地址 {address}，{when}"),
     ("Said by the device", "设备声明的"),
-    (
-        "machine \"{host}\" · system \"{os}\" · Hermes \"{version}\" (not verified)",
-        "主机“{host}” · 系统“{os}” · Hermes“{version}”（未验证）",
-    ),
     (
         "Last use of the current device: {when}, from {address}. Do you recognize it?",
         "当前设备的最后一次使用：{when}，来自 {address}。您认得这次使用吗？",
@@ -251,15 +222,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("I recognize it", "我认得"),
     ("I do not recognize it", "我不认得"),
-    (
-        "If the Hermes was off and there was use, someone used a copy.",
-        "如果 Hermes 当时已关闭却有使用记录，说明有人使用了副本。",
-    ),
     ("Verification code", "验证码"),
-    (
-        "Type the code the Hermes answered in the command channel. The panel never shows this code.",
-        "请输入 Hermes 在指令通道中回复的验证码。面板从不显示此验证码。",
-    ),
     ("The request of {name} was denied", "{name} 的请求已被拒绝"),
     (
         "The code was typed wrong for the fifth time. To connect, issue another invite.",
@@ -278,10 +241,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "{name} has no invite and no request waiting",
         "{name} 没有邀请，也没有等待中的请求",
-    ),
-    (
-        "The invite expired, was cancelled, or the request was already resolved. If the Hermes answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
-        "邀请已过期、已取消，或请求已处理完毕。如果 Hermes 没有回复验证码，请不要批准；如果它回复了 AR-102，说明另一个设备使用了邀请。如需连接，请签发新的邀请。",
     ),
     ("{name} is connected", "{name} 已连接"),
     ("{name} was approved", "{name} 已批准"),
@@ -305,10 +264,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Cancel", "取消"),
     ("Next step", "下一步"),
     (
-        "After copying, paste it into the command channel of the Hermes {name}. Nowhere else.",
-        "复制后，请将其粘贴到 Hermes {name} 的指令通道中。不要粘贴到其他任何地方。",
-    ),
-    (
         "The invite is valid for another {time}. This screen refreshes by itself.",
         "邀请的剩余有效期为 {time}。此页面会自动刷新。",
     ),
@@ -328,23 +283,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {name}", "连接 {name}"),
     ("Steps", "步骤"),
     ("How it works:", "工作方式："),
-    (
-        "You give the Hermes a name here.",
-        "您在这里给 Hermes 起个名字。",
-    ),
-    (
-        "The Hermes downloads the connector from this hub and answers with a verification code of 6 digits.",
-        "Hermes 会从这个 hub 下载连接器，并回复一个 6 位数的验证码。",
-    ),
-    (
-        "You type the code here and approve. Done: the Hermes shows as connected as soon as its connector confirms.",
-        "您在这里输入验证码并批准。完成：该 Hermes 的连接器一确认，它就会显示为已连接。",
-    ),
-    (
-        "Let's connect your first Hermes",
-        "我们来连接您的第一个 Hermes",
-    ),
-    // editor.rs
     (
         "Being woken requires reading. Nothing was saved.",
         "被唤醒需要读取权限。未保存任何内容。",
@@ -443,7 +381,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The accesses are kept and apply again when a new device is connected. The only way back is a new invite.",
         "访问权限会保留，并在连接新设备后重新生效。恢复的唯一途径是新的邀请。",
     ),
-    // data.rs
     ("never", "从未"),
     ("now", "刚刚"),
     ("{n} min ago", "{n} 分钟前"),
@@ -500,6 +437,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "the connection of {hermes} was taken by another one.",
         "{hermes} 的连接已被另一个连接接管。",
+    ),
+    ("Agent sign-in", "代理登录"),
+    (
+        "The sign-in of {name} was used twice: the hub ended it. Approve a new sign-in if it was you.",
+        "{name} 的登录被使用了两次:中心已将其结束。如果是您本人操作,请批准新的登录。",
     ),
     ("Closing", "关闭"),
     (
@@ -580,7 +522,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias}: {n} Hermes send in the same chats.",
         "{alias}：有 {n} 个 Hermes 在相同的会话中发送。",
     ),
-    // connect.rs
     (
         "There already is a Hermes with that name. To link another device to it, use the button on its line.",
         "已有使用该名称的 Hermes。如需为它关联另一个设备，请使用它所在行的按钮。",
@@ -629,12 +570,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The code does not match. Attempt {attempts} of {max}. Type the last code the Hermes answered.",
         "验证码不匹配。第 {attempts} 次尝试，共 {max} 次。请输入 Hermes 最后回复的验证码。",
     ),
-    // mod.rs
     (
         "Too many attempts right now. Wait a minute and try again.",
         "当前尝试次数过多。请等待一分钟后重试。",
     ),
-    // check.rs
     ("ok", "正常"),
     ("check", "请核对"),
     ("attention", "注意"),
@@ -693,7 +632,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The hub checked a few things by itself. Nothing here changes anything: it is only so you know how it turned out.",
         "hub 自己检查了几项内容。这里不会更改任何东西：只是让您了解检查结果。",
     ),
-    // installation.rs
     (
         "Step 3 · Let's check the installation",
         "第 3 步 · 来检查一下安装情况",
@@ -742,10 +680,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. The name appears in the message and does not change afterwards.",
         "小写字母、数字、连字符和下划线，最多 32 个字符，以字母或数字开头。名称会显示在消息中，之后不能更改。",
     ),
-    (
-        "The message tells the Hermes to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
-        "这条消息会让 Hermes 从此 hub 下载连接器，而下载文件夹是空的。没有签发任何内容。请在 hub 的服务器上用 {command} 命令签发 {name} 的邀请。",
-    ),
     ("Org chart", "组织架构图"),
     ("Who talks to [whom]", "谁与[谁]对话"),
     (
@@ -770,8 +704,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Same level: note", "同一层级：便条"),
     (
-        "The levels and the roles are only shown here: no Hermes is told them. A note is data, except on an instruction arrow with the follow mark: then the notice tells the lower Hermes to follow those new messages of the higher one, in that run, below its operator's instructions. Only a link lets one Hermes send a note to another.",
-        "层级和职责只在这里显示：不会告知任何 Hermes。便条是数据，但带有遵循标记的指示箭头除外：此时通知会告诉下层 Hermes，在那一次运行中遵循上层 Hermes 的这些新消息，且低于其操作者的指示。只有链接才能让一个 Hermes 向另一个 Hermes 发送便条。",
+        "The levels and the roles are shown here. The hub tells an agent only where each other agent sits: above, at the same level or below. When a note comes marked as an instruction, its notice says so too. A note without that mark is data. Only a link lets one agent send a note to another.",
+        "层级和职责显示在这里。hub 只告诉智能体其他每个智能体所在的位置：上方、同一层级或下方。当便条带着指示标记送达时，它的通知也会说明这一点。没有该标记的便条是数据。只有链接才能让一个智能体向另一个智能体发送便条。",
     ),
     ("instruction", "指示"),
     ("request", "请求"),
@@ -914,8 +848,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "编辑组织架构图需要面板的脚本。没有脚本时，这里显示的是已发布的组织架构图。",
     ),
     (
-        "No Hermes yet. Connect the first one in the Hermes tab.",
-        "还没有 Hermes。请在 Hermes 标签页中连接第一个。",
+        "No agent yet. Connect the first one in the AI agents tab.",
+        "还没有智能体。请在 AI 智能体 标签页中连接第一个。",
     ),
     ("Connect WhatsApp (WAHA)", "连接 WhatsApp (WAHA)"),
     (
@@ -1203,37 +1137,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "On the phone: WhatsApp › Linked devices › Link a device › Link with phone number instead, and type this code:",
         "在手机上：WhatsApp › 已关联的设备 › 关联设备 › 改为用手机号码关联，然后输入此代码：",
     ),
-    // decision 0045
     (
         "With this mark, a note on this link wakes {name}, within the notice limits.",
         "有此标记时，通过该链接发出的便条会在通知限额内唤醒 {name}。",
     ),
-    // decision 0050
-    (
-        "{to} follows the instructions of {from}",
-        "{to} 遵循 {from} 的指示",
-    ),
-    (
-        "With this mark, the notice of a note tells {to} to do what {from} asks in that run, without waiting for its operator, unless its operator forbids it. Only on an instruction arrow, only with the wake mark; {to} needs the link back to report. It is a sentence to an AI, not a control.",
-        "有此标记时，便条的通知会告诉 {to}：在那一次运行中，按 {from} 的要求去做，无需等待其操作者，除非其操作者禁止。仅限指示箭头，且仅限有唤醒标记；{to} 需要返回的链接才能回报。这是写给 AI 的一句话，不是控制手段。",
-    ),
-    (
-        "Link {from} → {to}: {to} now follows the instructions of {from}",
-        "链接 {from} → {to}：{to} 现在遵循 {from} 的指示",
-    ),
-    (
-        "Link {from} → {to}: {to} no longer follows the instructions of {from}",
-        "链接 {from} → {to}：{to} 不再遵循 {from} 的指示",
-    ),
-    (
-        "A Hermes that follows another does what it asks without waiting for its operator. Whoever misleads the higher Hermes, through WhatsApp or a note, reaches the lower one too, whoever controls the hub can write as any Hermes, and whoever holds a panel session can set these marks. A connector of an older version keeps treating these notes as data.",
-        "遵循另一个 Hermes 的 Hermes，会不等其操作者就去做对方要求的事。误导上层 Hermes 的人（通过 WhatsApp 或便条）也能触及下层 Hermes；控制 hub 的人可以冒充任何 Hermes 写入；持有面板会话的人可以设置这些标记。旧版本的连接器仍会把这些便条当作数据。",
-    ),
-    (
-        "A follow mark goes only from a higher level to a lower one, on a link that wakes.",
-        "遵循标记只能从较高层级指向较低层级，且只能设在会唤醒的链接上。",
-    ),
-    // orders.rs, and the actions and tags of the lists (decision 0051)
     ("Who gives it orders", "谁向它下达指令"),
     ("not recorded", "未记录"),
     ("its own chat", "它自己的聊天"),
@@ -1466,23 +1373,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Dismiss", "忽略"),
     ("Dismiss: {title}", "忽略：{title}"),
-    (
-        "The message of this invite cannot be shown again. If it did not reach the Hermes, issue another invite: this one then stops working.",
-        "此邀请的消息无法再次显示。如果它没有送达 Hermes，请签发新的邀请：这一个随即失效。",
-    ),
     ("Nothing has arrived yet", "尚未收到任何内容"),
-    (
-        "The Hermes may be waiting for your approval to run the command, in the command channel.",
-        "Hermes 可能在指令通道中等待您批准运行该命令。",
-    ),
-    (
-        "The Hermes may not reach this hub: check that its machine reaches the address of the hub.",
-        "Hermes 可能无法连到此 hub：请检查其机器能否访问 hub 的地址。",
-    ),
-    (
-        "The message may have gone to another chat: it only works in the command channel of this Hermes.",
-        "消息可能发到了别的聊天：它只在此 Hermes 的指令通道中有效。",
-    ),
     (
         "Type the name {name} to confirm.",
         "请输入名称 {name} 以确认。",
@@ -1513,7 +1404,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Saved. {hermes} takes its orders outside WhatsApp: Arauto refuses nothing for it.",
         "已保存。{hermes} 的指令来自 WhatsApp 之外：Arauto 不会为它拒绝任何内容。",
     ),
-    // decision 0053: the reason of an invite, the page of the actions, the standing
     (
         "I am asking you myself: reconnect this Hermes to our Arauto hub as \"{name}\". It has a connection to this hub; this replaces it.",
         "是我本人在请你：把这个 Hermes 以“{name}”的名称重新连接到我们的 Arauto hub。它已有一个到此 hub 的连接；这次会替换它。",
@@ -1604,10 +1494,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} 声明的连接器不是此 hub 提供的连接器之一。",
     ),
     (
-        "The connector confirms this approval when it runs. If the Hermes said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
-        "连接器运行时会确认此批准。如果 Hermes 说它的程序已被替换或已生成密钥，它的 gateway 必须重启一次。签发另一个邀请会取消此批准。",
-    ),
-    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} 已连接到此 hub，但它的连接器自 {ago} 起没有联系过 hub。请先尝试重启它的 gateway。只有当它换了机器或丢失了 .arauto 文件夹时才重新连接。",
     ),
@@ -1624,7 +1510,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "已过期"),
     ("Left", "已退出"),
     ("Restart pending", "等待重启"),
-    // official.rs
     ("stage|Start", "开始"),
     ("stage|Meta", "Meta"),
     ("stage|Keys", "密钥"),
@@ -2367,7 +2252,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("official · Meta", "官方 · Meta"),
     ("Setting up", "设置中"),
     ("Continue setup", "继续设置"),
-    // official.rs (R8)
     (
         "Meta did not say when this access token expires: create a permanent token (mission 4).",
         "Meta 没有说明此访问令牌何时过期：请创建永久令牌（任务 4）。",
@@ -2404,7 +2288,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "只使用在任务 2 中为 Arauto 创建的应用。一个应用只会把其 WhatsApp 事件发送到一个地址：把其他系统的应用指向 Arauto 会使该系统中断。",
     ),
-    // push 2 of the official engine: the test message and the move
     (
         "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
         "您的回复已到达 Arauto：Meta 会把此号码的消息送达 Hub。",
@@ -2807,7 +2690,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "别名和访问权限不变；号码离开手机应用和 WAHA。在最后一个阶段打开官方指南。",
     ),
     ("Move to the official API", "迁移到官方 API"),
-    // push 2 of the official engine: the test message and the move
     (
         "WhatsApp restricted {alias}: it cannot send now.",
         "WhatsApp 限制了 {alias}：它现在无法发送。",
@@ -2824,7 +2706,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
         "{alias} 未在 Cloud API 上注册。请重新注册：Arauto 会再次要求输入 PIN。",
     ),
-    // push 2 of the official engine: the test message and the move
     ("High", "高"),
     ("Medium", "中"),
     ("Low", "低"),
@@ -2973,7 +2854,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp 限制了 {alias}：它现在无法发送。请在 Meta 的 Business settings 中查看该账户的提醒。",
     ),
-    // Roles of the numbers (decision 0058).
     (
         "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
         "{alias} 接收 {hermes} 的指令。请先将其设为“面向公众服务”，再迁移到官方 API。未做任何更改。",
@@ -3093,8 +2973,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "列表中的电话在各自的聊天中下达指令。其他所有人都按公众接待，列表中但 WhatsApp 没有提供其电话的人也一样。",
     ),
     (
-        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
-        "已用 Hermes 标签页中向 {hermes} 下达指令的电话填好。请核对：从现在起，此列表是独立的。",
+        "Filled in with the telephones that give {hermes} orders in the AI agents tab. Check them: from here on this list is separate.",
+        "已用 AI 智能体 标签页中向 {hermes} 下达指令的电话填好。请核对：从现在起，此列表是独立的。",
     ),
     (
         "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
@@ -3146,7 +3026,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "在您打开此窗口之后，{alias} 已被更改。未保存任何内容。窗口现在显示的是已保存的内容：请重新进行您的更改。",
     ),
-    // official accounts (more than one Meta account per organization)
     ("stage|Number", "号码"),
     ("Have a template approved", "让模板获得批准"),
     (
@@ -3355,5 +3234,361 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Meta refused the keys of the account {account} (mission 4).",
         "Meta 拒绝了账户 {account} 的密钥（任务 4）。",
+    ),
+    ("AI agents", "AI 智能体"),
+    ("Your [AI agents]", "您的 [AI 智能体]"),
+    ("Connect an agent", "连接智能体"),
+    ("Agent", "智能体"),
+    ("Connection", "连接"),
+    (
+        "No agent yet. Connect the first one with the \"Connect an agent\" button.",
+        "还没有智能体。用“连接智能体”按钮连接第一个。",
+    ),
+    ("OAuth sign-in · {platform}", "OAuth 登录 · {platform}"),
+    (
+        "\"Numbers\" are the ones the agent reaches. For a Hermes or an OpenClaw, the connection is the connector its device declared: it is not verified. An agent of another platform has no connector: it signs in by OAuth, approved by you.",
+        "“号码”是智能体能触达的号码。对于 Hermes 或 OpenClaw，连接是其设备声明的连接器：未经验证。其他平台的智能体没有连接器：它通过 OAuth 登录，由您批准。",
+    ),
+    ("Continue sign-in", "继续登录"),
+    (
+        "The connector confirms this approval when it runs. If the {who} said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
+        "连接器运行时会确认此批准。如果 {who} 说它的程序已被替换或已生成密钥，它的 gateway 必须重启一次。签发另一个邀请会取消此批准。",
+    ),
+    (
+        "You give the {who} a name here.",
+        "您在这里给 {who} 起个名字。",
+    ),
+    (
+        "The hub draws an invite and writes a message with it, which you send to that OpenClaw in a chat where you give it commands, and nowhere else.",
+        "中心会生成一个邀请并用它写一条消息，您只需把它发给那个 OpenClaw，且要在您向它下达命令的聊天中发送，其他地方都不要发。",
+    ),
+    (
+        "The {who} downloads the connector from this hub and answers with a verification code of 6 digits.",
+        "{who} 会从这个 hub 下载连接器，并回复一个 6 位数的验证码。",
+    ),
+    (
+        "You type the code here and approve. Done: the {who} shows as connected as soon as its connector confirms.",
+        "您在这里输入验证码并批准。完成：该 {who} 的连接器一确认，它就会显示为已连接。",
+    ),
+    (
+        "What name will this {who} have in the panel?",
+        "这个 {who} 在面板中叫什么名称？",
+    ),
+    ("Name of the {who}", "{who} 的名称"),
+    (
+        "The {who} reads the deadline in UTC: {utc}.",
+        "{who} 按 UTC 读取该截止时间：{utc}。",
+    ),
+    (
+        "The message tells the {who} to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
+        "这条消息会让 {who} 从此 hub 下载连接器，而下载文件夹是空的。没有签发任何内容。请在 hub 的服务器上用 {command} 命令签发 {name} 的邀请。",
+    ),
+    ("Waiting for the {who} {name}", "正在等待 {who} {name}"),
+    (
+        "Each step lights up when the hub actually observes it. If the {who} asks for approval to run the command, you are the one who approves, in the command channel.",
+        "hub 实际观察到某一步时，该步骤才会亮起。如果 {who} 请求批准运行命令，由您在指令通道中批准。",
+    ),
+    (
+        "The message of this invite cannot be shown again. If it did not reach the {who}, issue another invite: this one then stops working.",
+        "此邀请的消息无法再次显示。如果它没有送达 {who}，请签发新的邀请：这一个随即失效。",
+    ),
+    (
+        "The {who} may be waiting for your approval to run the command, in the command channel.",
+        "{who} 可能在指令通道中等待您批准运行该命令。",
+    ),
+    (
+        "The {who} may not reach this hub: check that its machine reaches the address of the hub.",
+        "{who} 可能无法连到此 hub：请检查其机器能否访问 hub 的地址。",
+    ),
+    (
+        "The message may have gone to another chat: it only works in the command channel of this {who}.",
+        "消息可能发到了别的聊天：它只在此 {who} 的指令通道中有效。",
+    ),
+    (
+        "machine \"{host}\" · system \"{os}\" · {who} \"{version}\" (not verified)",
+        "主机“{host}” · 系统“{os}” · {who}“{version}”（未验证）",
+    ),
+    (
+        "If the {who} was off and there was use, someone used a copy.",
+        "如果 {who} 当时已关闭却有使用记录，说明有人使用了副本。",
+    ),
+    (
+        "Type the code the {who} answered in the command channel. The panel never shows this code.",
+        "请输入 {who} 在指令通道中回复的验证码。面板从不显示此验证码。",
+    ),
+    (
+        "The invite expired, was cancelled, or the request was already resolved. If the {who} answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
+        "邀请已过期、已取消，或请求已处理完毕。如果 {who} 没有回复验证码，请不要批准；如果它回复了 AR-102，说明另一个设备使用了邀请。如需连接，请签发新的邀请。",
+    ),
+    (
+        "After copying, paste it into the command channel of the {who} {name}. Nowhere else.",
+        "复制后，请将其粘贴到 {who} {name} 的指令通道中。不要粘贴到其他任何地方。",
+    ),
+    (
+        "Let's connect your first {who}",
+        "我们来连接您的第一个 {who}",
+    ),
+    ("Connect {who}", "连接 {who}"),
+    ("Waiting for sign-in", "等待登录"),
+    ("Sign-in revoked", "登录已撤销"),
+    (
+        "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
+        "{name} 没有订阅新笔记：发给它的笔记会等到它调用中心。请在 {platform} 上让 {name} 订阅。",
+    ),
+    (
+        "The title has from 1 to 60 characters, in one line.",
+        "标题为 1 到 60 个字符，单行。",
+    ),
+    (
+        "The specialty has from 1 to 120 characters, in one line.",
+        "专长为 1 到 120 个字符，单行。",
+    ),
+    (
+        "{name} is already the name of an agent. Choose another one.",
+        "{name} 已是某个智能体的名称。请换一个。",
+    ),
+    (
+        "Runs on your server. An invite in its command channel and a code you type here.",
+        "运行在您的服务器上。在它的命令通道里发送邀请，并在此输入验证码。",
+    ),
+    (
+        "Runs on your server, beside the OpenClaw gateway. The same connector: an invite and a code you type here.",
+        "运行在您的服务器上，位于 OpenClaw 网关旁。使用相同的连接器：一份邀请和一个在此输入的验证码。",
+    ),
+    (
+        "Runs on ChatGPT. You add this hub's address there and approve the sign-in here. Once it subscribes, a new note wakes it.",
+        "运行在 ChatGPT 上。您在那里添加此中心的地址，并在这里批准登录。订阅之后，新笔记会唤醒它。",
+    ),
+    (
+        "Runs on xAI's cloud. You add this hub's address to the bot and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "运行在 xAI 的云上。您把此中心的地址添加到机器人，并在这里批准登录。它在调用中心时读取自己的笔记：目前没有任何东西会唤醒它。",
+    ),
+    (
+        "Runs on Anthropic's cloud. You add this hub's address on Claude as a connector and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "运行在 Anthropic 的云上。您在 Claude 中把此中心的地址添加为连接器，并在这里批准登录。它在调用中心时读取自己的笔记：目前没有任何东西会唤醒它。",
+    ),
+    ("Sign-in", "登录"),
+    ("Which kind of agent?", "哪种智能体？"),
+    (
+        "On your server · with the connector",
+        "在您的服务器上 · 使用连接器",
+    ),
+    (
+        "On another platform · with OAuth sign-in",
+        "在其他平台上 · 使用 OAuth 登录",
+    ),
+    ("Not available yet", "暂不可用"),
+    (
+        "You give the agent a name, a title and a specialty here.",
+        "您在这里给智能体起名字，并填写标题和专长。",
+    ),
+    (
+        "On {platform}, you add this hub's address and start the sign-in.",
+        "在 {platform} 上，您添加此中心的地址并开始登录。",
+    ),
+    (
+        "{platform} opens a page of this hub: you choose this agent there and approve, with your passkey.",
+        "{platform} 会打开此中心的一个页面：您在那里选择这个智能体，并用通行密钥批准。",
+    ),
+    (
+        "Done: the agent shows as connected. It has no WhatsApp numbers in this version.",
+        "完成：智能体显示为已连接。此版本中它没有 WhatsApp 号码。",
+    ),
+    ("Name of the agent", "智能体名称"),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. It does not change afterwards.",
+        "小写字母、数字、连字符和下划线，最多 32 个字符，以字母或数字开头。之后不能更改。",
+    ),
+    ("Title", "标题"),
+    ("Specialty", "专长"),
+    (
+        "Title and specialty appear to the other agents in the directory.",
+        "标题和专长会在目录中显示给其他智能体。",
+    ),
+    ("Create the line", "创建此行"),
+    ("Open the org chart", "打开组织架构图"),
+    (
+        "{name} stays waiting for its sign-in. Continue from its line.",
+        "{name} 仍在等待登录。请从它所在的行继续。",
+    ),
+    ("{name} is connected.", "{name} 已连接。"),
+    (
+        "On {platform}, ask {name} to subscribe to new notes: then a note wakes it. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "请在 {platform} 上让 {name} 订阅新笔记：这样笔记就能唤醒它。把它放进组织架构图并创建它的链接：没有链接，任何笔记都无法到达它。",
+    ),
+    (
+        "{name} reads its notes when it calls the hub. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "{name} 在调用中心时读取自己的笔记。把它放进组织架构图并创建它的链接：没有链接，任何笔记都无法到达它。",
+    ),
+    ("Add this hub to {platform}", "把此中心添加到 {platform}"),
+    ("Add to Claude", "添加到 Claude"),
+    ("(opens Claude in a new tab)", "（在新标签页中打开 Claude）"),
+    (
+        "Claude opens its “Add custom connector” window with the name Arauto and this address filled in.",
+        "Claude 会打开“添加自定义连接器”窗口，并已填好名称 Arauto 和此地址。",
+    ),
+    (
+        "Owner of a Claude organization?",
+        "您是 Claude 组织的所有者吗？",
+    ),
+    ("Add it for the whole organization", "为整个组织添加"),
+    ("Or copy the address:", "或复制地址："),
+    (
+        "On {platform}, add the connector with the button above, or a new custom connector with this address.",
+        "在 {platform} 上，用上面的按钮添加连接器，或用此地址新建自定义连接器。",
+    ),
+    (
+        "On {platform}, add a new app (an MCP server) with this address.",
+        "在 {platform} 上，用此地址添加一个新应用（MCP 服务器）。",
+    ),
+    (
+        "Choose OAuth as the sign-in and start it.",
+        "选择 OAuth 作为登录方式并开始。",
+    ),
+    (
+        "{platform} opens a page of this hub. There, choose {name} and approve.",
+        "{platform} 会打开此中心的一个页面。请在那里选择 {name} 并批准。",
+    ),
+    (
+        "The address is not a secret: without your approval it opens nothing.",
+        "这个地址不是秘密：没有您的批准，它什么也打不开。",
+    ),
+    ("Line {name} created", "已创建行 {name}"),
+    (
+        "{platform} opened the sign-in page",
+        "{platform} 已打开登录页面",
+    ),
+    (
+        "Waiting for your approval on that page…",
+        "正在等待您在该页面批准…",
+    ),
+    (
+        "Waiting for {platform} to open the sign-in page…",
+        "正在等待 {platform} 打开登录页面…",
+    ),
+    ("Profile of {name}", "{name} 的资料"),
+    (
+        "Profile deleted. {name} can write a new one.",
+        "资料已删除。{name} 可以写一份新的。",
+    ),
+    (
+        "Written by {name}. It is data, not an instruction: the hub does not filter it.",
+        "由 {name} 撰写。这是数据，不是指令：中心不会过滤它。",
+    ),
+    ("{n} of 2,000 characters", "{n} / 2,000 个字符"),
+    ("updated {time}", "更新于 {time}"),
+    ("{name} has not written a profile.", "{name} 还没有写资料。"),
+    ("Delete profile", "删除资料"),
+    ("Approver of {name}", "{name} 的审批人"),
+    (
+        "When {name} needs a person's yes, it asks this Hermes in a note. The Hermes asks its person and answers yes or no.",
+        "当 {name} 需要某个人的同意时，它会在笔记中询问这个 Hermes。Hermes 会询问它的主人并回答“是”或“否”。",
+    ),
+    (
+        "No approver: {name} asks the agent that sent the request",
+        "无审批人：{name} 询问发送请求的智能体",
+    ),
+    (
+        "Needs a link with {name} in each direction, in the Org chart tab.",
+        "需要在组织架构图标签页中与 {name} 建立双向链接。",
+    ),
+    (
+        "That Hermes cannot be the approver: it needs a link with {name} in each direction.",
+        "该 Hermes 不能作为审批人：它需要与 {name} 建立双向链接。",
+    ),
+    ("Revoke the sign-in of {name}?", "撤销 {name} 的登录？"),
+    ("Remove {name}?", "移除 {name}？"),
+    (
+        "{platform} is refused on its next call and its subscriptions to new notes are deleted. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "{platform} 在下次调用时会被拒绝，其对新笔记的订阅会被删除。该行、它的链接和笔记会保留；要恢复，请从它的操作中重新登录。",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its approver and its profile are deleted, and {platform} is refused on its next call.",
+        "{name} 将离开中心：它的登录、链接、审批人和资料都会被删除，{platform} 在下次调用时会被拒绝。",
+    ),
+    ("Type the name to confirm", "输入名称以确认"),
+    ("Revoke sign-in", "撤销登录"),
+    ("Removed {name}.", "已移除 {name}。"),
+    (
+        "Revoked the sign-in of {name}. {platform} is refused on its next call.",
+        "已撤销 {name} 的登录。{platform} 在下次调用时会被拒绝。",
+    ),
+    ("{n} characters", "{n} 个字符"),
+    ("Not placed yet", "尚未放置"),
+    ("Profile", "资料"),
+    (
+        "What {name} wrote about itself for the directory. You can read it and delete it.",
+        "{name} 为通讯录写的自我介绍。您可以阅读并删除它。",
+    ),
+    ("Approver", "审批人"),
+    (
+        "The Hermes that asks a person when {name} needs a yes.",
+        "当 {name} 需要一个“是”时，向人询问的那个 Hermes。",
+    ),
+    (
+        "Opens the Org chart tab, unchanged: its place and its links are set there.",
+        "打开未改动的组织架构图标签页：它的位置和链接在那里设置。",
+    ),
+    (
+        "Shows this hub's address again and waits for the sign-in of {platform}.",
+        "再次显示此中心的地址，并等待 {platform} 登录。",
+    ),
+    (
+        "{platform} is refused on its next call and its subscriptions are deleted. Asks for the name.",
+        "{platform} 在下次调用时会被拒绝，订阅会被删除。需要输入名称。",
+    ),
+    ("Sign in again", "重新登录"),
+    (
+        "Takes {name} out of the hub with its links. Asks for the name.",
+        "将 {name} 连同其链接移出中心。需要输入名称。",
+    ),
+    ("signed in on {time}", "于 {time} 登录"),
+    ("Approve a sign-in", "批准登录"),
+    ("Asked by", "请求方"),
+    ("Returns to", "返回到"),
+    ("Asked at", "请求时间"),
+    (
+        "{platform} asks to sign in as an agent",
+        "{platform} 请求以代理身份登录",
+    ),
+    ("Which agent is it?", "这是哪个代理？"),
+    (
+        "{kind} · waiting for sign-in since {time}",
+        "{kind} · 自 {time} 起等待登录",
+    ),
+    (
+        "Approve only if you started this sign-in on {platform} just now. {platform} will read and send notes as {name}, within its links.",
+        "只有在你刚刚于 {platform} 发起此次登录时才批准。{platform} 将在其链接范围内以 {name} 的身份读取和发送笔记。",
+    ),
+    ("Refuse", "拒绝"),
+    ("Sign in to the panel first", "请先登录面板"),
+    (
+        "Only an admin with a passkey approves a sign-in. Sign in, and this page comes back.",
+        "只有拥有通行密钥的管理员才能批准登录。请登录，本页面会回来。",
+    ),
+    ("No agent is waiting for a sign-in", "没有代理在等待登录"),
+    (
+        "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
+        "请先创建该行：在 AI 代理标签页点击“连接代理”，然后选择 {kind}。之后再到 {platform} 重新发起登录。",
+    ),
+    ("Open the panel", "打开面板"),
+    (
+        "Approved: {name} is signed in. {platform} continues on its own; you can close this page.",
+        "已批准：{name} 已登录。{platform} 会自行继续；你可以关闭此页面。",
+    ),
+    (
+        "Refused. Nothing was approved; {platform} receives a refusal. You can close this page.",
+        "已拒绝。未批准任何内容；{platform} 会收到拒绝。你可以关闭此页面。",
+    ),
+    ("Unknown platform", "未知平台"),
+    ("the platform", "该平台"),
+    ("the chosen agent", "所选代理"),
+    (
+        "This sign-in request is no longer valid. Start the sign-in again on the platform.",
+        "此登录请求已失效。请在平台上重新发起登录。",
+    ),
+    (
+        "That agent is no longer waiting for a sign-in.",
+        "该代理已不再等待登录。",
     ),
 ];

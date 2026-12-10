@@ -31,6 +31,7 @@ use crate::code::EnrollNonce;
 use crate::digest::CredentialDigest;
 use crate::errors::{ErrorCode, RetryAfter};
 use crate::frame::Side;
+use crate::instruction::AgentKind;
 use crate::invite::Invite;
 use crate::limits::{
     CHECK_NONCE_LEN, CONFIRM_WITHIN_MAX_S, CREDENTIAL_MAX_LEN, DECLARED_TEXT_MAX_CHARS,
@@ -55,7 +56,8 @@ mod tests;
 /// Version 6 adds the message `step`, from the connector to the hub (decision 0059): the name of a
 /// tool an order run started. A hub that agreed less than 6 drops it; a connector that agreed
 /// less does not send it.
-pub const PROTOCOL_VERSION: u32 = 6;
+/// 7 = instruction notes, the outcome, the directory and the profile tools.
+pub const PROTOCOL_VERSION: u32 = 7;
 
 /// The lowest protocol version this build speaks: a program of version 1 still works with it.
 pub const PROTOCOL_VERSION_MIN: u32 = 1;
@@ -528,6 +530,10 @@ pub struct Enrolled {
     pub confirm_within_s: ConfirmWithin,
     /// Which enrollment of this request this is.
     pub enrollment: EnrollmentNumber,
+    /// The kind of the line (protocol 7). The hub sends it only to a connector that agreed 7
+    /// or more, and only with `hermes` or `openclaw`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<AgentKind>,
 }
 
 /// `state`: what the hub knows about the device, always the first message after `hello_ok`.

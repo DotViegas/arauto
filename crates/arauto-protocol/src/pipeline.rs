@@ -198,6 +198,7 @@ fn enrollment_ends_with_the_same_code_on_both_sides() {
         nonce,
         confirm_within_s: ConfirmWithin::new(600).unwrap(),
         enrollment: EnrollmentNumber::new(1).unwrap(),
+        kind: None,
     });
     let Message::Enrolled(received) = deliver(&mut hub, &mut connector, &enrolled) else {
         panic!("the connector expected enrolled");
@@ -410,7 +411,7 @@ fn a_channel_from_hello_to_the_session_and_its_use() {
     let pointer = Notice::Peer {
         from: HermesName::parse("bento").unwrap(),
         count: NoticeCount::new(2).unwrap(),
-        follow: false,
+        instruction: None,
     };
     let id = NoticeId::new(Uuid::from_u128(0x3f2b7c1e_58a4_4d6b_9e0f_a1b2c3d4e5f6));
     let notice = Message::Notice(NoticeMsg::new(id, &pointer));

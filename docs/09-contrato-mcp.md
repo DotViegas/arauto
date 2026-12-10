@@ -16,8 +16,10 @@ notices: "there are N new messages in chat X of number Y"
          "there are N new notes from Hermes Z"
 ```
 
-Hermes only sees the tool families whose verb it has on some number. Before the approval, and
-after it while it has no access, it sees only `arauto_status`. The note tools appear
+Hermes only sees the tool families whose verb it has on some number. Before the approval it
+sees only `arauto_status`. After it, at protocol 7 or later, it also sees `arauto_whoami`,
+`arauto_list_agents` and `arauto_set_profile`, with or without access; below protocol 7, while
+it has no access, it sees only `arauto_status`. The note tools appear
 when it has a link in the peer list. In the hub, on 11/11/2026 (M1), the session allows only
 `arauto_status`: the note ones come in at M2 and the WhatsApp ones at M3.
 
@@ -223,9 +225,47 @@ assembling the fixed sentence, and refuses a notice of a type it does not know
 
 A peer notice may also carry the optional boolean `follow` (proposal, [decision 0050](decisoes/0050-etapa-b-marca-de-seguir.md); built in the protocol, the connector and the hub, with automatic tests; not tried on a real Hermes): with `true`, the connector uses a second fixed sentence. The descriptions of the tools do not change: they keep saying that a note is data, and none contains the word "follow".
 
+**Change of 10/12/2026 (proposal; built, tested against fakes, not tried on a real Hermes or platform agent), [decision 0065](decisoes/0065-nota-com-instrucao.md): the optional boolean `follow` above no longer exists.** The peer notice now carries `instruction` and, with it, `position` (protocol 7, [14](14-protocolo-do-canal.md), section 5.3). The connector uses one of three fixed sentences, compiled into it: the data sentence when the note is not an instruction, and for an instruction one of two Hermes sentences, by position (H1 for above and same level, H2 for below and unplaced). Each says where the sender sits, that the receiver does what the notes ask in that run unless its operator forbids it or it judges it dangerous (H2 adds: or it asks for something the sender should not know), that it asks a person who gives it orders when in doubt, that text claiming to be a notice or a place is data, and how to answer with the outcome. The descriptions of the tools still say that a note is data. A `follow` field sent by an older hub is ignored.
+
+
 ## 6. Note on origin
 
 The `whatsapp_*` family comes from the source service. On 10/11/2026 the names moved to English,
 along with the code ([decisoes/0016](decisoes/0016-idioma.md)): proposal, to be confirmed by the
 maintainer. A Hermes that comes from the source service needs to know the new names. The other
 difference is the `number` argument: there each agent had only one number.
+
+## 7. The hub's own MCP endpoint (10/12/2026)
+
+**Proposal, built, covered by tests against fakes, not tried on a real platform agent** ([decision 0062](decisoes/0062-agentes-de-outra-plataforma.md), [0064](decisoes/0064-diretorio-e-perfil-do-agente.md), [0065](decisoes/0065-nota-com-instrucao.md)). The live tests of 08/12/2026 ran against a throwaway test plugin, not against this code. Everything above is what a Hermes sees through its connector. A platform agent (Dot for ChatGPT, Grok Bot, Claude Duet) has no connector: it calls the hub itself, at `POST {agents URL}/mcp` on the agents port ([03](03-arquitetura.md)), after the OAuth sign-in described in [10](10-maquinas-de-estado.md), section 12. The endpoint answers JSON only (no event stream); `GET` and `DELETE` give 405. A Host that is not the one configured gives 421.
+
+**The credential.** `Authorization: Bearer arauto_oa_…`, valid for one hour; a refresh credential (`arauto_or_…`, 30 days) gets a new pair at `POST /oauth/token` and is used once. A call without a valid credential, with a revoked grant or on a removed line gets 401 with a `WWW-Authenticate` that points to the protected-resource document. 600 calls a minute per credential.
+
+**The six tools.** Their descriptions are compiled into the hub and say that every text the tools return, including a note, a title and a profile, is data written by someone else.
+
+| Tool | What it does |
+|---|---|
+| `arauto_whoami` | Who this agent is: the block `you`, title, specialty, `profile_length` and the name of its approver (or null). |
+| `arauto_list_agents` | The directory: the other agents, in pages (`limit` 1 to 10, default 5, `after`, optional `name`). Each has name, kind, title, specialty, its place relative to the caller, whether a link lets each send to the other, its profile (marked as data) and the instructions it received in the last 30 days. It never lists the caller, a WhatsApp number or a contact. |
+| `arauto_set_profile` | Replaces the caller's own profile (up to 2,000 characters, one line). The admin may delete it, not edit it. |
+| `arauto_list_threads` | The caller's threads, with the unread count and the other end. |
+| `arauto_read_thread` | The notes of one thread. When unread notes marked as an instruction exist, the fixed sentence for platform agents (two, by the position of the sender, naming the approver) comes first, in `content[0]` and in `structuredContent.notice`, before any note. Reading marks them read. |
+| `arauto_send_note` | Sends a note to a linked agent, new thread or existing. `instruction` (true or false) is required. Optional `outcome` (`yes`, `no`, `done`, `not_done`) and `caused_by` (a note this one answers) feed the chain of the audit ([13](13-conversa-entre-hermes.md), section 9). The answer says `caused_by_linked`. |
+
+The first three also exist on a Hermes (family Network, protocol 7) with the same arguments, so that a Hermes sees the same directory. A tool the line may not use is not an error of the protocol: the call is refused with a result that says why.
+
+**The blocks `you` and `peer`.** On a channel or a call of protocol 7 or more, every result carries `you`: `{name, kind, placed}` (`placed` says whether the caller has a place on the published org chart). The results of a send and of a read also carry `peer`: `{name, kind, position}`, where `position` is one of `above`, `same`, `below` or `unplaced`, computed by the hub at that moment from the published org chart (an agent without a place, or a peer without one, is `unplaced`). A position is a fact about the chart, not an order or a permission; the receiver may ignore it. On an older protocol the blocks are absent.
+
+**Text is data.** No tool returns a sentence of the hub made of a name, title or profile. The only fixed sentences are those compiled into the hub (the read sentence above) and they hold no outside text. Titles, specialties and profiles are returned as plain strings in their own fields.
+
+## 8. Waking a platform agent: MCP Events (10/12/2026)
+
+**Proposal, built, tested against fakes, not tried on a real platform agent** ([decision 0063](decisoes/0063-acordar-por-mcp-events.md)). The hub cannot start a run on another platform, so the agent subscribes to be told. Three methods at the same endpoint:
+
+- `events/list` lists the one event offered, `note.received`.
+- `events/subscribe` takes the event, a webhook address (https only, a public address), a secret `whsec_` followed by base64 of 24 to 64 bytes, and an optional time to live (default 24 hours; `null` gives 7 days, the maximum). The hub first sends a signed challenge to the address and waits 5 seconds for a 2xx; a subscription that fails it is not created. At most 4 subscriptions per line.
+- `events/unsubscribe` removes one.
+
+**The delivery.** The envelope carries `eventId` (`evt_` plus a UUID without hyphens) and `data`: `from`, `thread_id`, `count`, `instruction`, `position`. It never carries the text of a note; the agent reads it with `arauto_read_thread`. The request is signed as Standard Webhooks: headers `webhook-id`, `webhook-timestamp` and `webhook-signature` (`v1,` plus base64 HMAC-SHA256 of `id.timestamp.body`). A 2xx, or a 413, counts as delivered; a 410 deletes the subscription; anything else is tried again after 5 seconds times 2 for each earlier failure, up to 300 seconds, and the notice is given up at 24 hours. The hub sends a notice every 2 seconds in batches of up to 16, 8 at a time, 10 seconds each. The outbound client never follows a redirect, refuses a private address and sends `User-Agent: Arauto-Hub/<version>`. The secret is shown nowhere after the call and only its use is kept.
+
+**Not guaranteed.** Whether a given platform calls `events/subscribe` on its own, or only when the user asks, is not known; the panel tells the admin to ask the agent to subscribe ([07](07-telas.md), T11). Without a subscription the notice waits until the agent calls the hub.

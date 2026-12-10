@@ -18,7 +18,9 @@ use arauto_protocol::message::{
     MessageType, PROTOCOL_VERSION, Payload, Ping, Pong, ProtoRange, Purpose, Saved,
 };
 use arauto_protocol::secret::SealedCredential;
-use arauto_protocol::tools::{ARAUTO_STATUS, ToolName};
+use arauto_protocol::tools::{
+    ARAUTO_LIST_AGENTS, ARAUTO_SET_PROFILE, ARAUTO_STATUS, ARAUTO_WHOAMI, ToolName,
+};
 use arauto_testkit::KitError;
 use arauto_testkit::connector::TestConnector;
 use arauto_testkit::device::{Faults, Presentation, Reached};
@@ -73,7 +75,16 @@ async fn a_connector_enters_with_the_invite_and_the_code_and_reaches_the_session
         .iter()
         .map(ToolName::as_str)
         .collect();
-    assert_eq!(tools, [ARAUTO_STATUS]);
+    // Protocol 7 lists the tools of the network right after the status (design 2.5).
+    assert_eq!(
+        tools,
+        [
+            ARAUTO_STATUS,
+            ARAUTO_WHOAMI,
+            ARAUTO_LIST_AGENTS,
+            ARAUTO_SET_PROFILE
+        ]
+    );
     assert!(!session.session.wake);
     assert!(device.disk().credential().is_some());
 

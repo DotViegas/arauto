@@ -1,7 +1,6 @@
 //! The sentences of the panel in this language, as `(English, translation)`.
 
 pub(super) const PAIRS: &[(&str, &str)] = &[
-    // view.rs
     ("Panel", "Панель"),
     ("Language", "Язык"),
     ("Change", "Сменить"),
@@ -27,10 +26,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Accesses", "Доступы"),
     ("none", "нет"),
     (
-        "Your Hermes and their [numbers]",
-        "Ваши Hermes и их [номера]",
-    ),
-    (
         "Connected: {connected} · Waiting: {waiting} · On alert: {stopped}",
         "Подключено: {connected} · В ожидании: {waiting} · С оповещением: {stopped}",
     ),
@@ -40,19 +35,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connector", "Коннектор"),
     ("Seen", "На связи"),
     ("Actions", "Действия"),
-    (
-        "No Hermes yet. Connect the first one with the \"Connect Hermes\" button.",
-        "Пока нет ни одного Hermes. Подключите первый кнопкой «Подключить Hermes».",
-    ),
     ("yes", "да"),
     ("no", "нет"),
     ("Connect", "Подключить"),
     ("Reconnect", "Переподключить"),
     ("Revoke", "Отозвать"),
-    (
-        "\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified.",
-        "«Номера» — те, до которых Hermes может дотянуться. Коннектор — то, что сообщило о себе устройство: это не проверяется.",
-    ),
     ("Engine", "Движок"),
     (
         "There is no engine yet. Set it with {command}.",
@@ -179,7 +166,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Случайно покинули эту страницу? Введите тот же код ещё раз: он расходуется только при создании ключа доступа.",
     ),
     ("Check the installation", "Проверить установку"),
-    // guide.rs
     ("Name", "Имя"),
     ("Code", "Код"),
     ("Done", "Готово"),
@@ -202,11 +188,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("waiting…", "ожидание…"),
     (
-        "What name will this Hermes have in the panel?",
-        "Какое имя будет у этого Hermes в панели?",
-    ),
-    ("Name of the Hermes", "Имя Hermes"),
-    (
         "Preparing a secure connection",
         "Подготовка защищённого подключения",
     ),
@@ -217,10 +198,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Invite for {name} · valid for another {time} · until {deadline} · single use",
         "Приглашение для {name} · действует ещё {time} · до {deadline} · одноразовое",
-    ),
-    (
-        "The Hermes reads the deadline in UTC: {utc}.",
-        "Hermes читает срок в UTC: {utc}.",
     ),
     ("Copied", "Скопировано"),
     (
@@ -251,11 +228,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "This hub has no connector to serve",
         "У этого хаба нет коннектора для раздачи",
     ),
-    ("Waiting for the Hermes {name}", "Ожидание Hermes {name}"),
-    (
-        "Each step lights up when the hub actually observes it. If the Hermes asks for approval to run the command, you are the one who approves, in the command channel.",
-        "Каждый шаг загорается, когда хаб действительно его наблюдает. Если Hermes попросит разрешения выполнить команду, одобряете её вы — в командном канале.",
-    ),
     (
         "A device used the invite of {name}",
         "Устройство использовало приглашение для {name}",
@@ -264,10 +236,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Seen by the hub", "Что видел хаб"),
     ("address {address}, {when}", "адрес: {address}, {when}"),
     ("Said by the device", "Что сообщило устройство"),
-    (
-        "machine \"{host}\" · system \"{os}\" · Hermes \"{version}\" (not verified)",
-        "машина «{host}» · система «{os}» · Hermes «{version}» (не проверено)",
-    ),
     (
         "Last use of the current device: {when}, from {address}. Do you recognize it?",
         "Последнее использование текущего устройства: {when}, адрес: {address}. Вы его узнаёте?",
@@ -278,15 +246,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("I recognize it", "Узнаю"),
     ("I do not recognize it", "Не узнаю"),
-    (
-        "If the Hermes was off and there was use, someone used a copy.",
-        "Если Hermes был выключен, а использование было, кто-то воспользовался копией.",
-    ),
     ("Verification code", "Проверочный код"),
-    (
-        "Type the code the Hermes answered in the command channel. The panel never shows this code.",
-        "Введите код, который Hermes прислал в ответ в командном канале. Панель никогда не показывает этот код.",
-    ),
     (
         "The request of {name} was denied",
         "Запрос Hermes {name} отклонён",
@@ -315,10 +275,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} has no invite and no request waiting",
         "У Hermes {name} нет ни приглашения, ни ожидающего запроса",
     ),
-    (
-        "The invite expired, was cancelled, or the request was already resolved. If the Hermes answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
-        "Срок приглашения истёк, оно было отменено, или запрос уже обработан. Если Hermes не прислал код, не одобряйте; если он ответил AR-102, приглашение использовало другое устройство. Чтобы подключить, выпустите другое приглашение.",
-    ),
     ("{name} is connected", "Hermes {name} подключён"),
     ("{name} was approved", "Hermes {name} одобрен"),
     (
@@ -340,10 +296,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Issue invite", "Выпустить приглашение"),
     ("Cancel", "Отмена"),
     ("Next step", "Следующий шаг"),
-    (
-        "After copying, paste it into the command channel of the Hermes {name}. Nowhere else.",
-        "После копирования вставьте его в командный канал Hermes {name}. Больше никуда.",
-    ),
     (
         "The invite is valid for another {time}. This screen refreshes by itself.",
         "Приглашение действует ещё {time}. Этот экран обновляется сам.",
@@ -367,23 +319,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {name}", "Подключить {name}"),
     ("Steps", "Шаги"),
     ("How it works:", "Как это работает:"),
-    (
-        "You give the Hermes a name here.",
-        "Здесь вы даёте Hermes имя.",
-    ),
-    (
-        "The Hermes downloads the connector from this hub and answers with a verification code of 6 digits.",
-        "Hermes скачивает коннектор с этого хаба и отвечает проверочным кодом из 6 цифр.",
-    ),
-    (
-        "You type the code here and approve. Done: the Hermes shows as connected as soon as its connector confirms.",
-        "Вы вводите код здесь и одобряете. Готово: Hermes отображается как подключённый, как только его коннектор это подтвердит.",
-    ),
-    (
-        "Let's connect your first Hermes",
-        "Подключим ваш первый Hermes",
-    ),
-    // editor.rs
     (
         "Being woken requires reading. Nothing was saved.",
         "Чтобы пробуждаться, нужно право читать. Ничего не сохранено.",
@@ -491,7 +426,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The accesses are kept and apply again when a new device is connected. The only way back is a new invite.",
         "Доступы сохраняются и снова действуют, когда подключается новое устройство. Вернуться можно только по новому приглашению.",
     ),
-    // data.rs
     ("never", "никогда"),
     ("now", "сейчас"),
     ("{n} min ago", "{n} мин назад"),
@@ -557,6 +491,11 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "the connection of {hermes} was taken by another one.",
         "подключение, которое держал {hermes}, перехвачено другим подключением.",
+    ),
+    ("Agent sign-in", "Вход агента"),
+    (
+        "The sign-in of {name} was used twice: the hub ended it. Approve a new sign-in if it was you.",
+        "Вход {name} использовали дважды: хаб его завершил. Если это были вы, одобрите новый вход.",
     ),
     ("Closing", "Закрытие"),
     (
@@ -637,7 +576,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias}: {n} Hermes send in the same chats.",
         "{alias}: в одних и тех же чатах отправляют несколько Hermes, всего {n}.",
     ),
-    // connect.rs
     (
         "There already is a Hermes with that name. To link another device to it, use the button on its line.",
         "Hermes с таким именем уже есть. Чтобы связать с ним другое устройство, используйте кнопку в его строке.",
@@ -686,12 +624,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The code does not match. Attempt {attempts} of {max}. Type the last code the Hermes answered.",
         "Код не совпадает. Попытка {attempts} из {max}. Введите последний код, который прислал Hermes.",
     ),
-    // mod.rs
     (
         "Too many attempts right now. Wait a minute and try again.",
         "Сейчас слишком много попыток. Подождите минуту и попробуйте снова.",
     ),
-    // check.rs
     ("ok", "ок"),
     ("check", "проверить"),
     ("attention", "внимание"),
@@ -753,7 +689,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "The hub checked a few things by itself. Nothing here changes anything: it is only so you know how it turned out.",
         "Хаб проверил некоторые вещи сам. Здесь ничего не меняется: это просто чтобы вы знали, как всё прошло.",
     ),
-    // installation.rs
     (
         "Step 3 · Let's check the installation",
         "Шаг 3 · Проверим установку",
@@ -808,10 +743,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. The name appears in the message and does not change afterwards.",
         "Строчные буквы, цифры, дефис и подчёркивание, до 32 символов, первый символ — буква или цифра. Имя попадает в сообщение и потом не меняется.",
     ),
-    (
-        "The message tells the Hermes to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
-        "Сообщение велит Hermes скачать коннектор с этого хаба, а папка загрузок пуста. Ничего не выпущено. Выпустите приглашение для {name} командой {command} на сервере хаба.",
-    ),
     ("Org chart", "Оргсхема"),
     ("Who talks to [whom]", "Кто говорит с [кем]?"),
     (
@@ -836,8 +767,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Same level: note", "Тот же уровень: заметка"),
     (
-        "The levels and the roles are only shown here: no Hermes is told them. A note is data, except on an instruction arrow with the follow mark: then the notice tells the lower Hermes to follow those new messages of the higher one, in that run, below its operator's instructions. Only a link lets one Hermes send a note to another.",
-        "Уровни и роли показываются только здесь: ни один Hermes о них не узнаёт. Заметка — это данные, кроме стрелки типа «инструкция» с отметкой следования: тогда уведомление говорит нижнему Hermes выполнять эти новые сообщения верхнего в этом запуске, с приоритетом указаний его оператора. Только связь позволяет одному Hermes отправить заметку другому.",
+        "The levels and the roles are shown here. The hub tells an agent only where each other agent sits: above, at the same level or below. When a note comes marked as an instruction, its notice says so too. A note without that mark is data. Only a link lets one agent send a note to another.",
+        "Уровни и роли показаны здесь. Хаб сообщает агенту только то, где находится каждый другой агент: выше, на том же уровне или ниже. Когда заметка приходит с пометкой инструкции, её уведомление тоже об этом говорит. Заметка без этой пометки является данными. Только ссылка позволяет одному агенту отправить заметку другому.",
     ),
     ("instruction", "инструкция"),
     ("request", "запрос"),
@@ -998,8 +929,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Для редактирования оргсхемы нужен скрипт панели. Без него это оргсхема в том виде, в каком она опубликована.",
     ),
     (
-        "No Hermes yet. Connect the first one in the Hermes tab.",
-        "Пока нет ни одного Hermes. Подключите первый на вкладке Hermes.",
+        "No agent yet. Connect the first one in the AI agents tab.",
+        "Пока нет ни одного агента. Подключите первого на вкладке ИИ-агенты.",
     ),
     ("Connect WhatsApp (WAHA)", "Подключить WhatsApp (WAHA)"),
     (
@@ -1299,37 +1230,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "On the phone: WhatsApp › Linked devices › Link a device › Link with phone number instead, and type this code:",
         "На телефоне: WhatsApp › Связанные устройства › Привязка устройства › Привязать по номеру телефона, и введите этот код:",
     ),
-    // decision 0045
     (
         "With this mark, a note on this link wakes {name}, within the notice limits.",
         "С этой отметкой заметка по этой связи пробуждает {name} в пределах лимитов уведомлений.",
     ),
-    // decision 0050
-    (
-        "{to} follows the instructions of {from}",
-        "{to} следует указаниям {from}",
-    ),
-    (
-        "With this mark, the notice of a note tells {to} to do what {from} asks in that run, without waiting for its operator, unless its operator forbids it. Only on an instruction arrow, only with the wake mark; {to} needs the link back to report. It is a sentence to an AI, not a control.",
-        "С этой отметкой уведомление о заметке говорит {to} выполнить в этом запуске то, о чём просит {from}, не дожидаясь своего оператора, если только его оператор не запретит. Только на стрелке типа «инструкция» и только с отметкой пробуждения; {to} нужен обратный путь, чтобы ответить. Это фраза для ИИ, а не средство контроля.",
-    ),
-    (
-        "Link {from} → {to}: {to} now follows the instructions of {from}",
-        "Связь {from} → {to}: {to} теперь следует указаниям {from}",
-    ),
-    (
-        "Link {from} → {to}: {to} no longer follows the instructions of {from}",
-        "Связь {from} → {to}: {to} больше не следует указаниям {from}",
-    ),
-    (
-        "A Hermes that follows another does what it asks without waiting for its operator. Whoever misleads the higher Hermes, through WhatsApp or a note, reaches the lower one too, whoever controls the hub can write as any Hermes, and whoever holds a panel session can set these marks. A connector of an older version keeps treating these notes as data.",
-        "Hermes, который следует за другим, делает то, о чём тот просит, не дожидаясь своего оператора. Кто обманет верхний Hermes через WhatsApp или заметку, достанет и нижний; кто управляет хабом, может писать от имени любого Hermes; а кто владеет сеансом панели, может ставить эти отметки. Коннектор старой версии по-прежнему считает такие заметки данными.",
-    ),
-    (
-        "A follow mark goes only from a higher level to a lower one, on a link that wakes.",
-        "Отметка следования идёт только с более высокого уровня на более низкий и только на связи с пробуждением.",
-    ),
-    // orders.rs, and the actions and tags of the lists (decision 0051)
     ("Who gives it orders", "Кто отдаёт ему приказы"),
     ("not recorded", "не записано"),
     ("its own chat", "свой собственный чат"),
@@ -1580,23 +1484,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Dismiss", "Скрыть"),
     ("Dismiss: {title}", "Скрыть: {title}"),
-    (
-        "The message of this invite cannot be shown again. If it did not reach the Hermes, issue another invite: this one then stops working.",
-        "Сообщение этого приглашения нельзя показать снова. Если оно не дошло до Hermes, выпустите другое приглашение: это перестанет работать.",
-    ),
     ("Nothing has arrived yet", "Пока ничего не пришло"),
-    (
-        "The Hermes may be waiting for your approval to run the command, in the command channel.",
-        "Возможно, Hermes ждёт вашего разрешения выполнить команду, в командном канале.",
-    ),
-    (
-        "The Hermes may not reach this hub: check that its machine reaches the address of the hub.",
-        "Возможно, Hermes не достаёт до этого хаба: проверьте, что его машина доходит до адреса хаба.",
-    ),
-    (
-        "The message may have gone to another chat: it only works in the command channel of this Hermes.",
-        "Возможно, сообщение ушло в другой чат: оно работает только в командном канале этого Hermes.",
-    ),
     (
         "Type the name {name} to confirm.",
         "Введите имя {name} для подтверждения.",
@@ -1627,7 +1515,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Saved. {hermes} takes its orders outside WhatsApp: Arauto refuses nothing for it.",
         "Сохранено. {hermes} принимает приказы вне WhatsApp: Arauto ничего для него не отклоняет.",
     ),
-    // decision 0053: the reason of an invite, the page of the actions, the standing
     (
         "I am asking you myself: reconnect this Hermes to our Arauto hub as \"{name}\". It has a connection to this hub; this replaces it.",
         "Это моя личная просьба: переподключите этот Hermes к нашему хабу Arauto под именем «{name}». У него есть подключение к этому хабу; это заменяет его.",
@@ -1718,10 +1605,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} заявляет коннектор, которого нет среди тех, что отдаёт этот хаб.",
     ),
     (
-        "The connector confirms this approval when it runs. If the Hermes said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
-        "Коннектор подтверждает это одобрение, когда запускается. Если Hermes сообщил, что его программа заменена или создан ключ, его gateway нужно один раз перезапустить. Выдача другого приглашения отменяет это одобрение.",
-    ),
-    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} подключён к этому хабу, но его коннектор не выходил на связь с хабом с {ago}. Сначала попробуйте перезапустить его gateway. Переподключайте, только если он переехал на другую машину или потерял папку .arauto.",
     ),
@@ -1738,7 +1621,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Expired", "Истёк"),
     ("Left", "Вышел"),
     ("Restart pending", "Ожидает перезапуска"),
-    // official.rs
     ("stage|Start", "Старт"),
     ("stage|Meta", "Meta"),
     ("stage|Keys", "Ключи"),
@@ -2520,7 +2402,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("official · Meta", "официальный · Meta"),
     ("Setting up", "Настраивается"),
     ("Continue setup", "Продолжить настройку"),
-    // official.rs (R8)
     (
         "Meta did not say when this access token expires: create a permanent token (mission 4).",
         "Meta не сообщила, когда истекает этот токен доступа: создайте постоянный токен (миссия 4).",
@@ -2557,7 +2438,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Use only the app made for Arauto in mission 2. An app sends its WhatsApp events to one address: an app of another system pointed at Arauto would cut that system off.",
         "Используйте только приложение, созданное для Arauto в миссии 2. Приложение отправляет свои события WhatsApp только на один адрес: если направить на Arauto приложение другой системы, та система будет отключена.",
     ),
-    // push 2 of the official engine: the test message and the move
     (
         "Your answer arrived in Arauto: Meta delivers this number's messages to the hub.",
         "Ваш ответ пришёл в Arauto: Meta доставляет хабу сообщения этого номера.",
@@ -2984,7 +2864,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Те же псевдоним и доступы; номер уходит из приложения на телефоне и из WAHA. Открывает официальное руководство на последнем этапе.",
     ),
     ("Move to the official API", "Перенести на официальный API"),
-    // push 2 of the official engine: the test message and the move
     (
         "WhatsApp restricted {alias}: it cannot send now.",
         "WhatsApp ограничил {alias}: сейчас он не может отправлять.",
@@ -3001,7 +2880,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} is not registered on the Cloud API. Register it again: Arauto asks for the PIN once more.",
         "{alias} не зарегистрирован в Cloud API. Зарегистрируйте его снова: Arauto ещё раз запросит PIN.",
     ),
-    // push 2 of the official engine: the test message and the move
     ("High", "Высокое"),
     ("Medium", "Среднее"),
     ("Low", "Низкое"),
@@ -3153,7 +3031,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "WhatsApp restricted {alias}: it cannot send now. See the alerts of the account in Meta's Business settings.",
         "WhatsApp ограничил {alias}: сейчас он не может отправлять. Посмотрите оповещения аккаунта в Business settings Meta.",
     ),
-    // Roles of the numbers (decision 0058).
     (
         "{alias} takes orders for {hermes}. Set it to Public service before moving it to the official API. Nothing was changed.",
         "{alias} принимает приказы для {hermes}. Переведите его в режим «Обслуживание публики», прежде чем переносить на официальный API. Ничего не изменено.",
@@ -3279,8 +3156,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Телефоны из списка отдают приказы, каждый в своём чате. Всех остальных обслуживают как публику — так же, как и человека из списка, чей телефон WhatsApp не сообщает.",
     ),
     (
-        "Filled in with the telephones that give {hermes} orders in the Hermes tab. Check them: from here on this list is separate.",
-        "Заполнен телефонами, которые отдают приказы {hermes} на вкладке Hermes. Проверьте их: отныне этот список отдельный.",
+        "Filled in with the telephones that give {hermes} orders in the AI agents tab. Check them: from here on this list is separate.",
+        "Заполнен телефонами, которые отдают приказы {hermes} на вкладке ИИ-агенты. Проверьте их: отныне этот список отдельный.",
     ),
     (
         "Arauto does not wake {hermes} in these chats: its own channel answers them. The exception is a message whose telephone is not known: it still wakes {hermes}, as data.",
@@ -3335,7 +3212,6 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{alias} was changed after you opened this window. Nothing was saved. The window now shows what is saved: make your change again.",
         "{alias} был изменён после того, как вы открыли это окно. Ничего не сохранено. Теперь окно показывает сохранённое: внесите изменение заново.",
     ),
-    // official accounts (more than one Meta account per organization)
     ("stage|Number", "Номер"),
     ("Have a template approved", "Получить одобрение шаблона"),
     (
@@ -3571,5 +3447,379 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     (
         "Meta refused the keys of the account {account} (mission 4).",
         "Meta отклонила ключи аккаунта {account} (миссия 4).",
+    ),
+    ("AI agents", "ИИ-агенты"),
+    ("Your [AI agents]", "Ваши [ИИ-агенты]"),
+    ("Connect an agent", "Подключить агента"),
+    ("Agent", "Агент"),
+    ("Connection", "Подключение"),
+    (
+        "No agent yet. Connect the first one with the \"Connect an agent\" button.",
+        "Агентов пока нет. Подключите первого кнопкой \"Подключить агента\".",
+    ),
+    (
+        "OAuth sign-in · {platform}",
+        "Вход через OAuth · {platform}",
+    ),
+    (
+        "\"Numbers\" are the ones the agent reaches. For a Hermes or an OpenClaw, the connection is the connector its device declared: it is not verified. An agent of another platform has no connector: it signs in by OAuth, approved by you.",
+        "\"Номера\" - это те, до которых агент дотягивается. У Hermes или OpenClaw подключение - это коннектор, который объявило его устройство: он не проверяется. У агента другой платформы коннектора нет: он входит через OAuth с вашего одобрения.",
+    ),
+    ("Continue sign-in", "Продолжить вход"),
+    (
+        "The connector confirms this approval when it runs. If the {who} said its program was replaced or a key was made, its gateway must restart once. Issuing another invite cancels this approval.",
+        "Коннектор подтверждает это одобрение, когда запускается. Если {who} сообщил, что его программа заменена или создан ключ, его gateway нужно один раз перезапустить. Выдача другого приглашения отменяет это одобрение.",
+    ),
+    (
+        "You give the {who} a name here.",
+        "Здесь вы даёте {who} имя.",
+    ),
+    (
+        "The hub draws an invite and writes a message with it, which you send to that OpenClaw in a chat where you give it commands, and nowhere else.",
+        "Хаб формирует приглашение и пишет с ним сообщение, которое вы отправляете этому OpenClaw в чате, где даёте ему команды, и больше нигде.",
+    ),
+    (
+        "The {who} downloads the connector from this hub and answers with a verification code of 6 digits.",
+        "{who} скачивает коннектор с этого хаба и отвечает проверочным кодом из 6 цифр.",
+    ),
+    (
+        "You type the code here and approve. Done: the {who} shows as connected as soon as its connector confirms.",
+        "Вы вводите код здесь и одобряете. Готово: {who} отображается как подключённый, как только его коннектор это подтвердит.",
+    ),
+    (
+        "What name will this {who} have in the panel?",
+        "Какое имя будет у этого {who} в панели?",
+    ),
+    ("Name of the {who}", "Имя {who}"),
+    (
+        "The {who} reads the deadline in UTC: {utc}.",
+        "{who} читает срок в UTC: {utc}.",
+    ),
+    (
+        "The message tells the {who} to download the connector from this hub, and the downloads folder is empty. Nothing was issued. Issue the invite of {name} with the {command} command, on the hub's server.",
+        "Сообщение велит {who} скачать коннектор с этого хаба, а папка загрузок пуста. Ничего не выпущено. Выпустите приглашение для {name} командой {command} на сервере хаба.",
+    ),
+    ("Waiting for the {who} {name}", "Ожидание {who} {name}"),
+    (
+        "Each step lights up when the hub actually observes it. If the {who} asks for approval to run the command, you are the one who approves, in the command channel.",
+        "Каждый шаг загорается, когда хаб действительно его наблюдает. Если {who} попросит разрешения выполнить команду, одобряете её вы — в командном канале.",
+    ),
+    (
+        "The message of this invite cannot be shown again. If it did not reach the {who}, issue another invite: this one then stops working.",
+        "Сообщение этого приглашения нельзя показать снова. Если оно не дошло до {who}, выпустите другое приглашение: это перестанет работать.",
+    ),
+    (
+        "The {who} may be waiting for your approval to run the command, in the command channel.",
+        "Возможно, {who} ждёт вашего разрешения выполнить команду, в командном канале.",
+    ),
+    (
+        "The {who} may not reach this hub: check that its machine reaches the address of the hub.",
+        "Возможно, {who} не достаёт до этого хаба: проверьте, что его машина доходит до адреса хаба.",
+    ),
+    (
+        "The message may have gone to another chat: it only works in the command channel of this {who}.",
+        "Возможно, сообщение ушло в другой чат: оно работает только в командном канале этого {who}.",
+    ),
+    (
+        "machine \"{host}\" · system \"{os}\" · {who} \"{version}\" (not verified)",
+        "машина «{host}» · система «{os}» · {who} «{version}» (не проверено)",
+    ),
+    (
+        "If the {who} was off and there was use, someone used a copy.",
+        "Если {who} был выключен, а использование было, кто-то воспользовался копией.",
+    ),
+    (
+        "Type the code the {who} answered in the command channel. The panel never shows this code.",
+        "Введите код, который {who} прислал в ответ в командном канале. Панель никогда не показывает этот код.",
+    ),
+    (
+        "The invite expired, was cancelled, or the request was already resolved. If the {who} answered no code, do not approve; if it answered AR-102, another device used the invite. To connect, issue another invite.",
+        "Срок приглашения истёк, оно было отменено, или запрос уже обработан. Если {who} не прислал код, не одобряйте; если он ответил AR-102, приглашение использовало другое устройство. Чтобы подключить, выпустите другое приглашение.",
+    ),
+    (
+        "After copying, paste it into the command channel of the {who} {name}. Nowhere else.",
+        "После копирования вставьте его в командный канал {who} {name}. Больше никуда.",
+    ),
+    (
+        "Let's connect your first {who}",
+        "Подключим ваш первый {who}",
+    ),
+    ("Connect {who}", "Подключить {who}"),
+    ("Waiting for sign-in", "Ожидает входа"),
+    ("Sign-in revoked", "Вход отозван"),
+    (
+        "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
+        "У {name} нет подписки на новые заметки: заметка для него ждёт, пока он не обратится к хабу. На {platform} попросите {name} подписаться.",
+    ),
+    (
+        "The title has from 1 to 60 characters, in one line.",
+        "Заголовок содержит от 1 до 60 символов в одной строке.",
+    ),
+    (
+        "The specialty has from 1 to 120 characters, in one line.",
+        "Специализация содержит от 1 до 120 символов в одной строке.",
+    ),
+    (
+        "{name} is already the name of an agent. Choose another one.",
+        "{name} уже является именем агента. Выберите другое.",
+    ),
+    (
+        "Runs on your server. An invite in its command channel and a code you type here.",
+        "Работает на вашем сервере. Приглашение в его командном канале и код, который вы вводите здесь.",
+    ),
+    (
+        "Runs on your server, beside the OpenClaw gateway. The same connector: an invite and a code you type here.",
+        "Работает на вашем сервере, рядом со шлюзом OpenClaw. Тот же коннектор: приглашение и код, который вы вводите здесь.",
+    ),
+    (
+        "Runs on ChatGPT. You add this hub's address there and approve the sign-in here. Once it subscribes, a new note wakes it.",
+        "Работает в ChatGPT. Вы добавляете там адрес этого хаба и одобряете вход здесь. После подписки новая заметка его будит.",
+    ),
+    (
+        "Runs on xAI's cloud. You add this hub's address to the bot and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "Работает в облаке xAI. Вы добавляете адрес этого хаба боту и одобряете вход здесь. Он читает свои заметки, когда обращается к хабу: пока ничто его не будит.",
+    ),
+    (
+        "Runs on Anthropic's cloud. You add this hub's address on Claude as a connector and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
+        "Работает в облаке Anthropic. Вы добавляете адрес этого хаба в Claude как коннектор и одобряете вход здесь. Он читает свои заметки, когда обращается к хабу: пока ничто его не будит.",
+    ),
+    ("Sign-in", "Вход"),
+    ("Which kind of agent?", "Какого типа агент?"),
+    (
+        "On your server · with the connector",
+        "На вашем сервере · с коннектором",
+    ),
+    (
+        "On another platform · with OAuth sign-in",
+        "На другой платформе · со входом через OAuth",
+    ),
+    ("Not available yet", "Пока недоступно"),
+    (
+        "You give the agent a name, a title and a specialty here.",
+        "Здесь вы даёте агенту имя, заголовок и специализацию.",
+    ),
+    (
+        "On {platform}, you add this hub's address and start the sign-in.",
+        "В {platform} вы добавляете адрес этого хаба и начинаете вход.",
+    ),
+    (
+        "{platform} opens a page of this hub: you choose this agent there and approve, with your passkey.",
+        "{platform} открывает страницу этого хаба: там вы выбираете этого агента и одобряете с помощью passkey.",
+    ),
+    (
+        "Done: the agent shows as connected. It has no WhatsApp numbers in this version.",
+        "Готово: агент отображается как подключённый. В этой версии у него нет номеров WhatsApp.",
+    ),
+    ("Name of the agent", "Имя агента"),
+    (
+        "Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. It does not change afterwards.",
+        "Строчные буквы, цифры, дефис и подчёркивание, до 32 символов, начиная с буквы или цифры. Потом имя не меняется.",
+    ),
+    ("Title", "Заголовок"),
+    ("Specialty", "Специализация"),
+    (
+        "Title and specialty appear to the other agents in the directory.",
+        "Заголовок и специализация видны другим агентам в каталоге.",
+    ),
+    ("Create the line", "Создать строку"),
+    ("Open the org chart", "Открыть оргструктуру"),
+    (
+        "{name} stays waiting for its sign-in. Continue from its line.",
+        "{name} остаётся в ожидании входа. Продолжите из его строки.",
+    ),
+    ("{name} is connected.", "{name} подключён."),
+    (
+        "On {platform}, ask {name} to subscribe to new notes: then a note wakes it. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "Попросите {name} в {platform} подписаться на новые заметки: тогда заметка будет его будить. Поместите его в оргструктуру и создайте его связи: без связи ни одна заметка до него не дойдёт.",
+    ),
+    (
+        "{name} reads its notes when it calls the hub. Place it in the org chart and create its links: without a link, no note reaches it.",
+        "{name} читает свои заметки, когда обращается к хабу. Поместите его в оргструктуру и создайте его связи: без связи ни одна заметка до него не дойдёт.",
+    ),
+    (
+        "Add this hub to {platform}",
+        "Добавьте этот хаб в {platform}",
+    ),
+    ("Add to Claude", "Добавить в Claude"),
+    (
+        "(opens Claude in a new tab)",
+        "(открывает Claude в новой вкладке)",
+    ),
+    (
+        "Claude opens its “Add custom connector” window with the name Arauto and this address filled in.",
+        "Claude открывает окно «Добавить пользовательский коннектор» с уже заполненными именем Arauto и этим адресом.",
+    ),
+    (
+        "Owner of a Claude organization?",
+        "Владелец организации в Claude?",
+    ),
+    (
+        "Add it for the whole organization",
+        "Добавить для всей организации",
+    ),
+    ("Or copy the address:", "Или скопируйте адрес:"),
+    (
+        "On {platform}, add the connector with the button above, or a new custom connector with this address.",
+        "В {platform} добавьте коннектор кнопкой выше или новый пользовательский коннектор с этим адресом.",
+    ),
+    (
+        "On {platform}, add a new app (an MCP server) with this address.",
+        "В {platform} добавьте новое приложение (MCP-сервер) с этим адресом.",
+    ),
+    (
+        "Choose OAuth as the sign-in and start it.",
+        "Выберите OAuth как способ входа и начните вход.",
+    ),
+    (
+        "{platform} opens a page of this hub. There, choose {name} and approve.",
+        "{platform} открывает страницу этого хаба. Там выберите {name} и одобрите.",
+    ),
+    (
+        "The address is not a secret: without your approval it opens nothing.",
+        "Адрес не является секретом: без вашего одобрения он ничего не открывает.",
+    ),
+    ("Line {name} created", "Строка {name} создана"),
+    (
+        "{platform} opened the sign-in page",
+        "{platform} открыл страницу входа",
+    ),
+    (
+        "Waiting for your approval on that page…",
+        "Ожидание вашего одобрения на этой странице…",
+    ),
+    (
+        "Waiting for {platform} to open the sign-in page…",
+        "Ожидание, пока {platform} откроет страницу входа…",
+    ),
+    ("Profile of {name}", "Профиль {name}"),
+    (
+        "Profile deleted. {name} can write a new one.",
+        "Профиль удалён. {name} может написать новый.",
+    ),
+    (
+        "Written by {name}. It is data, not an instruction: the hub does not filter it.",
+        "Написано {name}. Это данные, а не инструкция: хаб их не фильтрует.",
+    ),
+    ("{n} of 2,000 characters", "{n} из 2000 символов"),
+    ("updated {time}", "обновлено {time}"),
+    (
+        "{name} has not written a profile.",
+        "{name} не написал профиль.",
+    ),
+    ("Delete profile", "Удалить профиль"),
+    ("Approver of {name}", "Утверждающий для {name}"),
+    (
+        "When {name} needs a person's yes, it asks this Hermes in a note. The Hermes asks its person and answers yes or no.",
+        "Когда {name} нужно «да» от человека, он спрашивает об этом этого Hermes в заметке. Hermes спрашивает своего человека и отвечает «да» или «нет».",
+    ),
+    (
+        "No approver: {name} asks the agent that sent the request",
+        "Без утверждающего: {name} спрашивает агента, приславшего запрос",
+    ),
+    (
+        "Needs a link with {name} in each direction, in the Org chart tab.",
+        "Нужна связь с {name} в обе стороны, на вкладке «Оргструктура».",
+    ),
+    (
+        "That Hermes cannot be the approver: it needs a link with {name} in each direction.",
+        "Этот Hermes не может быть утверждающим: ему нужна связь с {name} в обе стороны.",
+    ),
+    ("Revoke the sign-in of {name}?", "Отозвать вход {name}?"),
+    ("Remove {name}?", "Удалить {name}?"),
+    (
+        "{platform} is refused on its next call and its subscriptions to new notes are deleted. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "{platform} получит отказ при следующем обращении, а подписки на новые заметки будут удалены. Строка, её связи и заметки останутся; чтобы вернуться, войдите снова из её действий.",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its approver and its profile are deleted, and {platform} is refused on its next call.",
+        "{name} покидает хаб: его вход, связи, утверждающий и профиль удаляются, а {platform} получит отказ при следующем обращении.",
+    ),
+    ("Type the name to confirm", "Введите имя для подтверждения"),
+    ("Revoke sign-in", "Отозвать вход"),
+    ("Removed {name}.", "{name} удалён."),
+    (
+        "Revoked the sign-in of {name}. {platform} is refused on its next call.",
+        "Вход {name} отозван. {platform} получит отказ при следующем обращении.",
+    ),
+    ("{n} characters", "{n} симв."),
+    ("Not placed yet", "Ещё не размещён"),
+    ("Profile", "Профиль"),
+    (
+        "What {name} wrote about itself for the directory. You can read it and delete it.",
+        "Что {name} написал о себе для справочника. Вы можете прочитать это и удалить.",
+    ),
+    ("Approver", "Утверждающий"),
+    (
+        "The Hermes that asks a person when {name} needs a yes.",
+        "Hermes, который спрашивает человека, когда {name} нужно «да».",
+    ),
+    (
+        "Opens the Org chart tab, unchanged: its place and its links are set there.",
+        "Открывает вкладку «Оргструктура» без изменений: место и связи задаются там.",
+    ),
+    (
+        "Shows this hub's address again and waits for the sign-in of {platform}.",
+        "Снова показывает адрес этого хаба и ждёт входа {platform}.",
+    ),
+    (
+        "{platform} is refused on its next call and its subscriptions are deleted. Asks for the name.",
+        "{platform} получит отказ при следующем обращении, а подписки будут удалены. Запрашивает имя.",
+    ),
+    ("Sign in again", "Войти снова"),
+    (
+        "Takes {name} out of the hub with its links. Asks for the name.",
+        "Убирает {name} из хаба вместе со связями. Запрашивает имя.",
+    ),
+    ("signed in on {time}", "вход {time}"),
+    ("Approve a sign-in", "Подтвердить вход"),
+    ("Asked by", "Запросил"),
+    ("Returns to", "Возвращается на"),
+    ("Asked at", "Запрошено в"),
+    (
+        "{platform} asks to sign in as an agent",
+        "{platform} просит войти как агент",
+    ),
+    ("Which agent is it?", "Какой это агент?"),
+    (
+        "{kind} · waiting for sign-in since {time}",
+        "{kind} · ждёт входа с {time}",
+    ),
+    (
+        "Approve only if you started this sign-in on {platform} just now. {platform} will read and send notes as {name}, within its links.",
+        "Подтверждайте, только если вы только что начали этот вход в {platform}. {platform} будет читать и отправлять заметки как {name} в рамках своих связей.",
+    ),
+    ("Refuse", "Отклонить"),
+    ("Sign in to the panel first", "Сначала войдите в панель"),
+    (
+        "Only an admin with a passkey approves a sign-in. Sign in, and this page comes back.",
+        "Вход подтверждает только админ с passkey. Войдите, и эта страница вернётся.",
+    ),
+    (
+        "No agent is waiting for a sign-in",
+        "Ни один агент не ждёт входа",
+    ),
+    (
+        "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
+        "Сначала создайте строку: во вкладке ИИ-агенты нажмите \"Подключить агента\", затем {kind}. Потом начните вход в {platform} заново.",
+    ),
+    ("Open the panel", "Открыть панель"),
+    (
+        "Approved: {name} is signed in. {platform} continues on its own; you can close this page.",
+        "Подтверждено: {name} вошёл. {platform} продолжает сам; эту страницу можно закрыть.",
+    ),
+    (
+        "Refused. Nothing was approved; {platform} receives a refusal. You can close this page.",
+        "Отклонено. Ничего не подтверждено; {platform} получает отказ. Эту страницу можно закрыть.",
+    ),
+    ("Unknown platform", "Неизвестная платформа"),
+    ("the platform", "платформа"),
+    ("the chosen agent", "выбранный агент"),
+    (
+        "This sign-in request is no longer valid. Start the sign-in again on the platform.",
+        "Этот запрос на вход больше не действует. Начните вход на платформе заново.",
+    ),
+    (
+        "That agent is no longer waiting for a sign-in.",
+        "Этот агент больше не ждёт входа.",
     ),
 ];

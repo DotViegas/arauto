@@ -353,7 +353,7 @@ mod tests {
     }
 
     /// The code of the panel that writes sentences, as text: this test reads it.
-    const SOURCES: [(&str, &str); 18] = [
+    const SOURCES: [(&str, &str); 20] = [
         ("official.rs", include_str!("../official.rs")),
         ("stage.rs", include_str!("../official/stage.rs")),
         ("accounts.rs", include_str!("../accounts.rs")),
@@ -372,6 +372,8 @@ mod tests {
         ("orders.rs", include_str!("../orders.rs")),
         ("actions.rs", include_str!("../actions.rs")),
         ("role.rs", include_str!("../role.rs")),
+        ("agents.rs", include_str!("../agents.rs")),
+        ("oauth.rs", include_str!("../oauth.rs")),
     ];
 
     /// Every sentence the code marks with `k("...")`, outside the tests of each file.
@@ -433,7 +435,7 @@ mod tests {
         );
         assert!(sentences.iter().any(|s| s == "Welcome to your Arauto hub"));
         assert!(
-            sentences.iter().any(|s| s.contains("\"Connect Hermes\"")),
+            sentences.iter().any(|s| s.contains("\"Connect an agent\"")),
             "escapes are read"
         );
         // A sentence handed to the page without the mark would never be translated: every
@@ -500,7 +502,7 @@ mod tests {
                 );
             }
             // The word the brand colors keeps its brackets.
-            for key in ["Your Hermes and their [numbers]", "Who talks to [whom]"] {
+            for key in ["Your [AI agents]", "Who talks to [whom]"] {
                 let title = tr(lang, key);
                 let brackets = title.find('[').zip(title.find(']'));
                 assert!(
@@ -524,6 +526,7 @@ mod tests {
                 ("Save", "Cancel"),
                 ("Issue invite", "Cancel"),
                 ("Approve", "Deny"),
+                ("Approve", "Refuse"),
                 ("I recognize it", "I do not recognize it"),
                 ("Connect", "Reconnect"),
                 ("yes", "no"),
@@ -538,6 +541,7 @@ mod tests {
                 ("Keep this one", "Undo"),
                 ("Disconnect", "Cancel"),
                 ("Remove", "Cancel"),
+                ("Revoke sign-in", "Cancel"),
                 ("Save without protection", "Go back"),
                 ("Remove the protection", "Go back"),
                 (

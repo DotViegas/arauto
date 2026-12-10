@@ -113,7 +113,15 @@ async fn a_connector_enters_with_the_invite_and_the_code_and_reaches_the_session
         .iter()
         .map(|tool| tool.as_str().to_owned())
         .collect();
-    assert_eq!(tools, ["arauto_status"]);
+    assert_eq!(
+        tools,
+        [
+            "arauto_status",
+            "arauto_whoami",
+            "arauto_list_agents",
+            "arauto_set_profile"
+        ]
+    );
     let status = connector.status().await;
     assert!(
         matches!(

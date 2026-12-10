@@ -8,14 +8,17 @@ use arauto_testkit::hub::db as common;
 mod support;
 
 mod admin;
+mod agents_schema;
 mod approval;
 mod closing;
 mod database;
 mod engine_kinds;
 mod enrollment;
-mod follow;
+mod events;
 mod hermes;
 mod installation_engine_rounds;
+mod network;
+mod oauth;
 mod org;
 mod org_rounds;
 mod peer_rounds;

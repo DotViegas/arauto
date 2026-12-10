@@ -31,7 +31,7 @@ use hyper::body::Incoming;
 
 use super::guide::{self, Ended, Screen};
 use super::text::{self, Lang, k};
-use super::{PanelState, block, data, http, session_of};
+use super::{PanelState, agents, block, data, http, session_of};
 use crate::admin::{self, AdminError};
 use crate::channel::Hub;
 use crate::core::model::DeviceState;
@@ -39,6 +39,7 @@ use crate::db::ResolvedOrg;
 use crate::repo::RepoError;
 use crate::repo::approval::{ApproveOutcome, LastUse, Recognition, Recognized};
 
+use arauto_protocol::instruction::AgentKind;
 use arauto_protocol::names::{HermesName, NameError};
 
 const NAME_TAKEN: &str = k(
@@ -60,7 +61,7 @@ const RESTORED: &str = k(
 const FAILED: &str = k("Something failed in the hub and nothing was done. See the hub's log.");
 
 /// Why a name was refused, in the words of the form.
-const fn name_error(error: NameError) -> &'static str {
+pub(super) const fn name_error(error: NameError) -> &'static str {
     match error {
         NameError::Length => k("The name has from 1 to 32 characters."),
         NameError::FirstCharacter => k("The name starts with a lowercase letter or a digit."),
@@ -338,9 +339,17 @@ pub(super) async fn answer(
     let path = parts.uri.path();
     match (reads, path) {
         (true, "/hermes/connect") => {
-            let screen = Screen::Name {
-                typed: String::new(),
-                error: None,
+            // No kind (or one that does not exist) asks which kind first.
+            let kind = http::query_field(parts.uri.query(), "kind")
+                .and_then(|kind| AgentKind::parse(kind.trim()));
+            let screen = match kind {
+                Some(kind @ (AgentKind::Hermes | AgentKind::Openclaw)) => Screen::Name {
+                    typed: String::new(),
+                    error: None,
+                    kind,
+                },
+                Some(kind) => return agents::oauth_form(hub, organization, lang, kind).await,
+                None => return agents::chooser(hub, organization, lang).await,
             };
             return shown(hub, organization, lang, StatusCode::OK, &screen).await;
         }
@@ -375,10 +384,24 @@ pub(super) async fn answer(
     );
     let now = hub.now_ms();
     if path == "/hermes/connect" {
+        // A form without a kind is the one of a Hermes; only the two connector kinds come here.
+        let kind = match form.field("kind") {
+            None => AgentKind::Hermes,
+            Some(kind) => match AgentKind::parse(kind.trim()) {
+                Some(kind @ (AgentKind::Hermes | AgentKind::Openclaw)) => kind,
+                _ => {
+                    return Ok(http::plain(
+                        StatusCode::BAD_REQUEST,
+                        "The form was not read.\n",
+                    ));
+                }
+            },
+        };
         // The line and its first invite, one after the other: a name refused issues nothing.
         let again = |error| Screen::Name {
             typed: typed.clone(),
             error: Some(error),
+            kind,
         };
         let name = match HermesName::parse(&typed) {
             Ok(name) => name,
@@ -391,7 +414,7 @@ pub(super) async fn answer(
         if panel.connectors.is_empty() {
             return issue(hub, panel, organization, lang, &admin, &name, None).await;
         }
-        return match admin.hermes_add(name.as_str(), now).await {
+        return match admin.agent_add(name.as_str(), kind, None, None, now).await {
             Ok(_) => issue(hub, panel, organization, lang, &admin, &name, None).await,
             Err(AdminError::InvalidName(error)) => {
                 shown(

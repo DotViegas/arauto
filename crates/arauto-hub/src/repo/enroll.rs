@@ -25,6 +25,7 @@ use std::sync::{Mutex, PoisonError};
 
 use arauto_protocol::code::{CodeError, EnrollNonce, VerificationCode};
 use arauto_protocol::errors::ErrorCode;
+use arauto_protocol::instruction::AgentKind;
 use arauto_protocol::invite::InviteDigest;
 use arauto_protocol::limits::{ENROLLMENTS_PER_REQUEST_MAX, MINUTE_MS, SECOND_MS};
 use arauto_protocol::message::{ConfirmWithin, Declared, DeclaredText, Enrolled, EnrollmentNumber};
@@ -40,6 +41,10 @@ use crate::audit::{self, Action, Actor, Details, Event, Outcome, TargetKind};
 use crate::core::model::{Device, DeviceState, Invite, InviteState, StateReason};
 use crate::db::ResolvedOrg;
 use crate::mark::Mark;
+
+/// The first protocol version that carries the kind of the line: `enrolled.kind` and the
+/// network tools. An OpenClaw connector needs it.
+const KIND_SINCE: u32 = 7;
 
 /// How long the admin has to type the code, counted from the first enrollment.
 pub const CONFIRM_WINDOW_MS: i64 = 10 * MINUTE_MS;
@@ -100,7 +105,8 @@ pub struct Accepted {
 /// An enrollment that was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Refusal {
-    /// The code of the `closing`: AR-101, AR-102, AR-104, AR-301, AR-302 or AR-303.
+    /// The code of the `closing`: AR-101, AR-102, AR-104, AR-301, AR-302, AR-303 or AR-401 (an OpenClaw line with
+    /// a connector that agreed less than protocol 7).
     pub code: ErrorCode,
     /// The request this enrollment closed: the sixth enrollment denies it, and one that
     /// arrives after the deadline expires it. Its waiting connection must be told.
@@ -149,6 +155,47 @@ fn confirm_within(deadline: i64, now: i64) -> ConfirmWithin {
 
 fn code_text(code: VerificationCode) -> String {
     format!("{:06}", code.value())
+}
+
+fn parse_kind(kind: Option<&str>) -> Result<AgentKind, RepoError> {
+    kind.and_then(AgentKind::parse)
+        .ok_or(RepoError::Inconsistent("the kind of a Hermes"))
+}
+
+/// The kind of a line, inside the transaction that holds its lock.
+async fn line_kind(
+    connection: &mut sqlx::PgConnection,
+    organization: ResolvedOrg,
+    hermes: Uuid,
+) -> Result<AgentKind, RepoError> {
+    let kind: Option<String> =
+        sqlx::query_scalar("SELECT kind FROM hermes WHERE organization_id = $1 AND id = $2")
+            .bind(organization.id())
+            .bind(hermes)
+            .fetch_optional(connection)
+            .await?;
+    parse_kind(kind.as_deref())
+}
+
+/// Whether the line of the device with this identity is an OpenClaw one. `false` for an
+/// identity that has no device: the session code answers it as it always did.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses; [`RepoError::Inconsistent`] when the kind
+/// is unknown.
+pub async fn is_openclaw_identity(pool: &PgPool, identity: &PublicKey) -> Result<bool, RepoError> {
+    let kind: Option<String> = sqlx::query_scalar(
+        "SELECT h.kind FROM device d \
+         JOIN hermes h ON h.organization_id = d.organization_id AND h.id = d.hermes_id \
+         WHERE d.public_key = $1",
+    )
+    .bind(identity.as_bytes().as_slice())
+    .fetch_optional(pool)
+    .await?;
+    match kind {
+        Some(kind) => Ok(parse_kind(Some(&kind))? == AgentKind::Openclaw),
+        None => Ok(false),
+    }
 }
 
 /// Applies one enrollment.
@@ -203,6 +250,21 @@ pub async fn enroll(
         refusals.note(Some(organization), request.origin, ErrorCode::Ar101, now);
         return Ok(refused(ErrorCode::Ar101));
     };
+
+    // The kind never changes (trigger). An OAuth line has no connector: the invite is refused as
+    // any invite that leads nowhere. An OpenClaw line needs protocol 7 or later: nothing is
+    // written, so the invite stays usable by an updated connector.
+    let kind = line_kind(write.connection(), organization, locked.hermes.id).await?;
+    if kind.is_oauth() {
+        write.rollback().await?;
+        refusals.note(Some(organization), request.origin, ErrorCode::Ar101, now);
+        return Ok(refused(ErrorCode::Ar101));
+    }
+    if kind == AgentKind::Openclaw && request.proto < KIND_SINCE {
+        write.rollback().await?;
+        return Ok(refused(ErrorCode::Ar401));
+    }
+    let reply_kind = (request.proto >= KIND_SINCE).then_some(kind);
 
     // An issued invite past its time expires here, where it is met, as the sweep would do
     // it: the digest is erased, and a clock that goes back does not make it hold again (C1).
@@ -298,6 +360,7 @@ pub async fn enroll(
                 nonce: *request.nonce,
                 confirm_within_s: confirm_within(confirm_until, now),
                 enrollment: EnrollmentNumber::MIN,
+                kind: reply_kind,
             },
             code_replaced: false,
         }));
@@ -382,6 +445,7 @@ pub async fn enroll(
                     nonce: *request.nonce,
                     confirm_within_s: confirm_within(device.confirm_until.unwrap_or(now), now),
                     enrollment,
+                    kind: reply_kind,
                 },
                 code_replaced: true,
             }))

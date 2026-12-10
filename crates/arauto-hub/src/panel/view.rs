@@ -8,6 +8,7 @@
 use super::html::{Arg, Html};
 use super::text::{Lang, k, tr};
 use crate::core::reconnect::Standing;
+use arauto_protocol::instruction::AgentKind;
 
 /// The logo, written by the project: no value of anyone goes inside it.
 const LOGO: &str = include_str!("assets/logo.svg");
@@ -195,6 +196,90 @@ pub struct HermesRow {
     /// The numbers that show steps whose Hermes it is while its connector is older than protocol
     /// 6 (and not older than 5): the hint says to reconnect it (decision 0059).
     pub steps_old: Vec<String>,
+    /// What kind of agent the line is.
+    pub agent: AgentInfo,
+}
+
+/// What a line says of the agent it is: the kind, and what an OAuth line adds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentInfo {
+    /// The kind of the agent.
+    pub kind: AgentKind,
+    /// The title it was created with.
+    pub title: Option<String>,
+    /// The specialty it was created with.
+    pub specialty: Option<String>,
+    /// The length of the profile in characters.
+    pub profile_len: i64,
+    /// The approver, only when it is valid.
+    pub approver: Option<String>,
+    /// The name of the level it sits on in the org chart; `None` when it is not placed.
+    pub level: Option<String>,
+    /// When the sign-in was approved, in milliseconds, for a line that is connected.
+    pub signed_in_at: Option<i64>,
+}
+
+impl AgentInfo {
+    /// A line with nothing to say but its kind.
+    #[must_use]
+    pub const fn of(kind: AgentKind) -> Self {
+        Self {
+            kind,
+            title: None,
+            specialty: None,
+            profile_len: 0,
+            approver: None,
+            level: None,
+            signed_in_at: None,
+        }
+    }
+}
+
+/// How a kind of agent is named in the panel: a name, the same in every language.
+#[must_use]
+pub(super) const fn kind_label(kind: AgentKind) -> &'static str {
+    match kind {
+        AgentKind::Hermes => "Hermes",
+        AgentKind::Openclaw => "OpenClaw",
+        AgentKind::Dot => "Dot · ChatGPT",
+        AgentKind::Grok => "Grok Bot",
+        AgentKind::Duet => "Claude Duet",
+    }
+}
+
+/// The neutral tile of Hermes: two posts and a bar.
+const NEUTRAL_HERMES: &str = "<span class=\"ag-icon\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4.5 3v10M11.5 3v10M4.5 8h7\"/></svg></span>";
+
+/// The neutral tile of Claude Duet: two rings that overlap.
+const NEUTRAL_DUET: &str = "<span class=\"ag-icon\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"8\" r=\"3.6\"/><circle cx=\"10\" cy=\"8\" r=\"3.6\"/></svg></span>";
+
+/// The tile of a kind. Hermes and Claude Duet show a neutral drawing of the project until the
+/// owners of their marks allow the logo; the other kinds show their logo, with the dark one for
+/// the dark theme when the kind has one. The tile has no text of its own: the name of the kind
+/// is written beside it.
+pub(super) fn agent_icon(html: &mut Html, kind: AgentKind) {
+    let (file, dark) = match kind {
+        AgentKind::Hermes => {
+            html.raw(NEUTRAL_HERMES);
+            return;
+        }
+        AgentKind::Duet => {
+            html.raw(NEUTRAL_DUET);
+            return;
+        }
+        AgentKind::Openclaw => ("openclaw", false),
+        AgentKind::Dot => ("dot", false),
+        AgentKind::Grok => ("grok", true),
+    };
+    html.raw("<span class=\"ag-icon logo\"><picture>");
+    if dark {
+        html.raw("<source srcset=\"/assets/agent-")
+            .raw(file)
+            .raw("-dark.svg\" media=\"(prefers-color-scheme: dark)\">");
+    }
+    html.raw("<img src=\"/assets/agent-")
+        .raw(file)
+        .raw(".svg\" alt=\"\"></picture></span>");
 }
 
 /// What the admin can do from the line of a Hermes.
@@ -819,9 +904,9 @@ pub(super) fn open(html: &mut Html, frame: &Frame, tab: Tab, over: Over) {
     html.raw("<nav class=\"tabs\" aria-label=\"")
         .t(k("Panel"))
         .raw("\">");
-    // Hermes and WhatsApp are names: they are the same in every language.
+    // WhatsApp is a name: it is the same in every language.
     for (this, address, label) in [
-        (Tab::Hermes, "<a href=\"/\"", None),
+        (Tab::Hermes, "<a href=\"/\"", Some(k("AI agents"))),
         (Tab::Numbers, "<a href=\"/whatsapps\"", None),
         (Tab::Accesses, "<a href=\"/accesses\"", Some(k("Accesses"))),
         (Tab::Org, "<a href=\"/org\"", Some(k("Org chart"))),
@@ -833,8 +918,7 @@ pub(super) fn open(html: &mut Html, frame: &Frame, tab: Tab, over: Over) {
         });
         match (label, this) {
             (Some(label), _) => html.t(label),
-            (None, Tab::Numbers) => html.raw("WhatsApps"),
-            (None, _) => html.raw("Hermes"),
+            (None, _) => html.raw("WhatsApps"),
         };
         html.raw("</a>");
     }
@@ -896,7 +980,7 @@ pub fn hermes(frame: &Frame, page: &HermesPage) -> String {
 pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, over: Over) {
     open(html, frame, Tab::Hermes, over);
     html.raw("<div class=\"heading\"><div><h1>")
-        .bracketed(k("Your Hermes and their [numbers]"))
+        .bracketed(k("Your [AI agents]"))
         .raw("</h1><p class=\"counters\">")
         .fill(
             k("Connected: {connected} · Waiting: {waiting} · On alert: {stopped}"),
@@ -911,19 +995,21 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
             .fill(k("Outdated: {n}"), &[("n", Arg::Number(page.outdated))]);
     }
     html.raw("</p></div><a class=\"button primary\" href=\"/hermes/connect\">")
-        .t(k("Connect Hermes"))
+        .t(k("Connect an agent"))
         .raw("</a></div>");
     if let Some(said) = &page.said {
         status_line(html, said);
     }
-    html.raw("<div class=\"frame\"><table class=\"list\"><thead><tr><th scope=\"col\">Hermes</th><th scope=\"col\">")
+    html.raw("<div class=\"frame\"><table class=\"list\"><thead><tr><th scope=\"col\">")
+        .t(k("Agent"))
+        .raw("</th><th scope=\"col\">")
         .t(k("State"))
         .raw("</th><th scope=\"col\">")
         .t(k("Numbers"))
         .raw("</th><th scope=\"col\">")
         .t(k("Who gives it orders"))
         .raw("</th><th scope=\"col\">")
-        .t(k("Connector"))
+        .t(k("Connection"))
         .raw("</th><th scope=\"col\">")
         .t(k("Seen"))
         .raw("</th><th scope=\"col\"><span class=\"sr-only\">")
@@ -932,30 +1018,58 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
     if page.rows.is_empty() {
         html.raw("<tr class=\"empty\"><td colspan=\"7\">")
             .t(k(
-                "No Hermes yet. Connect the first one with the \"Connect Hermes\" button.",
+                "No agent yet. Connect the first one with the \"Connect an agent\" button.",
             ))
             .raw("</td></tr>");
     }
     for row in &page.rows {
-        html.raw("<tr><td><span class=\"name\">")
+        let oauth = row.agent.kind.is_oauth();
+        html.raw("<tr><td><span class=\"agent\">");
+        agent_icon(html, row.agent.kind);
+        html.raw("<span><span class=\"name\">")
             .text(&row.name)
-            .raw("</span></td><td>");
+            .raw("</span><span class=\"sub\">")
+            .raw(kind_label(row.agent.kind))
+            .raw("</span></span></span></td><td>");
         state(html, row.tone, row.state);
-        html.raw("</td><td class=\"second-line\">");
-        names(html, &row.numbers);
-        html.raw("</td><td class=\"second-line\"><span class=\"cell-label\">")
-            .t(k("Who gives it orders"))
-            .raw(": </span><a class=\"")
-            .raw(if row.orders_recorded {
-                "value"
-            } else {
-                "value empty-value"
-            })
-            .raw("\" href=\"/hermes/whatsapp?name=")
-            .text(&row.name)
-            .raw("\">")
-            .text(&row.orders)
-            .raw("</a></td><td class=\"wide-only mono version\">");
+        if oauth {
+            // An agent of another platform has no WhatsApp numbers and no orders from them.
+            html.raw("</td><td class=\"second-line\">—</td><td class=\"second-line\">—</td>");
+        } else {
+            html.raw("</td><td class=\"second-line\">");
+            names(html, &row.numbers);
+            html.raw("</td><td class=\"second-line\"><span class=\"cell-label\">")
+                .t(k("Who gives it orders"))
+                .raw(": </span><a class=\"")
+                .raw(if row.orders_recorded {
+                    "value"
+                } else {
+                    "value empty-value"
+                })
+                .raw("\" href=\"/hermes/whatsapp?name=")
+                .text(&row.name)
+                .raw("\">")
+                .text(&row.orders)
+                .raw("</a></td>");
+        }
+        if let Some(platform) = row.agent.kind.platform() {
+            html.raw("<td class=\"wide-only\">")
+                .fill(
+                    k("OAuth sign-in · {platform}"),
+                    &[("platform", Arg::Text(platform))],
+                )
+                .raw("</td><td class=\"wide-only num\">")
+                .text(&row.seen)
+                .raw("</td>");
+            agent_actions(html, row);
+            if let Some(explain) = &row.explain {
+                html.raw("<tr class=\"explain wait\"><td colspan=\"7\">")
+                    .text(explain)
+                    .raw("</td></tr>");
+            }
+            continue;
+        }
+        html.raw("<td class=\"wide-only mono version\">");
         let declared = row.connector_declared.as_deref();
         match (&row.connector, row.standing) {
             (Some(version), Some(Standing::Outdated)) => {
@@ -999,7 +1113,7 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
         }
     }
     html.raw("</tbody></table></div><p class=\"note\">")
-        .t(k("\"Numbers\" are the ones the Hermes reaches. The connector is what the device declared: it is not verified."))
+        .t(k("\"Numbers\" are the ones the agent reaches. For a Hermes or an OpenClaw, the connection is the connector its device declared: it is not verified. An agent of another platform has no connector: it signs in by OAuth, approved by you."))
         .raw("</p>");
     close(html);
 }
@@ -1125,6 +1239,26 @@ fn connector_version(
         html.raw(" title=\"").text(title).raw("\"");
     }
     html.raw(">").text(shown).raw("</span>");
+}
+
+/// The cell of the actions of an OAuth line: a line that waits for its sign-in has the button
+/// that goes back to it beside the one of the actions.
+fn agent_actions(html: &mut Html, row: &HermesRow) {
+    let waiting = row.tone == Tone::Wait;
+    html.raw(if waiting {
+        "<td class=\"actions-cell act two\"><div class=\"actions\">"
+    } else {
+        "<td class=\"actions-cell act\"><div class=\"actions\">"
+    });
+    if waiting {
+        html.raw("<a class=\"button\" href=\"/hermes/signin?name=")
+            .text(&row.name)
+            .raw("\">")
+            .t(k("Continue sign-in"))
+            .raw("</a>");
+    }
+    more_button(html, "/hermes/actions?name=", &row.name);
+    html.raw("</div></td></tr>");
 }
 
 /// The one button of every line: a link to the window of the actions of that line. `path`
@@ -1474,6 +1608,8 @@ mod tests {
         // The one script of the panel, loaded by its address, may be there; nothing else.
         let page = &page.replace("<script src=\"/assets/panel.js\"></script>", "");
         assert!(!page.contains("<script"), "{page}");
+        // The logo of an agent kind is the program's own picture, by a fixed address.
+        let page = &page.replace("<img src=\"/assets/agent-", "");
         assert!(!page.contains("<img"), "{page}");
         // The quotes of the value did not close an attribute nor an element.
         assert!(!page.contains("\"'>"), "{page}");
@@ -1529,6 +1665,7 @@ mod tests {
         let frame = hostile_frame();
         let hermes_page = HermesPage {
             rows: vec![HermesRow {
+                agent: AgentInfo::of(AgentKind::Hermes),
                 roles: Vec::new(),
                 order_old: Vec::new(),
                 steps_old: Vec::new(),
@@ -1703,7 +1840,7 @@ mod tests {
             assert!(page.contains("<option value=\"pt-BR\">Português</option>"));
             assert!(page.contains("<option value=\"ja\">日本語</option>"));
         }
-        assert!(hermes(&empty, &HermesPage::default()).contains("No Hermes yet"));
+        assert!(hermes(&empty, &HermesPage::default()).contains("No agent yet"));
         assert!(numbers(&empty, &NumbersPage::default()).contains("No number yet"));
         assert!(accesses(&empty, &AccessPage::default()).contains("Connect a Hermes first"));
         assert!(
@@ -1715,8 +1852,7 @@ mod tests {
         assert!(hermes(&hostile_frame(), &HermesPage::default()).contains("class=\"alerts\""));
         // The word between brackets in the title is the one the brand colors.
         assert!(
-            hermes(&empty, &HermesPage::default())
-                .contains("<h1>Your Hermes and their <b>[numbers]</b></h1>")
+            hermes(&empty, &HermesPage::default()).contains("<h1>Your <b>[AI agents]</b></h1>")
         );
     }
 
@@ -1873,6 +2009,31 @@ mod tests {
     }
 
     #[test]
+    fn hermes_and_claude_duet_show_a_neutral_drawing_and_no_logo() {
+        let tile = |kind| {
+            let mut html = Html::new(Lang::En);
+            agent_icon(&mut html, kind);
+            html.finish()
+        };
+        for kind in [AgentKind::Hermes, AgentKind::Duet] {
+            let html = tile(kind);
+            assert!(html.starts_with("<span class=\"ag-icon\"><svg"), "{html}");
+            assert!(
+                !html.contains("<img") && !html.contains("/assets/"),
+                "{html}"
+            );
+        }
+        for (kind, file) in [
+            (AgentKind::Openclaw, "/assets/agent-openclaw.svg"),
+            (AgentKind::Dot, "/assets/agent-dot.svg"),
+            (AgentKind::Grok, "/assets/agent-grok.svg"),
+        ] {
+            assert!(tile(kind).contains(file));
+        }
+        assert!(tile(AgentKind::Grok).contains("/assets/agent-grok-dark.svg"));
+    }
+
+    #[test]
     fn the_status_line_takes_the_tone_it_is_given() {
         let write = |kind| {
             let mut html = Html::new(Lang::En);
@@ -1928,6 +2089,7 @@ mod tests {
 
     fn connector_row(standing: Option<Standing>, connector: &str) -> HermesRow {
         HermesRow {
+            agent: AgentInfo::of(AgentKind::Hermes),
             roles: Vec::new(),
             order_old: Vec::new(),
             steps_old: Vec::new(),

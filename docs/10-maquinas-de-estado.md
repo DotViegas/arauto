@@ -13,6 +13,9 @@ NUMBER      unpaired -> pairing -> connected <-> reconnecting
             detours: disconnected, number swapped, failed, removed
 NOTICE      pending -> sent -> confirmed
             exits: expired, discarded
+  (10/12/2026) SIGN-IN REQUEST  held -> approved | refused | expired            (in memory, section 12)
+  (10/12/2026) GRANT   coded -> active -> ended                              (platform agents, section 12)
+  (10/12/2026) EVENT NOTICE  pending -> leased -> done | expired          (platform agents, section 13)
 SETUP STEP  pending -> observed_ok | observed_failed | ticked      (official engine)
 SILENCE     not silent -> silent -> ended                            (connector, approved replies mode)
 ```
@@ -310,3 +313,50 @@ the message archive.
 - **Fails closed.** A file that is corrupt or cannot be read refuses every approved reply and hand-over (AR-701), and `arauto_status` says so. A notice of the file's number is then not swallowed.
 - **Cap.** At most 10,000 chats, after the ended ones are dropped; above it, a call that would start a silence is refused (AR-709) before anything is sent.
 - **Not guaranteed.** Whoever can write in the connector's folder can end a silence; a notice swallowed during a silence is lost for the Hermes.
+
+## 12. Agents of other platforms: sign-in request and grant (10/12/2026)
+
+**Proposal, built, covered by tests against fakes, not tried on a real platform agent** ([decision 0062](decisoes/0062-agentes-de-outra-plataforma.md)). The live tests of 08/12/2026 ran against a throwaway test plugin, not this code. Times use the clock of the hub.
+
+**The line.** Besides the labels of section 3, a line of kind Dot, Grok Bot or Claude Duet has these, shown in the list ([07](07-telas.md), T11): "Waiting for sign-in" (no live grant; `signin_open_at` says the admin opened it), "Connected" (an active grant) and "Sign-in revoked" (the last grant ended by revoke). It has no device and no channel session, so none of the sections 1, 2 and 6 apply to it.
+
+**The sign-in request** is the authorization request of the platform. It lives only in the memory of the hub, so a restart forgets it and the platform starts again.
+
+| From | To | Who triggers it |
+|---|---|---|
+| (nothing) | **held** | `GET /oauth/authorize` with every parameter valid (S256 challenge, a redirect address that matches the client, `response_type=code`). Up to 1,024 at once; 10 minutes. |
+| held | **approved** | A panel session with a passkey presses "Approve" on `/oauth/approve` for a line of the right kind that waits for a sign-in. The grant is made (below) and the browser returns to the platform with a code and `iss`. |
+| held | **refused** | "Refuse", or "Approve" with no line to approve. The browser returns with `access_denied`. |
+| held | **expired** | 10 minutes. The page says it is no longer valid. |
+
+A request is single use: a second answer to the same request does nothing.
+
+**The grant** (`oauth_grant`). At most one live (`coded` or `active`) grant per line.
+
+| From | To | Who triggers it |
+|---|---|---|
+| (nothing) | **coded** | Approval. The code (60 seconds, single use) is kept as a digest. A grant that was live before for the line is ended as `replaced` in the same write. |
+| coded | **active** | `POST /oauth/token` with the code and the right verifier. The pair of credentials is made. |
+| coded | **ended** | `code_expired` (the code is good for 60 seconds; the sweep ends the grant a minute after that); `code_refused` (a wrong verifier or client); `code_reused` (the code comes again). |
+| active | **active** | A refresh credential is used once: it becomes `used`, and a new access and refresh pair is made. |
+| active | **ended** | `revoked` (the admin, or `POST /oauth/revoke`); `removed` (the line is removed); `refresh_expired` (30 days); `refresh_reused` (a refresh credential already used comes again: no grace; a security event and the alert `oauth_refresh_reused`). |
+
+An ended grant ends its credentials (`revoked`) and its event subscriptions at once. `end_reason` is set exactly when the state is `ended`. The admin can start over from "Sign-in revoked" with "Sign in again".
+
+**The credential** (`oauth_credential`): `live` -> `used` (refresh only) | `revoked`; an access credential also stops at its hour. Only digests are stored.
+
+## 13. Event notice for a platform agent (10/12/2026)
+
+**Proposal, built, tested against fakes, not tried on a real platform agent** ([decision 0063](decisoes/0063-acordar-por-mcp-events.md)). It is the notice of section 5, for a line that has event subscriptions instead of a channel.
+
+| From | To | Who triggers it |
+|---|---|---|
+| (nothing) | **pending** | A note arrives for the line; the notice carries the thread, the count, `instruction` and no text. It is set up even with no subscription: it waits. |
+| pending | **leased** | The delivery loop (every 2 seconds, up to 16 notices, 8 requests at once) takes it. |
+| leased | **done** for that subscription | The webhook answered 2xx or 413. The subscription goes into `event_done`; the notice is done when every live subscription of the line is. |
+| leased | **pending** | Any other answer or a timeout (10 seconds): tried again after 5 seconds, doubled by each failure, up to 300 seconds. |
+| leased | (subscription deleted) | The webhook answered 410. |
+| pending, leased | **expired** | 24 hours. Swept every 60 seconds. |
+| pending, leased | **discarded** | The link or the line left, or the agent read the thread and nothing from that sender is left unread. When only the grant ends, the notice is kept: it goes to a new sign-in of the same line, or expires at 24 hours. |
+
+A subscription (`event_subscription`) lives from 1 second up to 7 days (default 24 hours); a new `events/subscribe` of the same address renews it. It is deleted when the grant ends, at its end of life, on `events/unsubscribe` or on a 410. At most 4 per line.

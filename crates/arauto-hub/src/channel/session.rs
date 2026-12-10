@@ -70,8 +70,9 @@ use super::Hub;
 use super::link::{Link, LinkHandle, SendError};
 use super::registry::{Entry, Status};
 use super::settings::duration;
-use crate::audit::AuditError;
+use crate::audit::{Actor, AuditError};
 use crate::db::ResolvedOrg;
+use crate::network::Caller;
 use crate::peer::PeerCall;
 use crate::repo::connection::{ChannelConnection, CloseReason};
 use crate::repo::device::Standing;
@@ -542,10 +543,15 @@ impl Serving<'_> {
                 continue;
             };
             let pointer = match notice.target {
-                NoticeTarget::Peer { from, follow } => Notice::Peer {
+                NoticeTarget::Peer { from, instruction } => Notice::Peer {
                     from,
                     count,
-                    follow,
+                    // Below protocol 7 a notice is the data sentence it always was.
+                    instruction: if self.record.proto >= 7 {
+                        instruction
+                    } else {
+                        None
+                    },
                 },
                 NoticeTarget::Whatsapp {
                     number,
@@ -949,16 +955,58 @@ async fn run_call(
         }
         // The list of peers is read again at this call, inside.
         ToolCall::HermesListPeers => {
-            peer_call(hub, organization, &standing, PeerCall::ListPeers).await
+            peer_call(hub, organization, &standing, proto, PeerCall::ListPeers).await
         }
         ToolCall::HermesSendMessage(message) => {
-            peer_call(hub, organization, &standing, PeerCall::Send(&message)).await
+            peer_call(
+                hub,
+                organization,
+                &standing,
+                proto,
+                PeerCall::Send(&message),
+            )
+            .await
         }
         ToolCall::HermesListThreads(list) => {
-            peer_call(hub, organization, &standing, PeerCall::ListThreads(list)).await
+            peer_call(
+                hub,
+                organization,
+                &standing,
+                proto,
+                PeerCall::ListThreads(list),
+            )
+            .await
         }
         ToolCall::HermesReadThread(read) => {
-            peer_call(hub, organization, &standing, PeerCall::ReadThread(read)).await
+            peer_call(
+                hub,
+                organization,
+                &standing,
+                proto,
+                PeerCall::ReadThread(read),
+            )
+            .await
+        }
+        // The network tools (protocol 7): the line is read again at this call, inside.
+        ToolCall::ArautoWhoami => match caller_of(hub, organization, &standing, proto).await {
+            Ok(caller) => crate::network::whoami(hub, &caller).await.into(),
+            Err(answer) => answer,
+        },
+        ToolCall::ArautoListAgents(args) => {
+            match caller_of(hub, organization, &standing, proto).await {
+                Ok(caller) => crate::network::list_agents(hub, &caller, &args)
+                    .await
+                    .into(),
+                Err(answer) => answer,
+            }
+        }
+        ToolCall::ArautoSetProfile(profile) => {
+            match caller_of(hub, organization, &standing, proto).await {
+                Ok(caller) => crate::network::set_profile(hub, &caller, &profile)
+                    .await
+                    .into(),
+                Err(answer) => answer,
+            }
         }
     }
 }
@@ -967,11 +1015,40 @@ async fn peer_call(
     hub: &Hub,
     organization: ResolvedOrg,
     standing: &Standing,
+    proto: u32,
     call: PeerCall<'_>,
 ) -> Answer {
-    crate::peer::answer(hub, organization, standing.hermes, &standing.name, call)
-        .await
-        .into()
+    match caller_of(hub, organization, standing, proto).await {
+        Ok(caller) => crate::peer::answer(hub, &caller, call).await.into(),
+        Err(answer) => answer,
+    }
+}
+
+/// Who is calling, built from the session. The kind of the line never changes (trigger); it
+/// is read at this call with the rest of the state.
+async fn caller_of(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    standing: &Standing,
+    proto: u32,
+) -> Result<Caller, Answer> {
+    let kind = match repo::peer::kind_of(hub.pool(), organization, standing.hermes).await {
+        Ok(kind) => kind,
+        Err(error) => {
+            tracing::error!(%error, "the kind of a Hermes could not be read for a call");
+            return Err(refusal(ErrorCode::Ar205).into());
+        }
+    };
+    Ok(Caller {
+        organization,
+        hermes: standing.hermes,
+        name: standing.name.clone(),
+        kind,
+        proto,
+        actor: Actor::Device {
+            id: standing.device,
+        },
+    })
 }
 
 /// `arauto_status`, answered by the hub without the engine. No secret: the name of the

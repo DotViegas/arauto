@@ -21,17 +21,22 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use arauto_protocol::errors::ErrorCode;
+use arauto_protocol::instruction::platform_sentence;
 use arauto_protocol::limits::HOUR_MS;
 use arauto_protocol::message::{CallOutcome, Payload};
-use arauto_protocol::names::HermesName;
 use arauto_protocol::tools::{Grants, ListThreads, ReadThread, SendMessage};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::channel::Hub;
 use crate::db::ResolvedOrg;
-use crate::repo::peer::{self, NewMessage, Read, ReadRequest, Sent};
+use crate::network::Caller;
+use crate::repo::peer::{self, NewMessage, Note, Read, ReadRequest, Sent};
 use crate::repo::{self, RepoError};
+
+/// The protocol version that brings the instruction notes, the outcome and the new blocks of
+/// every result.
+const NETWORK_SINCE: u32 = 7;
 
 /// One call of the conversation between Hermes.
 #[derive(Debug, Clone, Copy)]
@@ -81,14 +86,20 @@ pub(crate) async fn grants_now(
     })
 }
 
-/// What answers a call of the conversation between Hermes. `name` is the Hermes that calls.
-pub(crate) async fn answer(
-    hub: &Hub,
-    organization: ResolvedOrg,
-    hermes: Uuid,
-    name: &HermesName,
-    call: PeerCall<'_>,
-) -> CallOutcome {
+/// The block that says who is asking, on every result for a caller with protocol 7 or more.
+fn you(caller: &Caller, placed: bool) -> Value {
+    json!({
+        "name": caller.name.as_str(),
+        "kind": caller.kind.as_str(),
+        "placed": placed,
+    })
+}
+
+/// What answers a call of the conversation between Hermes, of a line of Hermes or OpenClaw
+/// through its session or of an agent of another platform through the MCP endpoint. Below
+/// protocol 7 every result is what it always was.
+pub(crate) async fn answer(hub: &Hub, caller: &Caller, call: PeerCall<'_>) -> CallOutcome {
+    let (organization, hermes) = (caller.organization, caller.hermes);
     // A tool no link releases is not released (AR-701), whatever list the connector has.
     let links = match repo::hermes::peer_links(hub.pool(), organization, hermes).await {
         Ok(links) => links,
@@ -104,15 +115,15 @@ pub(crate) async fn answer(
         return refused(ErrorCode::Ar701);
     }
     match call {
-        PeerCall::ListPeers => list_peers(hub, organization, hermes).await,
-        PeerCall::Send(message) => send(hub, organization, hermes, message).await,
-        PeerCall::ListThreads(list) => list_threads(hub, organization, hermes, list).await,
-        PeerCall::ReadThread(read) => read_thread(hub, organization, hermes, name, read).await,
+        PeerCall::ListPeers => list_peers(hub, caller).await,
+        PeerCall::Send(message) => send(hub, caller, message).await,
+        PeerCall::ListThreads(list) => list_threads(hub, caller, list).await,
+        PeerCall::ReadThread(read) => read_thread(hub, caller, read).await,
     }
 }
 
-async fn list_peers(hub: &Hub, organization: ResolvedOrg, hermes: Uuid) -> CallOutcome {
-    match peer::peers_of(hub.pool(), organization, hermes).await {
+async fn list_peers(hub: &Hub, caller: &Caller) -> CallOutcome {
+    match peer::peers_of(hub.pool(), caller.organization, caller.hermes).await {
         Ok(peers) => {
             let peers: Vec<Value> = peers
                 .iter()
@@ -124,18 +135,25 @@ async fn list_peers(hub: &Hub, organization: ResolvedOrg, hermes: Uuid) -> CallO
                     })
                 })
                 .collect();
-            content(json!({ "peers": peers }))
+            let mut result = json!({ "peers": peers });
+            if caller.proto >= NETWORK_SINCE {
+                let placed = match peer::level(hub.pool(), caller.organization, caller.hermes).await
+                {
+                    Ok(level) => level.is_some(),
+                    Err(error) => {
+                        return failed(&error, "the place of a Hermes could not be read");
+                    }
+                };
+                result["you"] = you(caller, placed);
+            }
+            content(result)
         }
         Err(error) => failed(&error, "the peers of a Hermes could not be read"),
     }
 }
 
-async fn send(
-    hub: &Hub,
-    organization: ResolvedOrg,
-    hermes: Uuid,
-    message: &SendMessage,
-) -> CallOutcome {
+async fn send(hub: &Hub, caller: &Caller, message: &SendMessage) -> CallOutcome {
+    let (organization, hermes) = (caller.organization, caller.hermes);
     let key = match hub.organization_key(organization).await {
         Ok(key) => key,
         Err(error) => return failed(&error, "the key of an organization could not be opened"),
@@ -146,21 +164,55 @@ async fn send(
         thread: message.thread,
         text: &message.text,
     };
+    let seven = caller.proto >= NETWORK_SINCE;
+    // A channel below protocol 7 knows none of the three fields.
+    let note = if seven {
+        Note {
+            instruction: message.instruction.unwrap_or(false),
+            outcome: message.outcome,
+            caused_by: message.caused_by,
+        }
+    } else {
+        Note::default()
+    };
     let now = hub.now_ms();
-    match peer::send(hub.pool(), organization, &key, new, now).await {
+    match peer::send_note(
+        hub.pool(),
+        organization,
+        &key,
+        new,
+        note,
+        &caller.actor,
+        now,
+    )
+    .await
+    {
         Ok(Sent::Done {
             thread,
             message,
             to,
             noticed,
+            to_name,
+            to_kind,
+            position,
+            placed,
+            caused_by_linked,
         }) => {
             if noticed {
                 poke(hub, to);
             }
-            content(json!({
+            let mut result = json!({
                 "thread": thread.as_hyphenated().to_string(),
                 "message": message.as_hyphenated().to_string(),
-            }))
+            });
+            if seven {
+                result["you"] = you(caller, placed);
+                result["peer"] = crate::network::peer_value(&to_name, to_kind, position);
+                if let Some(linked) = caused_by_linked {
+                    result["caused_by_linked"] = Value::Bool(linked);
+                }
+            }
+            content(result)
         }
         Ok(Sent::NoPeer) => refused(ErrorCode::Ar707),
         Ok(Sent::NoThread) => refused(ErrorCode::Ar708),
@@ -184,76 +236,107 @@ async fn send(
     }
 }
 
-async fn list_threads(
-    hub: &Hub,
-    organization: ResolvedOrg,
-    hermes: Uuid,
-    list: ListThreads,
-) -> CallOutcome {
-    match peer::threads(hub.pool(), organization, hermes, list.limit, list.before).await {
+async fn list_threads(hub: &Hub, caller: &Caller, list: ListThreads) -> CallOutcome {
+    match peer::threads(
+        hub.pool(),
+        caller.organization,
+        caller.hermes,
+        list.limit,
+        list.before,
+    )
+    .await
+    {
         Ok(Some(page)) => {
+            let seven = caller.proto >= NETWORK_SINCE;
             let threads: Vec<Value> = page
                 .threads
                 .iter()
                 .map(|thread| {
-                    json!({
+                    let mut line = json!({
                         "thread": thread.id.as_hyphenated().to_string(),
                         "peer": thread.peer.as_str(),
                         "last_message_at": thread.last_message_at,
                         "unread": thread.unread,
-                    })
+                    });
+                    if seven {
+                        line["kind"] = Value::from(thread.kind.as_str());
+                        line["position"] = Value::from(thread.position.as_str());
+                    }
+                    line
                 })
                 .collect();
-            content(json!({ "threads": threads, "more": page.more }))
+            let mut result = json!({ "threads": threads, "more": page.more });
+            if seven {
+                result["you"] = you(caller, page.placed);
+            }
+            content(result)
         }
         Ok(None) => refused(ErrorCode::Ar708),
         Err(error) => failed(&error, "the threads of a Hermes could not be read"),
     }
 }
 
-async fn read_thread(
-    hub: &Hub,
-    organization: ResolvedOrg,
-    hermes: Uuid,
-    name: &HermesName,
-    read: ReadThread,
-) -> CallOutcome {
+async fn read_thread(hub: &Hub, caller: &Caller, read: ReadThread) -> CallOutcome {
+    let organization = caller.organization;
     let key = match hub.organization_key(organization).await {
         Ok(key) => key,
         Err(error) => return failed(&error, "the key of an organization could not be opened"),
     };
     let request = ReadRequest {
-        hermes,
+        hermes: caller.hermes,
         thread: read.thread,
         limit: read.limit,
         before: read.before,
         after: read.after,
+        platform: caller.kind.is_oauth(),
     };
     match peer::read(hub.pool(), organization, &key, request, hub.now_ms()).await {
         Ok(Read::Messages {
             peer,
+            peer_kind,
+            position,
+            placed,
+            approver,
             messages,
             more,
         }) => {
+            let seven = caller.proto >= NETWORK_SINCE;
             let messages: Vec<Value> = messages
                 .iter()
                 .map(|message| {
-                    let from = if message.mine { name } else { &peer };
-                    json!({
+                    let from = if message.mine { &caller.name } else { &peer };
+                    let mut line = json!({
                         "id": message.id.as_hyphenated().to_string(),
                         "from": from.as_str(),
                         "mine": message.mine,
                         "sent_at": message.sent_at,
                         "text": message.text.as_str(),
-                    })
+                    });
+                    if seven {
+                        line["instruction"] = Value::Bool(message.instruction);
+                        line["outcome"] = message
+                            .outcome
+                            .map_or(Value::Null, |outcome| Value::from(outcome.as_str()));
+                    }
+                    line
                 })
                 .collect();
-            content(json!({
+            let mut result = json!({
                 "thread": read.thread.as_hyphenated().to_string(),
                 "peer": peer.as_str(),
                 "messages": messages,
                 "more": more,
-            }))
+            });
+            if seven {
+                result["you"] = you(caller, placed);
+                result["peer"] = crate::network::peer_value(&peer, peer_kind, position);
+                // The sentence is for a platform agent only, and only while it has unread
+                // instruction notes of this peer: the hub's fixed text (decision 0065).
+                if let Some(approver) = approver {
+                    result["notice"] = Value::from(platform_sentence(&peer, &approver, position));
+                }
+            }
+            content(result)
         }
         Ok(Read::NoThread) => refused(ErrorCode::Ar708),
         Ok(Read::NoCursor) => refused(ErrorCode::Ar711),

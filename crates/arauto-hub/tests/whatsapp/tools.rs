@@ -48,8 +48,18 @@ const SEND_TOOLS: [&str; 9] = [
     "whatsapp_forward",
 ];
 
+/// With protocol 7, the tools of the network come with every session, whatever the accesses:
+/// they sit right after the status and the tools of the conversation between Hermes.
+const NETWORK_TOOLS: [&str; 3] = ["arauto_whoami", "arauto_list_agents", "arauto_set_profile"];
+
+/// What a session of protocol 7 with no access has: the status and the network tools.
+fn bare() -> Vec<String> {
+    expected(&[])
+}
+
 fn expected(families: &[&[&str]]) -> Vec<String> {
     let mut names = vec!["arauto_status".to_owned()];
+    names.extend(NETWORK_TOOLS.iter().map(|name| (*name).to_owned()));
     for family in families {
         names.extend(family.iter().map(|name| (*name).to_owned()));
     }
@@ -88,7 +98,7 @@ async fn the_list_of_tools_follows_the_matrix_in_the_session_and_in_tools() {
     let (world, _, _) = balcao().await;
     let mut agent = world.agent().await;
     // Connecting is not permitting: only the status.
-    assert_eq!(agent.started_with(), ["arauto_status"]);
+    assert_eq!(agent.started_with(), bare());
     let status = ok(agent.call("arauto_status", json!({})).await);
     assert_eq!(status["numbers"], json!([]));
     assert_eq!(status["woken_by"]["whatsapp"], json!(false));
@@ -125,11 +135,7 @@ async fn the_list_of_tools_follows_the_matrix_in_the_session_and_in_tools() {
 
     // A new session starts with the list of now.
     let mut second = world.agent().await;
-    assert_eq!(
-        second.started_with(),
-        ["arauto_status"],
-        "another Hermes has nothing"
-    );
+    assert_eq!(second.started_with(), bare(), "another Hermes has nothing");
     world.grant(&second.name, "balcao", list(NONE)).await;
     // A scope "list" without lines releases nothing either.
     assert!(second.quiet_for(Duration::from_millis(800)).await);
@@ -141,7 +147,7 @@ async fn the_list_of_tools_follows_the_matrix_in_the_session_and_in_tools() {
 
     // Taken away: back to the status alone.
     world.take_away(&agent.name, "balcao").await;
-    assert_eq!(agent.next_tools().await, ["arauto_status"]);
+    assert_eq!(agent.next_tools().await, bare());
 }
 
 /// "Taking an access away holds at the next call": with the session open, the old list of
@@ -763,7 +769,7 @@ async fn a_number_that_is_not_connected_answers_ar702_and_a_swapped_one_stops_it
     let mut second = world.agent().await;
     world.grant(&second.name, "trocado", all(READ_SEND)).await;
     assert!(second.quiet_for(Duration::from_millis(800)).await);
-    assert_eq!(second.started_with(), ["arauto_status"]);
+    assert_eq!(second.started_with(), bare());
     assert_eq!(
         refused(&second.call("whatsapp_status", json!({})).await),
         Some(ErrorCode::Ar701),
@@ -788,7 +794,7 @@ async fn a_number_that_is_not_connected_answers_ar702_and_a_swapped_one_stops_it
         second.next_tools().await,
         expected(&[&READ_TOOLS, &SEND_TOOLS])
     );
-    assert_eq!(names(second.tools.last().unwrap()).len(), 18);
+    assert_eq!(names(second.tools.last().unwrap()).len(), 21);
 }
 
 /// With the sweep far away, the notice of the admin command is what tells the sessions: an
@@ -818,7 +824,7 @@ async fn the_notice_of_the_admin_command_brings_the_new_list() {
         )
         .await
         .unwrap();
-    assert_eq!(agent.next_tools().await, ["arauto_status"]);
+    assert_eq!(agent.next_tools().await, bare());
     let gone = agent
         .call("whatsapp_status", json!({"number": "balcao"}))
         .await;

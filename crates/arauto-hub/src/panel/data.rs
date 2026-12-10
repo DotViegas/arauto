@@ -9,25 +9,28 @@ use std::collections::{BTreeSet, HashMap};
 
 use uuid::Uuid;
 
+use arauto_protocol::instruction::AgentKind;
 use arauto_protocol::names::HermesName;
 
 use super::text::{self, Lang, k};
 
 use super::guide::{Ended, Facts, LastUse, Screen};
 use super::view::{
-    AccessPage, AccessRow, Cell, EngineLine, Frame, HermesPage, HermesRow, LineAction, Notice,
-    NumberRow, NumbersPage, OrderTag, RowAction, StatusKind, StatusLine, Tone,
+    AccessPage, AccessRow, AgentInfo, Cell, EngineLine, Frame, HermesPage, HermesRow, LineAction,
+    Notice, NumberRow, NumbersPage, OrderTag, RowAction, StatusKind, StatusLine, Tone,
 };
 use crate::channel::Hub;
 use crate::core::access::{Scope, Verbs};
 use crate::core::model::{Device, DeviceState, StateReason};
 use crate::core::number::NumberState;
+use crate::core::org::Chart;
 use crate::core::reconnect::{Served, Standing, connector_standing, read_declared};
 use crate::db::ResolvedOrg;
 use crate::engine::Phone;
 use crate::repo::access::Listed;
 use crate::repo::alert::{Alert, AlertFilter, AlertKind};
 use crate::repo::hermes::HermesLine;
+use crate::repo::network::AgentLine;
 use crate::repo::orders::OrdersRecord;
 use crate::repo::{self, RepoError};
 use crate::restore;
@@ -370,6 +373,15 @@ fn notice(lang: Lang, alert: &Alert, aliases: &HashMap<String, String>) -> Notic
             };
             (true, k("Template"), said)
         }
+        AlertKind::OauthRefreshReused => (
+            true,
+            k("Agent sign-in"),
+            text::fill(
+                lang,
+                k("The sign-in of {name} was used twice: the hub ended it. Approve a new sign-in if it was you."),
+                &[("name", hermes)],
+            ),
+        ),
         AlertKind::NumberSwapped => (
             true,
             k("Number swapped"),
@@ -442,13 +454,22 @@ pub(super) async fn hermes(
     let key = hub.organization_key(organization).await?;
     let numbers = repo::number::list(hub.pool(), organization, false).await?;
     let cells = role_cells(hub, organization).await?;
+    let agents = repo::network::agent_lines(hub.pool(), organization).await?;
+    let chart = repo::org::chart(hub.pool(), organization).await?;
     let mut page = HermesPage::default();
     for line in &lines {
+        let agent_line = agents
+            .iter()
+            .find(|agent| agent.hermes_id == line.hermes.id);
+        let kind = agent_line.map_or(AgentKind::Hermes, |agent| agent.kind);
         let in_session = line
             .in_use
             .as_ref()
             .is_some_and(|device| sessions.contains_key(&device.id));
-        let (tone, state) = standing(line, in_session);
+        let (tone, state) = match agent_line {
+            Some(agent) if kind.is_oauth() => oauth_standing(agent),
+            _ => standing(line, in_session),
+        };
         match tone {
             Tone::Ok => page.connected = page.connected.saturating_add(1),
             Tone::Wait => page.waiting = page.waiting.saturating_add(1),
@@ -481,6 +502,10 @@ pub(super) async fn hermes(
             }
         });
         let (explain, explain_tone) = match explain {
+            _ if kind.is_oauth() => (
+                agent_line.and_then(|agent| no_subscription(lang, agent)),
+                Tone::Wait,
+            ),
             Some(explain) => (Some(explain), Tone::Bad),
             None => (
                 standing.and_then(|standing| {
@@ -560,7 +585,10 @@ pub(super) async fn hermes(
                 .map(connector_shown),
             connector_declared: device.and_then(|device| device.connector_version.clone()),
             standing,
-            seen: if in_session {
+            agent: agent_info(agent_line, kind, &chart, line.hermes.id),
+            seen: if kind.is_oauth() {
+                "—".to_owned()
+            } else if in_session {
                 text::tr(lang, k("now")).to_owned()
             } else {
                 ago(
@@ -591,6 +619,68 @@ pub(super) async fn hermes(
         });
     }
     Ok(page)
+}
+
+/// The state of a line that signs in by OAuth: connected when the sign-in is approved, waiting
+/// while the admin has it open, revoked otherwise.
+fn oauth_standing(agent: &AgentLine) -> (Tone, &'static str) {
+    if agent
+        .grant
+        .as_ref()
+        .is_some_and(|(state, _)| state == "active")
+    {
+        (Tone::Ok, k("Connected"))
+    } else if agent.signin_open_at.is_some() {
+        (Tone::Wait, k("Waiting for sign-in"))
+    } else {
+        (Tone::Idle, k("Sign-in revoked"))
+    }
+}
+
+/// What a connected Dot says when it holds no subscription to new notes: a note to it waits
+/// until it calls the hub.
+fn no_subscription(lang: Lang, agent: &AgentLine) -> Option<String> {
+    let connected = oauth_standing(agent).0 == Tone::Ok;
+    if agent.kind != AgentKind::Dot || !connected || agent.live_subscriptions != 0 {
+        return None;
+    }
+    Some(text::fill(
+        lang,
+        k(
+            "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
+        ),
+        &[
+            ("name", agent.name.as_str()),
+            ("platform", agent.kind.platform().unwrap_or_default()),
+        ],
+    ))
+}
+
+/// What a line says of the agent it is, for the list and for the window of its actions.
+fn agent_info(line: Option<&AgentLine>, kind: AgentKind, chart: &Chart, id: Uuid) -> AgentInfo {
+    let Some(line) = line else {
+        return AgentInfo::of(kind);
+    };
+    let level = chart
+        .members
+        .iter()
+        .find(|member| member.id == id)
+        .and_then(|member| member.place.as_ref())
+        .and_then(|place| chart.levels.iter().find(|level| level.id == place.level))
+        .map(|level| level.name.as_str().to_owned());
+    AgentInfo {
+        kind,
+        title: line.title.clone(),
+        specialty: line.specialty.clone(),
+        profile_len: line.profile_len,
+        approver: line.approver.as_ref().map(|name| name.as_str().to_owned()),
+        level,
+        signed_in_at: line
+            .grant
+            .as_ref()
+            .filter(|(state, _)| state == "active")
+            .map(|(_, at)| *at),
+    }
 }
 
 /// What the window of the actions of a line says of the invite it would issue: the reason as

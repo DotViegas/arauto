@@ -38,7 +38,7 @@ use arauto_protocol::limits::{
 };
 use bytes::Bytes;
 use futures_util::future::BoxFuture;
-use http_body_util::{BodyExt, Empty, Limited};
+use http_body_util::{BodyExt, Full, Limited};
 use hyper::header::{
     ACCEPT, ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HOST, LOCATION, USER_AGENT,
 };
@@ -48,6 +48,8 @@ use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
+pub mod outbound;
+
 #[cfg(test)]
 mod allowance;
 #[cfg(test)]
@@ -55,6 +57,13 @@ mod tests;
 
 /// The longest media type kept from an answer.
 const MIMETYPE_MAX_LEN: usize = 127;
+
+/// The `User-Agent` of every request of the hub, downloads and outbound calls alike: some
+/// servers refuse the generic agent of an HTTP library.
+pub const USER_AGENT_VALUE: &str = concat!("Arauto-Hub/", env!("CARGO_PKG_VERSION"));
+
+/// The sender of the requests of one connection.
+type Sender = hyper::client::conn::http1::SendRequest<Full<Bytes>>;
 
 /// The longest host name.
 const HOST_MAX_LEN: usize = 253;
@@ -284,8 +293,9 @@ impl Fetcher {
         Ok(ips)
     }
 
-    /// One request: the checks, the connection to a checked IP, TLS, the answer.
-    async fn once(&self, target: &Target) -> Result<Step, Refused> {
+    /// The checks, the connection to a checked IP, TLS and the HTTP handshake. The driver
+    /// of the connection ends with the value returned beside the sender.
+    async fn connect(&self, target: &Target) -> Result<(Sender, AbortOnDrop), Refused> {
         let ips = self.checked(target).await?;
         let tls = self.tls.clone().ok_or(Refused::Tls)?;
         let mut stream = None;
@@ -302,22 +312,28 @@ impl Fetcher {
             .connect(name, stream)
             .await
             .map_err(|_| Refused::Tls)?;
-        let (mut sender, connection) =
-            hyper::client::conn::http1::handshake::<_, Empty<Bytes>>(TokioIo::new(stream))
+        let (sender, connection) =
+            hyper::client::conn::http1::handshake::<_, Full<Bytes>>(TokioIo::new(stream))
                 .await
                 .map_err(|_| Refused::Connect)?;
         // The connection is driven beside the request and ends with it.
         let driver = AbortOnDrop(tokio::spawn(async move {
             let _ = connection.await;
         }));
+        Ok((sender, driver))
+    }
+
+    /// One request: the checks, the connection to a checked IP, TLS, the answer.
+    async fn once(&self, target: &Target) -> Result<Step, Refused> {
+        let (mut sender, driver) = self.connect(target).await?;
         let request = Request::builder()
             .method(hyper::Method::GET)
             .uri(target.path.as_str())
             .header(HOST, target.authority())
-            .header(USER_AGENT, "arauto-hub")
+            .header(USER_AGENT, USER_AGENT_VALUE)
             .header(ACCEPT, "*/*")
             .header(ACCEPT_ENCODING, "identity")
-            .body(Empty::<Bytes>::new())
+            .body(Full::new(Bytes::new()))
             .map_err(|_| Refused::Malformed)?;
         let response = sender
             .send_request(request)

@@ -27,7 +27,7 @@ use std::time::Duration;
 
 use arauto_protocol::errors::{ErrorCode, RetryAfter};
 use arauto_protocol::limits::CONNECTOR_MESSAGE_MAX;
-use arauto_protocol::message::{CallOutcome, Payload};
+use arauto_protocol::message::{CallOutcome, PROTOCOL_VERSION, Payload};
 use arauto_protocol::tools::{self, CATALOG, ToolCall, ToolFamily, ToolName, ToolSpec};
 use futures_util::StreamExt;
 use futures_util::future::BoxFuture;
@@ -150,14 +150,37 @@ fn names(listed: &[Tool]) -> Vec<&'static str> {
     listed.iter().map(|tool| tool.name()).collect()
 }
 
-fn tools_result(listed: &[Tool]) -> Value {
+/// The protocol version of the session that released `released`, as far as the list tells: the
+/// hub lists a tool only when the version it agreed on is at least the one the tool came in, so
+/// a tool of protocol 7 on the list means 7 or more. A list with other tools but none of those
+/// comes from an older channel (6). A list with nothing yet, before any session, gets the
+/// newest version this build speaks.
+fn proto_of(released: &[ToolName]) -> u32 {
+    let mut any = false;
+    for name in released {
+        let Some(spec) = tools::find(name.as_str()) else {
+            continue;
+        };
+        any = true;
+        if spec.since() >= PROTOCOL_VERSION {
+            return PROTOCOL_VERSION;
+        }
+    }
+    if any {
+        PROTOCOL_VERSION - 1
+    } else {
+        PROTOCOL_VERSION
+    }
+}
+
+fn tools_result(listed: &[Tool], proto: u32) -> Value {
     let tools: Vec<Value> = listed
         .iter()
         .map(|tool| match tool {
             Tool::Catalog(spec) => json!({
                 "name": spec.name,
-                "description": spec.description,
-                "inputSchema": spec.input_schema(),
+                "description": spec.description_for(proto),
+                "inputSchema": spec.input_schema_for(proto),
             }),
             Tool::Local(spec) => json!({
                 "name": spec.name,
@@ -351,9 +374,10 @@ impl<'a, B: Backend> Server<'a, B> {
         if params.get("cursor").is_some_and(|cursor| !cursor.is_null()) {
             return Err(RpcError::INVALID_CURSOR);
         }
-        let listed = listed(&self.backend.tools(), self.approved.mode());
+        let released = self.backend.tools();
+        let listed = listed(&released, self.approved.mode());
         self.shown = names(&listed);
-        Ok(tools_result(&listed))
+        Ok(tools_result(&listed, proto_of(&released)))
     }
 
     fn call(&mut self, id: Id, params: Params) -> Action {

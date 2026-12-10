@@ -22,6 +22,8 @@ mod role;
 
 mod access;
 mod accounts;
+mod agents;
+mod approval;
 mod connect;
 mod database;
 mod entry;
