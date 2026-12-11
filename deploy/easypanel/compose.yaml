@@ -34,6 +34,9 @@ services:
       # The port Meta's webhook calls, for the official WhatsApp engine. It stays closed until
       # ARAUTO_WEBHOOK_URL is set in Environment, with a domain of its own pointed to hub:8446.
       ARAUTO_LISTEN_WEBHOOK: 0.0.0.0:8446
+      # The port the agents of other platforms call (Dot, Grok Bot, Claude Duet). It stays closed
+      # until ARAUTO_AGENTS_URL is set in Environment, with a domain of its own pointed to hub:8447.
+      ARAUTO_LISTEN_AGENTS: 0.0.0.0:8447
       # Behind the proxy of Easypanel the address of each connector comes in a header.
       ARAUTO_CLIENT_IP_SOURCE: forwarded
     volumes:

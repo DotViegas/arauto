@@ -247,28 +247,24 @@ pub(super) const fn kind_label(kind: AgentKind) -> &'static str {
     }
 }
 
-/// The neutral tile of Hermes: two posts and a bar.
-const NEUTRAL_HERMES: &str = "<span class=\"ag-icon\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4.5 3v10M11.5 3v10M4.5 8h7\"/></svg></span>";
-
-/// The neutral tile of Claude Duet: two rings that overlap.
-const NEUTRAL_DUET: &str = "<span class=\"ag-icon\"><svg viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"8\" r=\"3.6\"/><circle cx=\"10\" cy=\"8\" r=\"3.6\"/></svg></span>";
-
-/// The tile of a kind. Hermes and Claude Duet show a neutral drawing of the project until the
-/// owners of their marks allow the logo; the other kinds show their logo, with the dark one for
-/// the dark theme when the kind has one. The tile has no text of its own: the name of the kind
-/// is written beside it.
+/// The tile of a kind: its logo, with the dark one for the dark theme when the kind has one.
+/// Hermes, Dot and Claude Duet have a picture that fills the whole tile; OpenClaw and Grok Bot
+/// have a drawing that sits on it. The tile has no text of its own: the name of the kind is
+/// written beside it.
 pub(super) fn agent_icon(html: &mut Html, kind: AgentKind) {
     let (file, dark) = match kind {
-        AgentKind::Hermes => {
-            html.raw(NEUTRAL_HERMES);
-            return;
-        }
-        AgentKind::Duet => {
-            html.raw(NEUTRAL_DUET);
+        AgentKind::Hermes | AgentKind::Dot | AgentKind::Duet => {
+            let file = match kind {
+                AgentKind::Hermes => "hermes",
+                AgentKind::Dot => "dot",
+                _ => "duet",
+            };
+            html.raw("<span class=\"ag-icon logo full\"><img src=\"/assets/agent-")
+                .raw(file)
+                .raw(".png\" alt=\"\"></span>");
             return;
         }
         AgentKind::Openclaw => ("openclaw", false),
-        AgentKind::Dot => ("dot", false),
         AgentKind::Grok => ("grok", true),
     };
     html.raw("<span class=\"ag-icon logo\"><picture>");
@@ -2009,26 +2005,30 @@ mod tests {
     }
 
     #[test]
-    fn hermes_and_claude_duet_show_a_neutral_drawing_and_no_logo() {
+    fn every_kind_shows_its_logo() {
         let tile = |kind| {
             let mut html = Html::new(Lang::En);
             agent_icon(&mut html, kind);
             html.finish()
         };
-        for kind in [AgentKind::Hermes, AgentKind::Duet] {
+        for (kind, file) in [
+            (AgentKind::Hermes, "/assets/agent-hermes.png"),
+            (AgentKind::Dot, "/assets/agent-dot.png"),
+            (AgentKind::Duet, "/assets/agent-duet.png"),
+        ] {
             let html = tile(kind);
-            assert!(html.starts_with("<span class=\"ag-icon\"><svg"), "{html}");
-            assert!(
-                !html.contains("<img") && !html.contains("/assets/"),
-                "{html}"
+            assert_eq!(
+                html,
+                format!("<span class=\"ag-icon logo full\"><img src=\"{file}\" alt=\"\"></span>")
             );
         }
         for (kind, file) in [
             (AgentKind::Openclaw, "/assets/agent-openclaw.svg"),
-            (AgentKind::Dot, "/assets/agent-dot.svg"),
             (AgentKind::Grok, "/assets/agent-grok.svg"),
         ] {
-            assert!(tile(kind).contains(file));
+            let html = tile(kind);
+            assert!(html.starts_with("<span class=\"ag-icon logo\">"), "{html}");
+            assert!(html.contains(file), "{html}");
         }
         assert!(tile(AgentKind::Grok).contains("/assets/agent-grok-dark.svg"));
     }

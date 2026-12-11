@@ -902,6 +902,21 @@ async fn revoking_a_refresh_credential_ends_the_sign_in_and_an_unknown_one_chang
     let _ = p.hermes;
 }
 
+// Break: make `Ceilings::revoke` always return Ok, or drop its call from `revoke`.
+#[tokio::test]
+async fn the_sixty_first_revoke_call_in_a_minute_waits() {
+    let world = World::new().await;
+    for _ in 0..60 {
+        let answer = world.platform.revoke("arauto_or_nothing").await;
+        assert_eq!(answer.status, 200);
+    }
+    let answer = world.platform.revoke("arauto_or_nothing").await;
+    assert_eq!(answer.status, 429);
+    assert_eq!(json_of(&answer)["error"], "temporarily_unavailable");
+    assert!(answer.header("retry-after").is_some());
+    assert_eq!(answer.header("cache-control"), Some("no-store"));
+}
+
 #[tokio::test]
 async fn revoke_needs_the_token_field() {
     let world = World::new().await;

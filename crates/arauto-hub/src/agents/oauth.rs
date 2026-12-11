@@ -554,14 +554,26 @@ fn issued_answer(access: &str, refresh: &str) -> Response<Body> {
 // ---------------------------------------------------------------------------------- revoke
 
 /// `POST /oauth/revoke`: always 200 with an empty body, so an unknown credential cannot be told
-/// from a known one.
+/// from a known one. Counted by address like the token endpoint: past its ceiling, 429.
 pub(crate) async fn revoke(
     hub: &Hub,
     parts: &Parts,
     body: Incoming,
-    _peer: SocketAddr,
+    peer: SocketAddr,
 ) -> Response<Body> {
+    let Some(state) = hub.agents() else {
+        return error(StatusCode::NOT_FOUND, "not_found");
+    };
     let now = instant(hub);
+    if let Err(wait) = state.ceilings().revoke(address(hub, parts, peer), now) {
+        return with_retry(
+            token_answer(
+                StatusCode::TOO_MANY_REQUESTS,
+                json!({ "error": "temporarily_unavailable" }).to_string(),
+            ),
+            wait,
+        );
+    }
     let form = match form_up_to(&parts.headers, body, TOKEN_BODY_MAX).await {
         Ok(form) => form,
         Err(problem) => return form_failed(problem),

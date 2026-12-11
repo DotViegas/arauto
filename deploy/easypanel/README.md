@@ -163,6 +163,40 @@ The guided setup of the panel (or `arauto-hub admin whatsapp official webhook`) 
 address to paste into Meta. Not checked on Easypanel yet: the third domain and its port were
 written from the steps of the other two.
 
+## 5. The address of the agents of other platforms (Dot, Grok Bot, Claude Duet; proposal)
+
+Only for the agents that live on another platform and sign in to the hub by OAuth (decision 0062).
+Without it the hub works as before: the port stays closed, and the panel shows those three kinds as
+"Not available yet".
+
+The platforms call the hub at an address of their own: never the connectors' name, the panel's or
+Meta's. Use one more name under the same domain as the other names of this installation, like
+`arauto-agents.example.org` beside `arauto-panel.example.org`. `compose.yaml` already names the
+port, `8447`; it opens only when its address is set. With `compose.engine.yaml`, add
+`ARAUTO_LISTEN_AGENTS=0.0.0.0:8447` in **Environment** too: without it the hub does not start.
+
+1. In **Environment**, add the address, with `https://` and only the name:
+
+   ```
+   ARAUTO_AGENTS_URL=https://arauto-agents.example.org
+   ```
+
+2. In **Domains**, point that name to the service `hub`, port **`8447`**, with the protocol of the
+   destination left as **HTTP**, like the others. When the name is under the domain Easypanel
+   gives the server, nothing is needed in DNS; under a domain of your own, its name must reach the
+   server first, as for the other names.
+3. **Deploy.** The log of `hub` says "the port of the agents of other platforms is listening".
+   Without the address it says the port is off until `ARAUTO_AGENTS_URL` is set.
+
+Then, in the panel, **AI agents** > **Connect an agent** offers Dot, Grok Bot and Claude Duet. A
+Claude Duet line has an "Add to Claude" link with this address already filled in; every sign-in
+still ends on the approval page of the panel.
+
+To close the port again: remove the line from Environment, **Deploy**, and remove the domain. The
+lines, their sign-ins and the audit stay: to end a sign-in for good, revoke it or remove the line in
+the panel. Not checked on Easypanel yet: the fourth domain and its port were written from the steps
+of the others.
+
 ## Installing again from zero
 
 Destroying the service on its screen does **not** remove its two volumes, the one of the data

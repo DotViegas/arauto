@@ -2,7 +2,7 @@
 //!
 //! The same pattern as `panel/attempts.rs`: a window of one minute, a bucket per client address
 //! and one for everyone together, the map of addresses bounded at [`ADDRESSES_MAX`], and an IPv6
-//! address counted by its /64. The three OAuth endpoints are counted by address; the MCP
+//! address counted by its /64. The four OAuth endpoints are counted by address; the MCP
 //! endpoint is counted by credential, with no ceiling for everyone: a credential is one signed-in
 //! line, and the lines are few.
 //!
@@ -25,6 +25,8 @@ const AUTHORIZE: Limits = Limits::new(30, 600);
 const TOKEN: Limits = Limits::new(60, 1_200);
 /// `POST /oauth/register`.
 const REGISTER: Limits = Limits::new(10, 120);
+/// `POST /oauth/revoke`: the same as the token endpoint, its pair.
+const REVOKE: Limits = Limits::new(60, 1_200);
 /// `POST /mcp`, per credential. There is no ceiling for everyone.
 const MCP: Limits = Limits::new(600, u32::MAX);
 
@@ -133,6 +135,7 @@ pub(crate) struct Ceilings {
     authorize: Bucket<IpAddr>,
     token: Bucket<IpAddr>,
     register: Bucket<IpAddr>,
+    revoke: Bucket<IpAddr>,
     mcp: Bucket<[u8; 32]>,
 }
 
@@ -142,6 +145,7 @@ impl Ceilings {
             authorize: Bucket::new(AUTHORIZE),
             token: Bucket::new(TOKEN),
             register: Bucket::new(REGISTER),
+            revoke: Bucket::new(REVOKE),
             mcp: Bucket::new(MCP),
         }
     }
@@ -159,6 +163,11 @@ impl Ceilings {
     /// One more call of `POST /oauth/register` from `ip`.
     pub(crate) fn register(&self, ip: IpAddr, now: i64) -> Result<(), RetryAfterS> {
         self.register.allow(key_of(ip), now)
+    }
+
+    /// One more call of `POST /oauth/revoke` from `ip`.
+    pub(crate) fn revoke(&self, ip: IpAddr, now: i64) -> Result<(), RetryAfterS> {
+        self.revoke.allow(key_of(ip), now)
     }
 
     /// One more call of `POST /mcp` with the credential of this digest.
@@ -221,6 +230,7 @@ mod tests {
         assert!(ceilings.register(ip(1), T0).is_err());
         assert!(ceilings.token(ip(1), T0).is_ok());
         assert!(ceilings.authorize(ip(1), T0).is_ok());
+        assert!(ceilings.revoke(ip(1), T0).is_ok());
     }
 
     #[test]

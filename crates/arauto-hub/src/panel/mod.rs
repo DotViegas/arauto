@@ -147,11 +147,6 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
         include_bytes!("assets/agent-openclaw.svg"),
     ),
     (
-        "agent-dot.svg",
-        "image/svg+xml",
-        include_bytes!("assets/agent-dot.svg"),
-    ),
-    (
         "agent-grok.svg",
         "image/svg+xml",
         include_bytes!("assets/agent-grok.svg"),
@@ -160,6 +155,21 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
         "agent-grok-dark.svg",
         "image/svg+xml",
         include_bytes!("assets/agent-grok-dark.svg"),
+    ),
+    (
+        "agent-hermes.png",
+        "image/png",
+        include_bytes!("assets/agent-hermes.png"),
+    ),
+    (
+        "agent-dot.png",
+        "image/png",
+        include_bytes!("assets/agent-dot.png"),
+    ),
+    (
+        "agent-duet.png",
+        "image/png",
+        include_bytes!("assets/agent-duet.png"),
     ),
 ];
 
@@ -1498,9 +1508,11 @@ mod tests {
                 "atkinson-next.woff2",
                 "atkinson-mono-400.woff2",
                 "agent-openclaw.svg",
-                "agent-dot.svg",
                 "agent-grok.svg",
-                "agent-grok-dark.svg"
+                "agent-grok-dark.svg",
+                "agent-hermes.png",
+                "agent-dot.png",
+                "agent-duet.png"
             ]
         );
         let sheet = std::str::from_utf8(ASSETS[0].2).unwrap();
@@ -1587,6 +1599,12 @@ mod tests {
         }
         // The logos of the agents are pictures the pages name, and only draw: no script, no link.
         for (name, kind, bytes) in ASSETS.iter().skip(9) {
+            if name.ends_with(".png") {
+                // A picture of pixels: only the PNG signature, no drawing that could hold a link.
+                assert_eq!(*kind, "image/png");
+                assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "{name}");
+                continue;
+            }
             assert_eq!(*kind, "image/svg+xml");
             let svg = std::str::from_utf8(bytes).unwrap();
             assert!(svg.starts_with("<svg"), "{name}");

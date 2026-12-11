@@ -820,6 +820,8 @@ a.value:hover { color: var(--purple-text); }
 .ag-icon.logo { overflow: hidden; }
 .ag-icon.logo img { width: 20px; height: 20px; object-fit: contain; display: block; }
 .ag-icon.logo.white { background: #ffffff; } .ag-icon.logo.black { background: #000000; }
+/* a picture that is a whole tile of its own fills the tile */
+.ag-icon.logo.full img { width: 100%; height: 100%; object-fit: cover; }
 .agent .sub { white-space: nowrap; }
 .kname { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .kind-opt .kname b { display: inline; }
