@@ -1599,6 +1599,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} が申告したコネクターは、このハブが提供するものではありません。",
     ),
     (
+        "{name} runs a build of connector {version} that differs from the one this hub serves now, usually because the hub was updated after it was installed. Reconnect it to update.",
+        "{name} が動かしているコネクター {version} のビルドは、このハブが現在提供しているものと異なります。通常はインストール後にハブが更新されたためです。更新するには再接続してください。",
+    ),
+    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} はこのハブに接続されていますが、コネクターは {ago} からハブに届いていません。まず gateway の再起動を試してください。別のマシンに移った場合や .arauto フォルダーを失った場合にのみ再接続してください。",
     ),

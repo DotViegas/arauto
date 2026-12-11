@@ -158,6 +158,10 @@ pub enum Standing {
     Outdated,
     /// A program that is not one the hub serves.
     OtherBuild,
+    /// A program that is not one the hub serves, with the same number as the bundle it serves:
+    /// usually the hub was updated after the connector was installed, and the connector changed
+    /// without a new number.
+    Rebuilt,
     /// What runs is served.
     Current,
     /// Nothing to compare.
@@ -196,7 +200,10 @@ pub fn connector_standing(device: &Device, served: &Served) -> Standing {
         return Standing::Outdated;
     }
     if running_other {
-        return Standing::OtherBuild;
+        return match (served.bundle(), running.core) {
+            (Some(bundle), Some(core)) if core == bundle => Standing::Rebuilt,
+            _ => Standing::OtherBuild,
+        };
     }
     if running_served {
         return Standing::Current;
@@ -385,7 +392,7 @@ fn clause_of(
             }
         }
         Standing::RestartPending => (Some(Clause::Older), None, None),
-        Standing::OtherBuild => (Some(Clause::OtherBuild), None, None),
+        Standing::OtherBuild | Standing::Rebuilt => (Some(Clause::OtherBuild), None, None),
         Standing::Current | Standing::NotKnown => (None, None, None),
     }
 }
@@ -853,6 +860,25 @@ mod tests {
         let bundle = CoreVersion::parse_core("0.1.1");
         let with_bundle = served_with(&['a'], bundle);
         assert_eq!(connector_standing(&other, &with_bundle), Standing::Outdated);
+        // The same numbers as the bundle, another file: rebuilt.
+        let rebuilt = running(&format!("0.1.1+{}", mark('b')), current());
+        assert_eq!(
+            connector_standing(&rebuilt, &with_bundle),
+            Standing::Rebuilt
+        );
+        // Above the bundle, or no bundle to compare with: other build.
+        let above = running(&format!("0.1.2+{}", mark('b')), current());
+        assert_eq!(
+            connector_standing(&above, &with_bundle),
+            Standing::OtherBuild
+        );
+        assert_eq!(connector_standing(&rebuilt, &served), Standing::OtherBuild);
+        // The served file with the same numbers stays current.
+        let served_file = running(&format!("0.1.1+{}", mark('a')), current());
+        assert_eq!(
+            connector_standing(&served_file, &with_bundle),
+            Standing::Current
+        );
         d.connector_version = None;
         assert_eq!(connector_standing(&d, &served), Standing::NotKnown);
     }

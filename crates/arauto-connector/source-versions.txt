@@ -1,0 +1,4 @@
+# The version of the connector and the SHA-256 of the sources it is built from, one line per
+# version, oldest first. tests/version_guard.rs fails when the sources change and the version
+# does not: raise the version, then add the line the test prints (docs/11-conector.md).
+0.5.1 7a3b6d4f8f907bcb0ea519260e3f187b5795116932acd92b1c8799c20c80d746

@@ -1494,6 +1494,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} 声明的连接器不是此 hub 提供的连接器之一。",
     ),
     (
+        "{name} runs a build of connector {version} that differs from the one this hub serves now, usually because the hub was updated after it was installed. Reconnect it to update.",
+        "{name} 运行的连接器 {version} 构建与此 hub 当前提供的不同，通常是因为安装后 hub 已更新。重新连接即可更新。",
+    ),
+    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} 已连接到此 hub，但它的连接器自 {ago} 起没有联系过 hub。请先尝试重启它的 gateway。只有当它换了机器或丢失了 .arauto 文件夹时才重新连接。",
     ),

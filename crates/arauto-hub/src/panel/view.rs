@@ -1068,7 +1068,7 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
         html.raw("<td class=\"wide-only mono version\">");
         let declared = row.connector_declared.as_deref();
         match (&row.connector, row.standing) {
-            (Some(version), Some(Standing::Outdated)) => {
+            (Some(version), Some(Standing::Outdated | Standing::Rebuilt)) => {
                 connector_version(html, version, declared, Some("state wait"));
             }
             (Some(version), Some(Standing::RestartPending)) => {
@@ -2147,6 +2147,12 @@ mod tests {
         );
         assert!(outdated.contains("<span class=\"state wait\">0.1.0</span>"));
         assert!(outdated.contains("Outdated: 1"));
+        let rebuilt = hermes(
+            &frame,
+            &page(vec![connector_row(Some(Standing::Rebuilt), "0.1.1")], 1),
+        );
+        assert!(rebuilt.contains("<span class=\"state wait\">0.1.1</span>"));
+        assert!(rebuilt.contains("Outdated: 1"));
         let restart = hermes(
             &frame,
             &page(

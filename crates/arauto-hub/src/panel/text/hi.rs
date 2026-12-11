@@ -1533,6 +1533,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} ऐसा कनेक्टर बता रहा है जो इस हब द्वारा दिए जाने वाले कनेक्टरों में से नहीं है।",
     ),
     (
+        "{name} runs a build of connector {version} that differs from the one this hub serves now, usually because the hub was updated after it was installed. Reconnect it to update.",
+        "{name} कनेक्टर {version} का ऐसा बिल्ड चला रहा है जो इस हब द्वारा अभी दिए जा रहे बिल्ड से अलग है, आम तौर पर इसलिए कि इंस्टॉलेशन के बाद हब अपडेट हुआ। अपडेट करने के लिए इसे फिर से कनेक्ट करें।",
+    ),
+    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} इस हब से कनेक्टेड है, लेकिन उसका कनेक्टर {ago} से हब तक नहीं पहुँचा है। पहले उसके gateway को रीस्टार्ट करके देखें। दोबारा कनेक्ट तभी करें जब वह दूसरी मशीन पर चला गया हो या उसका .arauto फ़ोल्डर खो गया हो।",
     ),

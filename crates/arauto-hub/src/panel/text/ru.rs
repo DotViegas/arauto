@@ -1605,6 +1605,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} заявляет коннектор, которого нет среди тех, что отдаёт этот хаб.",
     ),
     (
+        "{name} runs a build of connector {version} that differs from the one this hub serves now, usually because the hub was updated after it was installed. Reconnect it to update.",
+        "{name} работает на сборке коннектора {version}, которая отличается от той, что этот хаб отдаёт сейчас, обычно потому что хаб обновили после установки. Переподключите его, чтобы обновить.",
+    ),
+    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} подключён к этому хабу, но его коннектор не выходил на связь с хабом с {ago}. Сначала попробуйте перезапустить его gateway. Переподключайте, только если он переехал на другую машину или потерял папку .arauto.",
     ),

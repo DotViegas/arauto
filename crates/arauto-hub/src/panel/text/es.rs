@@ -1596,6 +1596,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "{name} declara un conector que no es uno de los que sirve este hub.",
     ),
     (
+        "{name} runs a build of connector {version} that differs from the one this hub serves now, usually because the hub was updated after it was installed. Reconnect it to update.",
+        "{name} ejecuta una compilación del conector {version} distinta de la que este hub sirve ahora, normalmente porque el hub se actualizó después de la instalación. Reconéctalo para actualizar.",
+    ),
+    (
         "{name} is connected to this hub, but its connector has not reached it since {ago}. Try a restart of its gateway first. Reconnect only when it moved to another machine or lost its .arauto folder.",
         "{name} está conectado a este hub, pero su conector no se ha comunicado con él desde {ago}. Prueba primero a reiniciar su gateway. Reconecta solo si cambió de máquina o perdió su carpeta .arauto.",
     ),

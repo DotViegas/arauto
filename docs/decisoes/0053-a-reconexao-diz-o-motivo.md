@@ -147,6 +147,14 @@ Pending: a zone chosen by the admin and stored (no setting, no migration yet).
   without saving. The texts make the right path clear; they cannot force it.
 - Builds of the same commit can differ (checked 19/11/2026 on Windows MSVC); "other build" can then
   appear for a device after a rebuild of the image. The image itself was not checked.
+- **Amend (10/12/2026, approved by the maintainer):** a connector change was deployed without a
+  bump, so every connector installed before showed "is not one this hub serves". Two changes: a
+  test of the connector (`tests/version_guard.rs`) now fails when its sources change and its
+  number does not (section "The build mark and the bundle"); and a mark that is not served but
+  declares the bundle number is its own standing, **rebuilt**, with the panel line "{name} runs a
+  build of connector {version} that differs from the one this hub serves now, usually because the
+  hub was updated after it was installed. Reconnect it to update.", amber and counted in
+  "Outdated". The reason of an invite treats it as "other build", as before.
 - Windows and macOS connectors were compiled and never run.
 - The translations of the new texts into the eight other languages were not read by native speakers.
 - Nothing here was tried on a real Hermes.

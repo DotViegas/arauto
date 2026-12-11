@@ -511,8 +511,19 @@ What is not guaranteed is in [04](04-seguranca-conexao.md), section 6, items 31 
 - **Bump policy** (decision 0053, proposal): the build number goes up by one patch in the commit
   that changes the bytes of the connector (its code, `arauto-protocol`, `arauto-platform`, or its
   dependencies in `Cargo.lock`), and by one minor when `PROTOCOL_VERSION` changes; `Cargo.lock`
-  goes in the same commit. A change only in the hub does not bump it. This is a process rule; no
-  code test checks it.
+  goes in the same commit. A change only in the hub does not bump it. Since 10/12/2026 a test
+  checks it: `crates/arauto-connector/tests/version_guard.rs` hashes the sources the connector is
+  built from (the `src` folders and `Cargo.toml` of the connector, `arauto-protocol` and
+  `arauto-platform`, the workspace `Cargo.toml`, `Cargo.lock` and `deploy/docker/Dockerfile`) and
+  compares the digest with the last line of `crates/arauto-connector/source-versions.txt`
+  (`VERSION DIGEST`, oldest first). When the sources change and the version does not, the test
+  fails; raise the version and add the line the test prints. The test is coarser than the rule:
+  it hashes the whole `Cargo.lock` and Dockerfile, so a change there that only the hub needs
+  also asks for a bump. That is on purpose: a needless bump shows connectors as outdated, while a
+  missed one shows them as "not one this hub serves". Only a version never pushed may have
+  its line replaced. The maintainer approved (10/12/2026) that every connector change raises the
+  number without a new approval. A connector of the same number but another file shows in the
+  panel as rebuilt (decision 0053, amend of 10/12/2026).
 - **The bundle** (proposal): the image builds the connectors first and compiles their build
   number and the SHA-256 of each file into the hub (`ARAUTO_BUNDLE_CONNECTOR_VERSION` and
   `ARAUTO_BUNDLE_CONNECTOR_SHA256`). At start the hub compares the files it serves with those
@@ -545,6 +556,7 @@ What is not guaranteed is in [04](04-seguranca-conexao.md), section 6, items 31 
 - Since 01/12/2026 ([decision 0058](decisoes/0058-numeros-que-recebem-ordens.md), proposal; built, covered by tests against a fake engine and a fake Hermes, not tried on a real Hermes) the channel protocol is at **version 5** and the connector build is **0.4.0**. Version 5 brings the order notice: with `order: true` and a `wc1` key the connector wakes the Hermes with the order sentence, and it refuses (`rejected`) an order mark without that key, that key without the mark, and an order notice on a channel that agreed less than 5 ([14](14-protocolo-do-canal.md), section 5.3). A connector of version 4 or older keeps working and is never sent an order; the admin reconnects that Hermes to receive orders.
   Orders alone was tried on 01/12/2026, in real use, on one real Hermes and a real WhatsApp; both uses and the steps were tested only against fakes.
 - Since 01/12/2026 ([decision 0059](decisoes/0059-passos-nas-conversas-de-ordens.md), proposal; built, tested against fakes, not tried on a real Hermes) the channel protocol is at **version 6** and the connector build is **0.5.0**. Version 6 brings the message `step`. A connector of protocol 5 keeps taking orders, without steps; the admin reconnects that Hermes to have them.
+- Since 10/12/2026 the connector build is **0.5.1** (a patch: a change of `arauto-protocol` had shipped under 0.5.0); the channel protocol stays at version 6.
 - In the first version of the project, updating is **reconnecting**: new block, accesses kept. There
   is no update pushed by the hub.
 
