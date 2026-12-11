@@ -17,12 +17,13 @@ use uuid::Uuid;
 
 use super::world::{Kind, REDIRECT, World};
 
-const KINDS: [(AgentKind, &str); 5] = [
+const KINDS: [(AgentKind, &str); 6] = [
     (AgentKind::Hermes, "hermes"),
     (AgentKind::Openclaw, "openclaw"),
     (AgentKind::Dot, "dot"),
     (AgentKind::Grok, "grok"),
     (AgentKind::Duet, "duet"),
+    (AgentKind::Openbot, "openbot"),
 ];
 
 async fn count(world: &World, sql: &str, hermes: &str) -> i64 {

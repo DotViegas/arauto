@@ -39,7 +39,7 @@ text_enum!(
 
 text_enum!(
     /// The kind of a line: a connector kind (`hermes`, `openclaw`) or a platform agent that
-    /// signs in by OAuth (`dot`, `grok`, `duet`).
+    /// signs in by OAuth (`dot`, `grok`, `duet`, `openbot`).
     pub enum AgentKind, "agent kind" {
         /// A Hermes, through the connector.
         Hermes => "hermes",
@@ -51,6 +51,8 @@ text_enum!(
         Grok => "grok",
         /// An agent of the platform Claude.
         Duet => "duet",
+        /// An agent of the desktop program OpenBot.
+        Openbot => "openbot",
     }
 );
 
@@ -58,7 +60,10 @@ impl AgentKind {
     /// Whether the line signs in by OAuth: an agent of another platform.
     #[must_use]
     pub const fn is_oauth(self) -> bool {
-        matches!(self, AgentKind::Dot | AgentKind::Grok | AgentKind::Duet)
+        matches!(
+            self,
+            AgentKind::Dot | AgentKind::Grok | AgentKind::Duet | AgentKind::Openbot
+        )
     }
 
     /// The name of the platform of an OAuth kind, as a person reads it.
@@ -68,6 +73,7 @@ impl AgentKind {
             AgentKind::Dot => Some("ChatGPT"),
             AgentKind::Grok => Some("Grok"),
             AgentKind::Duet => Some("Claude"),
+            AgentKind::Openbot => Some("OpenBot"),
             AgentKind::Hermes | AgentKind::Openclaw => None,
         }
     }
@@ -323,13 +329,20 @@ mod tests {
 
     #[test]
     fn kinds_and_platforms() {
-        for kind in [AgentKind::Dot, AgentKind::Grok, AgentKind::Duet] {
+        for kind in [
+            AgentKind::Dot,
+            AgentKind::Grok,
+            AgentKind::Duet,
+            AgentKind::Openbot,
+        ] {
             assert!(kind.is_oauth() && kind.platform().is_some());
         }
         for kind in [AgentKind::Hermes, AgentKind::Openclaw] {
             assert!(!kind.is_oauth() && kind.platform().is_none());
         }
         assert_eq!(AgentKind::Dot.platform(), Some("ChatGPT"));
+        assert_eq!(AgentKind::Openbot.platform(), Some("OpenBot"));
+        assert_eq!(AgentKind::parse("openbot"), Some(AgentKind::Openbot));
     }
 
     #[test]

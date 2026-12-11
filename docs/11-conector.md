@@ -557,6 +557,7 @@ What is not guaranteed is in [04](04-seguranca-conexao.md), section 6, items 31 
   Orders alone was tried on 01/12/2026, in real use, on one real Hermes and a real WhatsApp; both uses and the steps were tested only against fakes.
 - Since 01/12/2026 ([decision 0059](decisoes/0059-passos-nas-conversas-de-ordens.md), proposal; built, tested against fakes, not tried on a real Hermes) the channel protocol is at **version 6** and the connector build is **0.5.0**. Version 6 brings the message `step`. A connector of protocol 5 keeps taking orders, without steps; the admin reconnects that Hermes to have them.
 - Since 10/12/2026 the connector build is **0.5.1** (a patch: a change of `arauto-protocol` had shipped under 0.5.0); the channel protocol stays at version 6.
+- Since 10/12/2026 ([decision 0068](decisoes/0068-openbot-na-rede.md), proposal) the connector build is **0.5.2** (a patch: `arauto-protocol` gained the agent kind `openbot`); the channel protocol stays at version 6. A connector installed before still works; connected Hermes show as out of date in the panel until they reconnect (updating is reconnecting, below).
 - In the first version of the project, updating is **reconnecting**: new block, accesses kept. There
   is no update pushed by the hub.
 

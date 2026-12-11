@@ -50,6 +50,8 @@ const EXT: &str = "<svg class=\"ext\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"
 /// another platform.
 const CONNECTOR_KINDS: [AgentKind; 2] = [AgentKind::Hermes, AgentKind::Openclaw];
 const OAUTH_KINDS: [AgentKind; 3] = [AgentKind::Dot, AgentKind::Grok, AgentKind::Duet];
+/// The kinds that run on the computer of the person.
+const COMPUTER_KINDS: [AgentKind; 1] = [AgentKind::Openbot];
 
 const TITLE_FAULT: &str = k("The title has from 1 to 60 characters, in one line.");
 const SPECIALTY_FAULT: &str = k("The specialty has from 1 to 120 characters, in one line.");
@@ -85,6 +87,7 @@ const fn kind_hint(kind: AgentKind) -> &'static str {
         AgentKind::Duet => k(
             "Runs on Anthropic's cloud. You add this hub's address on Claude as a connector and approve the sign-in here. It reads its notes when it calls the hub: nothing wakes it yet.",
         ),
+        AgentKind::Openbot => k("AI agents on your computer"),
     }
 }
 
@@ -96,6 +99,7 @@ const fn kind_name(kind: AgentKind) -> &'static str {
         AgentKind::Dot => "Dot",
         AgentKind::Grok => "Grok Bot",
         AgentKind::Duet => "Claude Duet",
+        AgentKind::Openbot => "OpenBot",
     }
 }
 
@@ -227,6 +231,12 @@ pub(super) fn chooser_page(frame: &Frame, list: &HermesPage, oauth_available: bo
         for kind in OAUTH_KINDS {
             kind_option(html, kind, oauth_available);
         }
+        html.raw("</div><div class=\"kind-group\"><h4>")
+            .t(k("On your computer · with OAuth sign-in"))
+            .raw("</h4>");
+        for kind in COMPUTER_KINDS {
+            kind_option(html, kind, oauth_available);
+        }
         html.raw("</div></fieldset></div><div class=\"modal-foot\"><button class=\"button primary\" type=\"submit\">")
             .t(k("Continue"))
             .raw("</button><a class=\"button\" href=\"/\">")
@@ -304,6 +314,10 @@ pub(super) fn form_page(
             "/",
         );
         path(html, 0, platform);
+        if kind == AgentKind::Openbot {
+            openbot_form_body(html, &draft.name, fault);
+            return;
+        }
         html.raw("<div class=\"modal-body\"><div class=\"howto\"><p><b>")
             .t(k("How it works:"))
             .raw("</b></p><ol><li>")
@@ -372,6 +386,58 @@ pub(super) fn form_page(
         .t(k("Cancel"))
         .raw("</a></div></form>");
     })
+}
+
+/// The sentence the guide of OpenBot says about where to approve.
+const MUST: &str = k(
+    "Approve on the computer where OpenBot runs, not on your phone or another computer: the sign-in returns there.",
+);
+
+/// Step 1 of OpenBot: the name of the line only, with what the four steps are. The title and the
+/// specialty are not asked: OpenBot writes its own profile.
+fn openbot_form_body(html: &mut Html, name: &str, fault: Option<(&'static str, &str)>) {
+    let bad = fault.is_some();
+    html.raw("<div class=\"modal-body\"><div class=\"howto\"><p><b>")
+        .t(k("How it works:"))
+        .raw("</b></p><ol><li>")
+        .t(k(
+            "You name this line here, for example after the computer OpenBot runs on.",
+        ))
+        .raw("</li><li>")
+        .t(k("In OpenBot, you add this hub's address as an MCP server."))
+        .raw("</li><li>")
+        .t(k("OpenBot opens your browser on a page of this hub: you approve the sign-in there, with your passkey. It returns to 127.0.0.1, on the computer where OpenBot runs."))
+        .raw("</li><li>")
+        .t(k("Done. Then you set up note alerts and choose which OpenBot agent receives the notes."))
+        .raw("</li></ol></div>");
+    field(
+        html,
+        "ag-name",
+        k("Name of the line"),
+        "name",
+        name,
+        32,
+        bad,
+    );
+    html.raw("<p class=\"hint\">")
+        .t(k("Lowercase letters, digits, hyphen and underscore, up to 32 characters, starting with a letter or a digit. It does not change afterwards."))
+        .raw("</p>");
+    if let Some((sentence, _)) = fault {
+        html.raw("<p class=\"error\" role=\"alert\">")
+            .fill(sentence, &[("name", Arg::Text(name))])
+            .raw("</p>");
+    }
+    html.raw("<p class=\"must\">")
+        .t(MUST)
+        .raw(
+            "</p></div><div class=\"modal-foot\"><button class=\"button primary\" type=\"submit\">",
+        )
+        .t(k("Create the line"))
+        .raw("</button><a class=\"button\" href=\"/hermes/connect\">")
+        .t(k("Back"))
+        .raw("</a><span class=\"spacer\"></span><a class=\"button\" href=\"/\">")
+        .t(k("Cancel"))
+        .raw("</a></div></form>");
 }
 
 /// `GET /hermes/connect?kind=` of a kind of another platform.
@@ -454,12 +520,28 @@ pub(super) fn signin_page(frame: &Frame, list: &HermesPage, sign: &SignIn<'_>) -
             waiting_body(html, sign, platform);
         }
         html.raw("</div><div class=\"modal-foot\">");
-        if connected {
+        if connected && kind == AgentKind::Openbot {
+            html.raw("<a class=\"button primary\" href=\"/hermes/alerts?name=")
+                .text(&row.name)
+                .raw("\">")
+                .t(k("Set up note alerts"))
+                .raw("</a><a class=\"button\" href=\"/\">")
+                .t(k("Close"))
+                .raw("</a>");
+        } else if connected {
             html.raw("<a class=\"button primary\" href=\"/\">")
                 .t(k("Close"))
                 .raw("</a><a class=\"button\" href=\"/org\">")
                 .t(k("Open the org chart"))
                 .raw("</a>");
+        } else if kind == AgentKind::Openbot {
+            html.raw("<a class=\"button\" href=\"/\">")
+                .t(k("Close"))
+                .raw("</a><span>")
+                .t(k(
+                    "The line stays waiting for its sign-in. Continue from its row.",
+                ))
+                .raw("</span>");
         } else {
             html.raw("<a class=\"button\" href=\"/\">")
                 .t(k("Close"))
@@ -484,7 +566,9 @@ fn done_body(html: &mut Html, row: &HermesRow, platform: &str) {
         ("name", Arg::Text(&row.name)),
         ("platform", Arg::Text(platform)),
     ];
-    if row.agent.kind == AgentKind::Dot {
+    if row.agent.kind == AgentKind::Openbot {
+        html.t(k("Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes."));
+    } else if row.agent.kind == AgentKind::Dot {
         html.fill(
             k("On {platform}, ask {name} to subscribe to new notes: then a note wakes it. Place it in the org chart and create its links: without a link, no note reaches it."),
             &args,
@@ -537,7 +621,18 @@ fn waiting_body(html: &mut Html, sign: &SignIn<'_>, platform: &str) {
         .raw("</code><button class=\"button\" type=\"button\" data-copy=\"hub-mcp\">")
         .t(k("Copy"))
         .raw("</button></div><ol class=\"how\"><li>");
-    if kind == AgentKind::Duet {
+    if kind == AgentKind::Openbot {
+        html.t(k(
+            "In OpenBot, open Marketplace > Apps, add an MCP server with this address.",
+        ))
+        .raw("</li><li>")
+        .t(k(
+            "OpenBot opens your browser to sign in. Approve it on the page that opens.",
+        ))
+        .raw("</li></ol><p class=\"must\">")
+        .t(MUST)
+        .raw("</p>");
+    } else if kind == AgentKind::Duet {
         html.fill(
             k("On {platform}, add the connector with the button above, or a new custom connector with this address."),
             &args,
@@ -548,20 +643,27 @@ fn waiting_body(html: &mut Html, sign: &SignIn<'_>, platform: &str) {
             &args,
         );
     }
-    html.raw("</li><li>")
-        .t(k("Choose OAuth as the sign-in and start it."))
-        .raw("</li><li>")
-        .fill(
-            k("{platform} opens a page of this hub. There, choose {name} and approve."),
-            &args,
-        )
-        .raw("</li></ol><p class=\"hint\">")
+    if kind != AgentKind::Openbot {
+        html.raw("</li><li>")
+            .t(k("Choose OAuth as the sign-in and start it."))
+            .raw("</li><li>")
+            .fill(
+                k("{platform} opens a page of this hub. There, choose {name} and approve."),
+                &args,
+            )
+            .raw("</li></ol>");
+    }
+    html.raw("<p class=\"hint\">")
         .t(k(
             "The address is not a secret: without your approval it opens nothing.",
         ))
-        .raw("</p><ul class=\"steps\" role=\"status\"><li class=\"ok\">")
-        .fill(k("Line {name} created"), &args)
-        .raw("</li>");
+        .raw("</p><ul class=\"steps\" role=\"status\"><li class=\"ok\">");
+    if kind == AgentKind::Openbot {
+        html.t(k("Line created"));
+    } else {
+        html.fill(k("Line {name} created"), &args);
+    }
+    html.raw("</li>");
     if sign.opened {
         html.raw("<li class=\"ok\">")
             .fill(k("{platform} opened the sign-in page"), &args)
@@ -862,7 +964,13 @@ pub(super) fn ending_page(
             &format!("/hermes/actions?name={name}"),
         );
         html.raw("<div class=\"modal-body short\"><p id=\"guide-text\">");
+        let openbot = row.agent.kind == AgentKind::Openbot;
         match ending {
+            Ending::Revoke if openbot => html.t(k("OpenBot is refused on its next call and its note alerts stop. The line, its links and its notes stay; to come back, sign in again from its Actions.")),
+            Ending::Remove if openbot => html.fill(
+                k("{name} leaves the hub: its sign-in, its links, its note alerts, its list of agents and its profile are deleted, and OpenBot is refused on its next call."),
+                &args,
+            ),
             Ending::Revoke => html.fill(
                 k("{platform} is refused on its next call and its subscriptions to new notes are deleted. The line, its links and its notes stay; to come back, sign in again from its Actions."),
                 &args,
@@ -920,6 +1028,16 @@ pub(super) fn said(page: &HermesPage, _lang: Lang, query: Option<&str>) -> Optio
         "signed-out" => {
             let row = page.rows.iter().find(|row| row.name == name.as_str())?;
             let platform = row.agent.kind.platform()?;
+            if row.agent.kind == AgentKind::Openbot {
+                return Some(StatusLine {
+                    kind: StatusKind::Done(Tone::Ok),
+                    sentence: k(
+                        "Revoked the sign-in of {name}. OpenBot is refused on its next call and its note alerts stop.",
+                    ),
+                    texts: texts(None),
+                    codes: Vec::new(),
+                });
+            }
             Some(StatusLine {
                 kind: StatusKind::Done(Tone::Ok),
                 sentence: k(
@@ -1176,6 +1294,10 @@ async fn create(
         title: field("title"),
         specialty: field("specialty"),
     };
+    // OpenBot writes its own profile: its line is created with a name only.
+    let own = kind == AgentKind::Openbot;
+    let title = (!own).then_some(draft.title.as_str());
+    let specialty = (!own).then_some(draft.specialty.as_str());
     let shown = &draft;
     let again = |fault: (&'static str, &'static str)| async move {
         let frame = data::frame(hub, organization, lang).await?;
@@ -1190,13 +1312,7 @@ async fn create(
         Err(error) => return again((name_error(error), "name")).await,
     };
     match admin
-        .agent_add(
-            name.as_str(),
-            kind,
-            Some(&draft.title),
-            Some(&draft.specialty),
-            hub.now_ms(),
-        )
+        .agent_add(name.as_str(), kind, title, specialty, hub.now_ms())
         .await
     {
         Ok(_) => Ok(http::see_other_to(&format!(
@@ -1227,7 +1343,7 @@ mod tests {
                 "{page}"
             );
         }
-        for kind in ["dot", "grok", "duet"] {
+        for kind in ["dot", "grok", "duet", "openbot"] {
             assert!(
                 page.contains(&format!(
                     "<input type=\"radio\" name=\"kind\" value=\"{kind}\" required disabled>"
@@ -1235,7 +1351,7 @@ mod tests {
                 "{page}"
             );
         }
-        assert_eq!(page.matches("Not available yet").count(), 3, "{page}");
+        assert_eq!(page.matches("Not available yet").count(), 4, "{page}");
         let open = chooser_page(&Frame::default(), &HermesPage::default(), true);
         assert!(!open.contains(" disabled"), "{open}");
         assert!(!open.contains("Not available yet"));

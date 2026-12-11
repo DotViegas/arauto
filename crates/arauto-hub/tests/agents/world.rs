@@ -44,6 +44,8 @@ pub enum Kind {
     Grok,
     /// A Claude Duet.
     Duet,
+    /// An OpenBot.
+    Openbot,
 }
 
 impl Kind {
@@ -54,6 +56,7 @@ impl Kind {
             Kind::Dot => "dot",
             Kind::Grok => "grok",
             Kind::Duet => "duet",
+            Kind::Openbot => "openbot",
         }
     }
 }
@@ -148,6 +151,20 @@ impl World {
         self.decide_in_panel(handle, "refuse", None).await
     }
 
+    /// `GET path` of the panel, with the full admin session.
+    pub async fn panel_get(&self, path: &str) -> Response {
+        let mut headers = vec![("Host", PANEL_HOST)];
+        headers.push(("Cookie", self.cookie.as_str()));
+        http::get(
+            self.fixture.running().panel_addr().unwrap(),
+            path,
+            &headers,
+            PATIENCE,
+        )
+        .await
+        .unwrap()
+    }
+
     async fn decide_in_panel(&self, handle: &str, choice: &str, hermes: Option<&str>) -> Response {
         let mut body = format!(
             "request={}&choice={}",
@@ -196,7 +213,12 @@ impl World {
             organization,
             &admin,
             &HermesName::parse(hermes).unwrap(),
-            &[AgentKind::Dot, AgentKind::Grok, AgentKind::Duet],
+            &[
+                AgentKind::Dot,
+                AgentKind::Grok,
+                AgentKind::Duet,
+                AgentKind::Openbot,
+            ],
             NewGrant {
                 client_id: &client_id,
                 redirect_uri: REDIRECT,

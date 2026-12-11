@@ -22,6 +22,7 @@ pub(crate) mod clients;
 pub(crate) mod events;
 pub(crate) mod mcp;
 pub(crate) mod oauth;
+pub(crate) mod team;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -63,7 +64,7 @@ pub(crate) struct AgentsState {
 pub(crate) struct RequestsFull;
 
 /// What a request is made of before it has a handle. The redirect address has passed
-/// [`clients::redirect_ok`].
+/// [`clients::redirect_matches`] for its client.
 pub(crate) struct NewRequest {
     pub client_id: String,
     pub redirect_uri: String,
@@ -125,13 +126,11 @@ impl AgentsState {
         let mut bytes = [0u8; 32];
         getrandom::fill(&mut bytes).map_err(|_| RequestsFull)?;
         let handle = data_encoding::BASE64URL_NOPAD.encode(&bytes);
-        let (Some(origin), Some(host)) = (
-            clients::origin_of(&new.redirect_uri),
-            clients::host_of(&new.redirect_uri),
-        ) else {
+        let Some((host, origin)) = clients::redirect_parts(&new.client_id, &new.redirect_uri)
+        else {
             return Err(RequestsFull);
         };
-        let platform = clients::platform_of(&new.redirect_uri);
+        let platform = clients::platform_of_client(&new.client_id, &new.redirect_uri);
         let mut requests = self.requests();
         if requests.len() >= REQUESTS_MAX {
             requests.retain(|_, stored| now < stored.until);
@@ -185,12 +184,16 @@ impl AgentsState {
     }
 
     /// Whether a live request that waits for the admin is of the platform of `kind` (or of a
-    /// platform not known).
+    /// platform not known, which never signs in an OpenBot line).
     pub(crate) fn waiting_for(&self, kind: AgentKind, now: i64) -> bool {
         self.requests().values().any(|stored| {
             now < stored.until
                 && stored.view.outcome == RequestOutcome::Waiting
-                && stored.view.platform.kind().is_none_or(|own| own == kind)
+                && stored
+                    .view
+                    .platform
+                    .kind()
+                    .map_or(kind != AgentKind::Openbot, |own| own == kind)
         })
     }
 }
@@ -220,12 +223,14 @@ pub(crate) enum RequestOutcome {
     Refused,
 }
 
-/// The platform a client is of, from its redirect address.
+/// The platform a client is of: from its redirect address, or OpenBot from its exact client
+/// identifier ([`clients::OPENBOT_CLIENT_ID`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Platform {
     Chatgpt,
     Grok,
     Claude,
+    Openbot,
     Unknown,
 }
 
@@ -236,6 +241,7 @@ impl Platform {
             Platform::Chatgpt => Some(AgentKind::Dot),
             Platform::Grok => Some(AgentKind::Grok),
             Platform::Claude => Some(AgentKind::Duet),
+            Platform::Openbot => Some(AgentKind::Openbot),
             Platform::Unknown => None,
         }
     }
@@ -246,6 +252,7 @@ impl Platform {
             Platform::Chatgpt => "chatgpt",
             Platform::Grok => "grok",
             Platform::Claude => "claude",
+            Platform::Openbot => "openbot",
             Platform::Unknown => "unknown",
         }
     }
@@ -256,6 +263,7 @@ impl Platform {
             Platform::Chatgpt => Some("ChatGPT"),
             Platform::Grok => Some("Grok"),
             Platform::Claude => Some("Claude"),
+            Platform::Openbot => Some("OpenBot"),
             Platform::Unknown => None,
         }
     }
@@ -452,6 +460,9 @@ mod tests {
         assert_eq!(Platform::Chatgpt.kind(), Some(AgentKind::Dot));
         assert_eq!(Platform::Grok.kind(), Some(AgentKind::Grok));
         assert_eq!(Platform::Claude.kind(), Some(AgentKind::Duet));
+        assert_eq!(Platform::Openbot.kind(), Some(AgentKind::Openbot));
+        assert_eq!(Platform::Openbot.word(), "openbot");
+        assert_eq!(Platform::Openbot.shown(), Some("OpenBot"));
         assert_eq!(Platform::Unknown.kind(), None);
         assert_eq!(Platform::Unknown.word(), "unknown");
         assert_eq!(Platform::Claude.shown(), Some("Claude"));
@@ -461,6 +472,7 @@ mod tests {
             Platform::Chatgpt,
             Platform::Grok,
             Platform::Claude,
+            Platform::Openbot,
             Platform::Unknown,
         ] {
             assert!(

@@ -542,9 +542,9 @@ kind of line.
   of an admin. Opening the address is a deploy, only with the maintainer's yes.
 - **The event callback goes through the hub's single HTTPS client** (C12): `https://` only, public
   IP addresses only, connecting to the address it checked, with redirects refused for this use. The
-  signing secret of a subscription is born at the platform, arrives from machine to machine, is
-  sealed with the organization key (it must be read back to sign), and is never shown, logged,
-  audited or returned (decision 0063).
+  signing secret of a subscription is born at the platform, arrives from machine to machine (except
+  for the note alert of an OpenBot agent, C15), is sealed with the organization key (it must be read
+  back to sign), and is never shown, logged, audited or returned (decision 0063).
 - **Clients' data can go to the platform.** The product does not limit which Hermes such an agent
   is linked to: an admin may link it to a Hermes that serves clients, and it may serve clients
   itself. On such a link, a client's data, personal data included, can reach the platform in a note,
@@ -599,6 +599,41 @@ written, with "OpenClaw" where they say "Hermes", except for what follows.
 
 What is not guaranteed is in section 6, items 31 and 32.
 
+### C15. OpenBot agents (10/12/2026, decision 0068, proposal)
+
+**Proposal, not built, not tried with a real OpenBot.** OpenBot is a desktop program that runs
+many AI agents on its person's computer. It joins as an agent of another platform: from there C13
+applies as written, with "OpenBot" where it says "platform", except for what follows.
+
+- **The sign-in returns to this computer.** OpenBot is known only by its Client ID Metadata
+  Document, at the fixed address `https://openbot.run/oauth/mcp-client.json`. Only for that
+  client, the hub accepts a return address `http://127.0.0.1:<port>/<path>`, with a path of the
+  document and any port, because OpenBot takes another port when its own is busy (RFC 8252,
+  section 7.3). `localhost`, `[::1]`, other hosts and the program's own scheme are refused, and
+  dynamic registration stays `https://` only. The approval page says that the sign-in returns to
+  this computer, and the admin approves on the computer where OpenBot runs.
+- **The note alert is set in the panel.** OpenBot does not subscribe to events. On an OpenBot
+  line with an active authorization, the admin gives the address of an OpenBot routine, accepted
+  only in the form `https://signal.openbot.run/v1/webhooks/<id>`, and its signing secret. The
+  alert has no challenge and no deadline: it lasts until the admin turns it off or the line is
+  revoked or removed. It goes through the hub's single HTTPS client (C12) and is signed as in C13.
+  It is still a pointer: a fixed event type, the identifiers of the note and the identifier of the
+  chosen agent, never the text.
+- **The signing secret is pasted once by the admin.** It is born in OpenBot, which shows it once
+  when the person regenerates it. The admin pastes it into a write-only field of the panel. From
+  then on it follows C13: sealed with the organization key in the same request, never shown again,
+  logged, audited or returned, replaceable but never readable. A refused signature or a deleted
+  routine stops the alert, and the panel says why.
+- **The list of agents is hostile text.** An OpenBot agent sends the list of OpenBot's agents
+  (identifier, name, title, description) through a tool of the hub, in a strict format with fixed
+  limits. The hub keeps it for the panel, where it is always escaped, and gives it to no other
+  agent. The admin chooses in the panel which agent receives the notes; by default, the agent that
+  sent the list. The hub only puts that identifier in the alert; OpenBot wakes the agent.
+- **Asking for the list again** is one signed call from the hub to the routine, with a fixed event
+  type and no text, outside the delivery queue.
+
+What is not guaranteed is in section 6, items 33 to 35.
+
 ## 4. What each side keeps
 
 **In the hub**
@@ -615,10 +650,12 @@ What is not guaranteed is in section 6, items 31 and 32.
 | Webhook verify value | Drawn by the hub when the admin asks for one in the guide's webhook step. Shown once, in that step, for the admin to paste into the platform's webhook screen. Kept only as a digest, valid for 15 minutes and spent by the first correct check. |
 | OAuth credentials of an agent of another platform (proposal, 07/12/2026) | Only the SHA-256 digest of the access credential and of the refresh credential, with the family, the deadline and the state. Never read back to anyone. |
 | Signing secret of an event subscription (proposal, 07/12/2026) | Encrypted with the organization key, because it must be read back to sign each delivery. Never read back to a person, shown, logged, audited or returned. Deleted when the subscription is cancelled, expires or the line is revoked. |
+| Signing secret of the note alert of an OpenBot agent (proposal, 10/12/2026) | Pasted once by the admin into a write-only field and encrypted with the organization key in the same request, because it must be read back to sign each alert. Never read back to a person, shown, logged, audited or returned. Deleted when the alert is turned off or the line is revoked or removed. |
+| List of the agents of an OpenBot agent (proposal, 10/12/2026) | The identifier, name, title and description of each agent, as OpenBot sent them, for the panel only. Replaced by each new list and deleted with the line. |
 | Message archive | Encrypted with the organization key. |
 | Outside the database | The master key and the audit mark. |
 
-*Approved word for word by the maintainer on 07/12/2026.* The two rows of 07/12/2026 are proposals (decisions 0062 and 0063).
+*Approved word for word by the maintainer on 07/12/2026.* The two rows of 07/12/2026 are proposals (decisions 0062 and 0063). The two rows of 10/12/2026 are proposals (decision 0068).
 
 **In Hermes**, in the folder `~/.arauto`, which only the owner reads: for each device, the identity
 and the most recent credential the connector received, and data with no secret. The complete list is
@@ -819,6 +856,24 @@ of the design: they only become a guarantee after the tests of Phase 1 and Phase
     OpenClaw agent gets no steps of an order run. Once keys of sessions are used, a compromised hub
     can point a run at the history of another contact of the same agent, as in C8 (decision 0067,
     proposal).
+33. **Another program on the same computer can sign in as OpenBot.** A desktop program cannot
+    keep a secret, so OpenBot's client identifier is public, and the return to `127.0.0.1` goes to
+    whatever listens on that port of the computer where the browser runs (RFC 8252, section 8.6).
+    A program of that computer that starts a sign-in with OpenBot's identifier, or takes the port
+    first, receives the authorization if the admin approves it. The page shows the name and the
+    logo of OpenBot's document and cannot tell the two apart: the only defense is that the admin
+    approves only a sign-in they just started in OpenBot (decision 0068, proposal).
+34. **The signing secret of the alert went through a person.** While it is copied from OpenBot and
+    pasted, it passes through the admin's clipboard and browser, outside what Arauto can protect,
+    as in item 23. Whoever holds it, or holds the hub and the master key, can send the routine an
+    alert as the hub, and the routine runs with the tools of its agent; it stops only when the
+    secret is replaced in OpenBot and in the panel. The alert reaches the computer through
+    OpenBot's own relay (`signal.openbot.run`), outside Arauto: when the computer is off, the
+    alert is retried for one day and the note stays in the thread.
+35. **The list of agents is what OpenBot's agent declares.** The hub does not check that the
+    agents exist or that names and descriptions are true: a misled agent can send a false list,
+    and a name can try to instruct whoever reads it. Whether the chosen agent is woken depends on
+    OpenBot, because the hub only puts its identifier in the alert (decision 0068, proposal).
 
 ## 7. To be proven before implementing
 
@@ -832,6 +887,10 @@ check that the gateway listens only on loopback, the wait for the end of a run w
 `Idempotency-Key`, and whether the key of a contact's session, with `hooks.allowRequestSessionKey`
 on, keeps each contact's conversation apart. They are proven with a fake OpenClaw in the tests and
 with a real one on a test machine, never in production.
+For an OpenBot agent (C15): the sign-in on a port other than 28417, the delivery of a signed alert
+through `signal.openbot.run` with the computer on and off, the refusal of a wrong secret and of a
+deleted routine, and whether the chosen agent is woken. They are proven with a fake OpenBot in the
+tests and with a real one only with the maintainer's yes.
 
 Not yet written, and deliverables of Phase 1: the format of the channel's messages, the check of
 rule 3, the exact content of the seal, the exact function of the verification code and the handling

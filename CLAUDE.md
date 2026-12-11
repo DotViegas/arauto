@@ -73,7 +73,8 @@ They hold for all code and every document.
    and each start of the hub replaces it. Until then the hub writes it again in the output of its
    start, from the memory of the process alone, and the database keeps only its digest. Second: a
    long-lived secret that is born at a third-party platform, not in Arauto (the access key and the
-   app secret of an official WhatsApp engine), is pasted once by the admin into a write-only field of
+   app secret of an official WhatsApp engine, and the signing secret of an OpenBot routine), is pasted
+   once by the admin into a write-only field of
    the panel or into the command of the server that reads it from standard input. From that moment it
    follows the principle: sealed in the same request, never shown again, never in a log, audit,
    page or tool response, replaceable but never readable. The two-step PIN of a number on that engine

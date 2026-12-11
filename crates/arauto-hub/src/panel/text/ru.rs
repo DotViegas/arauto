@@ -3826,4 +3826,208 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "That agent is no longer waiting for a sign-in.",
         "Этот агент больше не ждёт входа.",
     ),
+    ("Set up note alerts", "Настроить оповещения о заметках"),
+    ("Note alerts: off", "Оповещения о заметках: выключены"),
+    ("Notes go to: {agent}", "Заметки получает: {agent}"),
+    ("Note alerts", "Оповещения о заметках"),
+    ("Choose again", "Выбрать снова"),
+    (
+        "Note alerts are not set up: a note waits in the thread until OpenBot calls the hub.",
+        "Оповещения о заметках не настроены: заметка ждёт в переписке, пока OpenBot не обратится к хабу.",
+    ),
+    (
+        "{lost}, the agent you chose, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list.",
+        "{lost}, выбранного вами агента, нет в последнем списке OpenBot. Теперь заметки получает {sender}, агент, приславший список.",
+    ),
+    (
+        "The OpenBot routine was deleted. Deliveries stopped. Paste the address of a routine that exists.",
+        "Рутина OpenBot удалена. Доставка остановлена. Вставьте адрес существующей рутины.",
+    ),
+    (
+        "OpenBot refused the signature. Deliveries stopped. Replace the secret.",
+        "OpenBot отклонил подпись. Доставка остановлена. Замените секрет.",
+    ),
+    ("Note alerts stopped", "Оповещения о заметках остановлены"),
+    ("Not set up", "Не настроены"),
+    ("Off", "Выключены"),
+    ("Stopped", "Остановлены"),
+    ("On", "Включены"),
+    ("No list yet", "Списка пока нет"),
+    (
+        "Where Arauto sends a message to an OpenBot routine when a note arrives, and its signing key.",
+        "Куда Arauto отправляет сообщение рутине OpenBot, когда приходит заметка, и её ключ подписи.",
+    ),
+    ("Who receives the notes", "Кто получает заметки"),
+    (
+        "The OpenBot agent that gets the notes, chosen from the list OpenBot sent.",
+        "Агент OpenBot, который получает заметки, выбранный из списка, присланного OpenBot.",
+    ),
+    (
+        "What OpenBot wrote about itself for the directory. You can read it and delete it.",
+        "Что OpenBot написал о себе для справочника. Вы можете прочитать это и удалить.",
+    ),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. Asks for the name.",
+        "OpenBot получит отказ при следующем обращении, а его оповещения о заметках прекратятся. Спросит имя.",
+    ),
+    (
+        "Takes this line out of the hub with its links, note alerts and list of agents. Asks for the name.",
+        "Убирает эту линию из хаба вместе со связями, оповещениями о заметках и списком агентов. Спросит имя.",
+    ),
+    (
+        "AI agents on your computer",
+        "ИИ-агенты на вашем компьютере",
+    ),
+    (
+        "On your computer · with OAuth sign-in",
+        "На вашем компьютере · со входом через OAuth",
+    ),
+    (
+        "Approve on the computer where OpenBot runs, not on your phone or another computer: the sign-in returns there.",
+        "Подтверждайте на компьютере, где работает OpenBot, а не на телефоне или другом компьютере: вход возвращается туда.",
+    ),
+    (
+        "You name this line here, for example after the computer OpenBot runs on.",
+        "Здесь вы называете эту линию, например по имени компьютера, на котором работает OpenBot.",
+    ),
+    (
+        "In OpenBot, you add this hub's address as an MCP server.",
+        "В OpenBot вы добавляете адрес этого хаба как MCP-сервер.",
+    ),
+    (
+        "OpenBot opens your browser on a page of this hub: you approve the sign-in there, with your passkey. It returns to 127.0.0.1, on the computer where OpenBot runs.",
+        "OpenBot открывает в браузере страницу этого хаба: там вы подтверждаете вход с помощью passkey. Вход возвращается на 127.0.0.1, на компьютере, где работает OpenBot.",
+    ),
+    (
+        "Done. Then you set up note alerts and choose which OpenBot agent receives the notes.",
+        "Готово. Затем вы настраиваете оповещения о заметках и выбираете, какой агент OpenBot получает заметки.",
+    ),
+    ("Name of the line", "Название линии"),
+    (
+        "The line stays waiting for its sign-in. Continue from its row.",
+        "Линия остаётся в ожидании входа. Продолжите из её строки.",
+    ),
+    (
+        "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",
+        "Далее настройте оповещения о заметках, чтобы новая заметка доходила до OpenBot. После входа OpenBot присылает список своих агентов: там вы выбираете, кто получает заметки.",
+    ),
+    (
+        "In OpenBot, open Marketplace > Apps, add an MCP server with this address.",
+        "В OpenBot откройте Marketplace › Apps и добавьте MCP-сервер с этим адресом.",
+    ),
+    (
+        "OpenBot opens your browser to sign in. Approve it on the page that opens.",
+        "OpenBot открывает браузер для входа. Подтвердите вход на открывшейся странице.",
+    ),
+    ("Line created", "Линия создана"),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "OpenBot получит отказ при следующем обращении, а его оповещения о заметках прекратятся. Линия, её связи и заметки сохранятся; чтобы вернуться, войдите снова через её действия.",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its note alerts, its list of agents and its profile are deleted, and OpenBot is refused on its next call.",
+        "{name} покидает хаб: его вход, связи, оповещения о заметках, список агентов и профиль удаляются, а OpenBot получит отказ при следующем обращении.",
+    ),
+    (
+        "Revoked the sign-in of {name}. OpenBot is refused on its next call and its note alerts stop.",
+        "Вход {name} отозван. OpenBot получит отказ при следующем обращении, а его оповещения о заметках прекратятся.",
+    ),
+    ("(this computer)", "(этот компьютер)"),
+    (
+        "Approve only if you just started this sign-in in OpenBot on this computer.",
+        "Подтверждайте, только если вы только что начали этот вход в OpenBot на этом компьютере.",
+    ),
+    (
+        "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
+        "Этот адрес не принадлежит рутине OpenBot. Скопируйте его из рутины в OpenBot.",
+    ),
+    (
+        "This is not the signing secret of an OpenBot routine. Copy it again from the routine in OpenBot.",
+        "Это не секрет подписи рутины OpenBot. Скопируйте его ещё раз из рутины в OpenBot.",
+    ),
+    (
+        "OpenBot is not signed in. Finish its sign-in first.",
+        "OpenBot не выполнил вход. Сначала завершите его вход.",
+    ),
+    (
+        "This line already holds the most note alerts it can.",
+        "У этой линии уже максимально возможное число оповещений о заметках.",
+    ),
+    (
+        "OpenBot says this routine does not exist.",
+        "OpenBot сообщает, что такой рутины нет.",
+    ),
+    (
+        "OpenBot is closed or busy on that computer. Open it and try again.",
+        "OpenBot закрыт или занят на том компьютере. Откройте его и повторите попытку.",
+    ),
+    (
+        "OpenBot did not answer. Try again.",
+        "OpenBot не ответил. Повторите попытку.",
+    ),
+    (
+        "Asked OpenBot. The list changes when it answers.",
+        "Запрос отправлен OpenBot. Список изменится, когда он ответит.",
+    ),
+    (
+        "That agent is not in the list any more. Choose one of the agents below.",
+        "Этого агента больше нет в списке. Выберите одного из агентов ниже.",
+    ),
+    ("Note alerts · {name}", "Оповещения о заметках · {name}"),
+    (
+        "When a note arrives, Arauto sends a signed message to a routine in OpenBot.",
+        "Когда приходит заметка, Arauto отправляет подписанное сообщение рутине в OpenBot.",
+    ),
+    ("Webhook address of the routine", "Адрес вебхука рутины"),
+    (
+        "Only addresses that start with https://signal.openbot.run/v1/webhooks/ are accepted.",
+        "Принимаются только адреса, начинающиеся с https://signal.openbot.run/v1/webhooks/.",
+    ),
+    (
+        "Secret saved · never shown",
+        "Секрет сохранён · никогда не показывается",
+    ),
+    ("Turn off note alerts", "Выключить оповещения о заметках"),
+    (
+        "Signing secret of the OpenBot routine",
+        "Секрет подписи рутины OpenBot",
+    ),
+    (
+        "In OpenBot, open the routine, regenerate its signing secret, copy it and paste it here. Arauto never shows it again.",
+        "В OpenBot откройте рутину, заново создайте её секрет подписи, скопируйте и вставьте сюда. Arauto больше никогда его не покажет.",
+    ),
+    ("Turn off note alerts?", "Выключить оповещения о заметках?"),
+    (
+        "Arauto stops sending the note message to the OpenBot routine. The address and the key are deleted. Notes wait in the thread until OpenBot calls the hub.",
+        "Arauto перестаёт отправлять сообщение о заметке рутине OpenBot. Адрес и ключ удаляются. Заметки ждут в переписке, пока OpenBot не обратится к хабу.",
+    ),
+    ("Turn off", "Выключить"),
+    (
+        "Who receives the notes · {name}",
+        "Кто получает заметки · {name}",
+    ),
+    (
+        "{lost}, the agent you chose before, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list. Choose another below if you prefer.",
+        "{lost}, выбранного ранее агента, нет в последнем списке OpenBot. Теперь заметки получает {sender}, агент, приславший список. Выберите другого ниже, если хотите.",
+    ),
+    (
+        "OpenBot sends its list after signing in.",
+        "OpenBot присылает свой список после входа.",
+    ),
+    (
+        "Set up note alerts to be able to ask it for the list.",
+        "Настройте оповещения о заметках, чтобы можно было запросить у него список.",
+    ),
+    ("List received {time}", "Список получен {time}"),
+    (
+        "Ask OpenBot for the list again",
+        "Запросить список у OpenBot снова",
+    ),
+    ("Search agents", "Поиск агентов"),
+    ("Agent that receives the notes", "Агент, получающий заметки"),
+    ("No agent matches", "Нет подходящих агентов"),
+    (
+        "Sent this list · default",
+        "Прислал этот список · по умолчанию",
+    ),
 ];

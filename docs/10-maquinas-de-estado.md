@@ -16,6 +16,8 @@ NOTICE      pending -> sent -> confirmed
   (10/12/2026) SIGN-IN REQUEST  held -> approved | refused | expired            (in memory, section 12)
   (10/12/2026) GRANT   coded -> active -> ended                              (platform agents, section 12)
   (10/12/2026) EVENT NOTICE  pending -> leased -> done | expired          (platform agents, section 13)
+  (10/12/2026) NOTE ALERT (OpenBot)  not set -> on -> stopped | off          (section 14)
+  (10/12/2026) ORCHESTRATOR (OpenBot)  sender -> chosen -> lost -> sender    (section 14)
 SETUP STEP  pending -> observed_ok | observed_failed | ticked      (official engine)
 SILENCE     not silent -> silent -> ended                            (connector, approved replies mode)
 ```
@@ -360,3 +362,32 @@ An ended grant ends its credentials (`revoked`) and its event subscriptions at o
 | pending, leased | **discarded** | The link or the line left, or the agent read the thread and nothing from that sender is left unread. When only the grant ends, the notice is kept: it goes to a new sign-in of the same line, or expires at 24 hours. |
 
 A subscription (`event_subscription`) lives from 1 second up to 7 days (default 24 hours); a new `events/subscribe` of the same address renews it. It is deleted when the grant ends, at its end of life, on `events/unsubscribe` or on a 410. At most 4 per line.
+
+## 14. OpenBot: the note alert and the orchestrator (10/12/2026)
+
+**Proposal, built, tested against fakes, not tried with a real OpenBot** ([decision 0068](decisoes/0068-openbot-na-rede.md)). The line of an OpenBot agent follows section 12 for its sign-in. Two things are added, both kept per line.
+
+**The note alert** (an `event_subscription` with origin `panel`, at most one per line). It has no challenge and no end of life, so the states of section 13 about the lifetime of a subscription do not apply to it; the notice of section 13 is done for it as for any other subscription.
+
+| From | To | Who triggers it |
+|---|---|---|
+| (nothing) | **not set** | The line exists. Until the admin sets the alert, a note waits. |
+| not set, off, stopped, on | **on** | The admin sets the address of the routine and the signing secret in the panel (the sign-in must be active: setting holds the active sign-in, so a revocation at the same moment either waits and then deletes the alert, or came first and the set is refused as not signed in). Setting it over an alert that is on replaces it. A security event (`note_alert.set`). |
+| on | **on** | A 2xx answer, or a 503, a timeout or any other answer: the notice is done or comes back with the wait of section 13. The alert stays on. |
+| on | **stopped** (`deleted`) | The routine answered 404 or 410. Written as `note_alert.stopped` by the system. |
+| on | **stopped** (`refused`) | The routine answered 401: the signature was refused. Written as `note_alert.stopped`. |
+| on, stopped | **off** | The admin turns it off. The address and the secret are deleted and the line remembers that it was turned off. A security event (`note_alert.off`). |
+| on, stopped, off | **removed** | The sign-in ends for any reason except being replaced by a newly approved sign-in (revoked by the admin or by the platform at `/oauth/revoke`, code refused, reused or expired, refresh credential reused or expired), or the line is removed, even with no live sign-in: the alert is deleted with its secret, and `event.unsubscribed` records the reason (`revoked`, `removed`, `code_expired`, `refresh_expired`, ...). |
+
+A stopped alert is never posted to and does not count for a notice: with no other live subscription, the notice waits in the thread (and expires at 24 hours). It is only set in motion again by the admin, who sets it again.
+
+**The orchestrator** (the OpenBot agent that receives the notes, `data.to`).
+
+| From | To | Who triggers it |
+|---|---|---|
+| (nothing) | **default: the sender** | An agent of OpenBot sends a list (`arauto_set_team`). The notes go to the agent that sent it. There is no orchestrator before the first list. |
+| default, chosen | **chosen** | The admin chooses an agent of the list with the radio in the panel (`agent_team.orchestrator_chosen`). |
+| chosen | **lost** | A new list no longer holds the chosen agent. The notes go back to the sender at once; the choice is cleared and its name is kept so that the panel shows an amber notice. A new list that still holds the agent keeps the choice. |
+| lost | **lost** | A new list arrives and the admin has not chosen yet: the notes keep going to the sender and the notice stays. |
+| lost | **chosen** | The admin chooses an agent of the list, the sender included; the notice goes away. |
+| any | (deleted) | The line is removed: the list and the choice go with it. A new list always replaces the old one whole. |

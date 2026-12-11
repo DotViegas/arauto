@@ -159,6 +159,10 @@ pub enum ReceiverMode {
     TooLarge,
     /// 500.
     ServerError,
+    /// 404: the routine of OpenBot was deleted.
+    NotFound,
+    /// 503: OpenBot is closed or busy on its computer.
+    Unavailable,
     /// 200, but the challenge answer holds another value.
     WrongChallenge,
     /// No answer before the deadline: the hub sees `Refused::Timeout`, as its own deadline
@@ -377,6 +381,8 @@ impl WebhookReceiver {
             (ReceiverMode::Gone, _) => reply(410, Vec::new()),
             (ReceiverMode::TooLarge, _) => reply(413, Vec::new()),
             (ReceiverMode::ServerError, _) => reply(500, Vec::new()),
+            (ReceiverMode::NotFound, _) => reply(404, Vec::new()),
+            (ReceiverMode::Unavailable, _) => reply(503, Vec::new()),
             (_, Some(challenge)) => {
                 state.challenges.push(received);
                 let echoed = if mode == ReceiverMode::WrongChallenge {
@@ -794,6 +800,8 @@ mod tests {
             (ReceiverMode::Gone, 410),
             (ReceiverMode::TooLarge, 413),
             (ReceiverMode::ServerError, 500),
+            (ReceiverMode::NotFound, 404),
+            (ReceiverMode::Unavailable, 503),
         ] {
             receiver.set_mode(mode);
             let headers = signed_by(&key, "evt_01", "1800000000", event);

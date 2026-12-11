@@ -353,6 +353,8 @@ pub async fn remove(
         now,
     )
     .await?;
+    // The list of the agents of an OpenBot line goes with it.
+    super::openbot::forget_team_in(&mut write, organization, locked.hermes.id).await?;
     // Its accesses to numbers end with it.
     super::access::end_all(
         &mut write,

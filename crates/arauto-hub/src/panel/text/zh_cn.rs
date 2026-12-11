@@ -3595,4 +3595,193 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "That agent is no longer waiting for a sign-in.",
         "该代理已不再等待登录。",
     ),
+    ("Set up note alerts", "设置笔记提醒"),
+    ("Note alerts: off", "笔记提醒:已关闭"),
+    ("Notes go to: {agent}", "笔记发送给:{agent}"),
+    ("Note alerts", "笔记提醒"),
+    ("Choose again", "重新选择"),
+    (
+        "Note alerts are not set up: a note waits in the thread until OpenBot calls the hub.",
+        "尚未设置笔记提醒:笔记会留在对话中,直到 OpenBot 调用中心。",
+    ),
+    (
+        "{lost}, the agent you chose, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list.",
+        "您选择的智能体 {lost} 不在 OpenBot 的最新列表中。笔记现在发送给发送该列表的智能体 {sender}。",
+    ),
+    (
+        "The OpenBot routine was deleted. Deliveries stopped. Paste the address of a routine that exists.",
+        "OpenBot 例程已被删除,投递已停止。请粘贴一个存在的例程的地址。",
+    ),
+    (
+        "OpenBot refused the signature. Deliveries stopped. Replace the secret.",
+        "OpenBot 拒绝了签名,投递已停止。请更换密钥。",
+    ),
+    ("Note alerts stopped", "笔记提醒已停止"),
+    ("Not set up", "未设置"),
+    ("Off", "已关闭"),
+    ("Stopped", "已停止"),
+    ("On", "已开启"),
+    ("No list yet", "暂无列表"),
+    (
+        "Where Arauto sends a message to an OpenBot routine when a note arrives, and its signing key.",
+        "有笔记到达时,Arauto 向 OpenBot 例程发送消息的位置,以及它的签名密钥。",
+    ),
+    ("Who receives the notes", "谁接收笔记"),
+    (
+        "The OpenBot agent that gets the notes, chosen from the list OpenBot sent.",
+        "接收笔记的 OpenBot 智能体,从 OpenBot 发来的列表中选择。",
+    ),
+    (
+        "What OpenBot wrote about itself for the directory. You can read it and delete it.",
+        "OpenBot 为目录写的自我介绍。您可以查看并删除它。",
+    ),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. Asks for the name.",
+        "OpenBot 下次调用时会被拒绝,其笔记提醒也会停止。需要输入名称确认。",
+    ),
+    (
+        "Takes this line out of the hub with its links, note alerts and list of agents. Asks for the name.",
+        "将此线路连同其链接、笔记提醒和智能体列表从中心移除。需要输入名称确认。",
+    ),
+    ("AI agents on your computer", "您电脑上的 AI 智能体"),
+    (
+        "On your computer · with OAuth sign-in",
+        "在您的电脑上 · 使用 OAuth 登录",
+    ),
+    (
+        "Approve on the computer where OpenBot runs, not on your phone or another computer: the sign-in returns there.",
+        "请在运行 OpenBot 的电脑上批准,不要在手机或其他电脑上操作:登录会返回到那里。",
+    ),
+    (
+        "You name this line here, for example after the computer OpenBot runs on.",
+        "在这里为此线路命名,例如用运行 OpenBot 的电脑的名字。",
+    ),
+    (
+        "In OpenBot, you add this hub's address as an MCP server.",
+        "在 OpenBot 中,将此中心的地址添加为 MCP 服务器。",
+    ),
+    (
+        "OpenBot opens your browser on a page of this hub: you approve the sign-in there, with your passkey. It returns to 127.0.0.1, on the computer where OpenBot runs.",
+        "OpenBot 会在浏览器中打开此中心的一个页面:您在那里用通行密钥批准登录。登录会返回到运行 OpenBot 的电脑上的 127.0.0.1。",
+    ),
+    (
+        "Done. Then you set up note alerts and choose which OpenBot agent receives the notes.",
+        "完成。之后您设置笔记提醒,并选择由哪个 OpenBot 智能体接收笔记。",
+    ),
+    ("Name of the line", "线路名称"),
+    (
+        "The line stays waiting for its sign-in. Continue from its row.",
+        "该线路仍在等待登录。请从它所在的行继续。",
+    ),
+    (
+        "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",
+        "接下来设置笔记提醒,让新笔记能到达 OpenBot。登录后 OpenBot 会发来其智能体列表:您在那里选择由哪一个接收笔记。",
+    ),
+    (
+        "In OpenBot, open Marketplace > Apps, add an MCP server with this address.",
+        "在 OpenBot 中打开 Marketplace › Apps,用此地址添加一个 MCP 服务器。",
+    ),
+    (
+        "OpenBot opens your browser to sign in. Approve it on the page that opens.",
+        "OpenBot 会打开浏览器进行登录。请在打开的页面上批准。",
+    ),
+    ("Line created", "线路已创建"),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "OpenBot 下次调用时会被拒绝,其笔记提醒也会停止。线路、链接和笔记会保留;要恢复,请在其操作中重新登录。",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its note alerts, its list of agents and its profile are deleted, and OpenBot is refused on its next call.",
+        "{name} 将离开中心:其登录、链接、笔记提醒、智能体列表和个人资料都会被删除,OpenBot 下次调用时会被拒绝。",
+    ),
+    (
+        "Revoked the sign-in of {name}. OpenBot is refused on its next call and its note alerts stop.",
+        "已撤销 {name} 的登录。OpenBot 下次调用时会被拒绝,其笔记提醒也会停止。",
+    ),
+    ("(this computer)", "(这台电脑)"),
+    (
+        "Approve only if you just started this sign-in in OpenBot on this computer.",
+        "只有当您刚刚在这台电脑上的 OpenBot 中发起了此次登录时才批准。",
+    ),
+    (
+        "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
+        "此地址不是 OpenBot 例程的地址。请从 OpenBot 中的例程复制。",
+    ),
+    (
+        "This is not the signing secret of an OpenBot routine. Copy it again from the routine in OpenBot.",
+        "这不是 OpenBot 例程的签名密钥。请从 OpenBot 中的例程重新复制。",
+    ),
+    (
+        "OpenBot is not signed in. Finish its sign-in first.",
+        "OpenBot 尚未登录。请先完成其登录。",
+    ),
+    (
+        "This line already holds the most note alerts it can.",
+        "此线路已达到可设置的笔记提醒上限。",
+    ),
+    (
+        "OpenBot says this routine does not exist.",
+        "OpenBot 表示此例程不存在。",
+    ),
+    (
+        "OpenBot is closed or busy on that computer. Open it and try again.",
+        "OpenBot 在那台电脑上已关闭或正忙。请打开它后重试。",
+    ),
+    (
+        "OpenBot did not answer. Try again.",
+        "OpenBot 没有响应。请重试。",
+    ),
+    (
+        "Asked OpenBot. The list changes when it answers.",
+        "已向 OpenBot 发出请求。它回复后列表会更新。",
+    ),
+    (
+        "That agent is not in the list any more. Choose one of the agents below.",
+        "该智能体已不在列表中。请从下方选择一个智能体。",
+    ),
+    ("Note alerts · {name}", "笔记提醒 · {name}"),
+    (
+        "When a note arrives, Arauto sends a signed message to a routine in OpenBot.",
+        "有笔记到达时,Arauto 会向 OpenBot 中的一个例程发送签名消息。",
+    ),
+    ("Webhook address of the routine", "例程的 Webhook 地址"),
+    (
+        "Only addresses that start with https://signal.openbot.run/v1/webhooks/ are accepted.",
+        "仅接受以 https://signal.openbot.run/v1/webhooks/ 开头的地址。",
+    ),
+    ("Secret saved · never shown", "密钥已保存 · 不会显示"),
+    ("Turn off note alerts", "关闭笔记提醒"),
+    (
+        "Signing secret of the OpenBot routine",
+        "OpenBot 例程的签名密钥",
+    ),
+    (
+        "In OpenBot, open the routine, regenerate its signing secret, copy it and paste it here. Arauto never shows it again.",
+        "在 OpenBot 中打开该例程,重新生成其签名密钥,复制后粘贴到这里。Arauto 不会再次显示它。",
+    ),
+    ("Turn off note alerts?", "关闭笔记提醒?"),
+    (
+        "Arauto stops sending the note message to the OpenBot routine. The address and the key are deleted. Notes wait in the thread until OpenBot calls the hub.",
+        "Arauto 将不再向 OpenBot 例程发送笔记消息。地址和密钥会被删除。笔记会留在对话中,直到 OpenBot 调用中心。",
+    ),
+    ("Turn off", "关闭"),
+    ("Who receives the notes · {name}", "谁接收笔记 · {name}"),
+    (
+        "{lost}, the agent you chose before, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list. Choose another below if you prefer.",
+        "您之前选择的智能体 {lost} 不在 OpenBot 的最新列表中。笔记现在发送给发送该列表的智能体 {sender}。如有需要,请在下方另选一个。",
+    ),
+    (
+        "OpenBot sends its list after signing in.",
+        "OpenBot 会在登录后发送其列表。",
+    ),
+    (
+        "Set up note alerts to be able to ask it for the list.",
+        "请先设置笔记提醒,才能向它请求列表。",
+    ),
+    ("List received {time}", "列表接收于 {time}"),
+    ("Ask OpenBot for the list again", "再次向 OpenBot 请求列表"),
+    ("Search agents", "搜索智能体"),
+    ("Agent that receives the notes", "接收笔记的智能体"),
+    ("No agent matches", "没有匹配的智能体"),
+    ("Sent this list · default", "发送了此列表 · 默认"),
 ];

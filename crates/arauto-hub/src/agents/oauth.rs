@@ -366,11 +366,15 @@ pub(crate) async fn authorize(
     let Some(listed) = clients::redirects_of(hub, client_id, now).await else {
         return page(StatusCode::BAD_REQUEST, PAGE_UNKNOWN_APPLICATION);
     };
-    // 2. The redirect, exactly as the client listed it.
+    // 2. The redirect, exactly as the client listed it; for OpenBot only, its return to this
+    // computer on any port.
     let Ok(Some(redirect_uri)) = once(&pairs, "redirect_uri") else {
         return not_valid();
     };
-    if !listed.iter().any(|uri| uri == redirect_uri) || !clients::redirect_ok(redirect_uri) {
+    if !listed
+        .iter()
+        .any(|uri| clients::redirect_matches(client_id, uri, redirect_uri))
+    {
         return not_valid();
     }
     // 3 to 7.

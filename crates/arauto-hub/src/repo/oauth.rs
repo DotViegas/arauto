@@ -149,6 +149,9 @@ pub enum Approved {
 
 /// Ends one grant: its credentials, its subscriptions and the grant itself. `None` when the
 /// grant was already ended: nothing is written then.
+///
+/// The note alert of an OpenBot line goes with the sign-in, whatever ended it, except a newer
+/// sign-in approved for the line (`replaced`): the alert belongs to the line and stays for it.
 async fn end(
     write: &mut SecurityWrite,
     organization: ResolvedOrg,
@@ -158,20 +161,19 @@ async fn end(
     actor: &Actor,
     now: i64,
 ) -> Result<Option<u64>, RepoError> {
-    let ended = sqlx::query(
+    let ended: Option<Uuid> = sqlx::query_scalar(
         "UPDATE oauth_grant SET state = 'ended', end_reason = $3, ended_at = $4 \
-         WHERE organization_id = $1 AND id = $2 AND state <> 'ended'",
+         WHERE organization_id = $1 AND id = $2 AND state <> 'ended' RETURNING hermes_id",
     )
     .bind(organization.id())
     .bind(grant_id)
     .bind(reason.as_str())
     .bind(now)
-    .execute(write.connection())
-    .await?
-    .rows_affected();
-    if ended == 0 {
+    .fetch_optional(write.connection())
+    .await?;
+    let Some(hermes_id) = ended else {
         return Ok(None);
-    }
+    };
     sqlx::query(
         "UPDATE oauth_credential SET state = 'revoked' \
          WHERE organization_id = $1 AND grant_id = $2 AND state = 'live'",
@@ -187,6 +189,10 @@ async fn end(
             .execute(write.connection())
             .await?
             .rows_affected();
+    if reason != EndReason::Replaced {
+        super::openbot::drop_alert_in(write, organization, hermes_id, reason.as_str(), actor, now)
+            .await?;
+    }
     write
         .record(
             now,
@@ -259,6 +265,12 @@ pub async fn end_for_hermes(
         {
             ended += 1;
         }
+    }
+    // `end` drops the note alert with each sign-in it ends. A line revoked or removed with no
+    // sign-in live loses it too.
+    if matches!(reason, EndReason::Revoked | EndReason::Removed) {
+        super::openbot::drop_alert_in(write, organization, hermes_id, reason.as_str(), actor, now)
+            .await?;
     }
     Ok(ended)
 }
@@ -718,6 +730,7 @@ pub async fn revoke_token(
         now,
     )
     .await?;
+    // `end` drops the note alert of an OpenBot line with the sign-in.
     if ended.is_none() {
         write.rollback().await?;
         return Ok(Revoked::Nothing);

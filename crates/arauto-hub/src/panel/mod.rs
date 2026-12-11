@@ -18,6 +18,7 @@
 //! | `/accesses/edit`, `/accesses/save`, `/hermes/revoke` | the editor of an access and the revocation of a Hermes ([`editor`]) |
 //! | `POST /alerts/dismiss` | marks an alert of the band as seen, as `admin alerts --ack` does ([`actions`]) |
 //! | `/hermes/signin`, `/hermes/agent`, `/hermes/profile`, `/hermes/approver`, `/hermes/signout`, `/hermes/remove` | the agents that sign in by OAuth: the chooser, the sign-in, the profile, the approver, the revocation and the removal ([`agents`]) |
+//! | `/hermes/alerts`, `/hermes/alerts/off`, `/hermes/team`, `/hermes/team/ask` | the note alerts of an OpenBot line and who of its agents receives the notes ([`openbot`]) |
 //! | `/hermes/actions`, `/whatsapps/actions` | the window of every action of one line of a list ([`actions`]) |
 //! | `/hermes/whatsapp`, `/whatsapps/orders` | who gives a Hermes orders on WhatsApp ([`orders`]) |
 //! | `/whatsapps/official...` | the guided setup of the official engine, Meta's Cloud API ([`official`]) |
@@ -55,6 +56,7 @@ pub mod installation;
 mod numbers;
 mod oauth;
 mod official;
+mod openbot;
 pub mod orders;
 pub mod org;
 mod pairing;
@@ -170,6 +172,11 @@ const ASSETS: &[(&str, &str, &[u8])] = &[
         "agent-duet.png",
         "image/png",
         include_bytes!("assets/agent-duet.png"),
+    ),
+    (
+        "agent-openbot.png",
+        "image/png",
+        include_bytes!("assets/agent-openbot.png"),
     ),
 ];
 
@@ -524,6 +531,9 @@ pub(crate) async fn route(
             | "/hermes/signout"
             | "/hermes/remove",
         ) => agents::answer(&hub, panel, &parts, body).await,
+        (_, "/hermes/alerts" | "/hermes/alerts/off" | "/hermes/team" | "/hermes/team/ask") => {
+            openbot::answer(&hub, panel, &parts, body).await
+        }
         (_, "/hermes/whatsapp" | "/whatsapps/orders") => {
             orders::answer(&hub, panel, &parts, body).await
         }
@@ -1512,7 +1522,8 @@ mod tests {
                 "agent-grok-dark.svg",
                 "agent-hermes.png",
                 "agent-dot.png",
-                "agent-duet.png"
+                "agent-duet.png",
+                "agent-openbot.png"
             ]
         );
         let sheet = std::str::from_utf8(ASSETS[0].2).unwrap();

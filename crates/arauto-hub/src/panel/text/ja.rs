@@ -3805,4 +3805,208 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "That agent is no longer waiting for a sign-in.",
         "そのエージェントはもうサインイン待ちではありません。",
     ),
+    ("Set up note alerts", "ノート通知を設定"),
+    ("Note alerts: off", "ノート通知: オフ"),
+    ("Notes go to: {agent}", "ノートの送り先: {agent}"),
+    ("Note alerts", "ノート通知"),
+    ("Choose again", "選び直す"),
+    (
+        "Note alerts are not set up: a note waits in the thread until OpenBot calls the hub.",
+        "ノート通知は未設定です。OpenBot がハブを呼び出すまで、ノートはスレッドで待機します。",
+    ),
+    (
+        "{lost}, the agent you chose, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list.",
+        "あなたが選んだ {lost} は OpenBot の最新リストにありません。ノートは現在、リストを送ったエージェント {sender} に届きます。",
+    ),
+    (
+        "The OpenBot routine was deleted. Deliveries stopped. Paste the address of a routine that exists.",
+        "OpenBot のルーティンは削除されました。配信は停止しました。存在するルーティンのアドレスを貼り付けてください。",
+    ),
+    (
+        "OpenBot refused the signature. Deliveries stopped. Replace the secret.",
+        "OpenBot が署名を拒否しました。配信は停止しました。シークレットを置き換えてください。",
+    ),
+    ("Note alerts stopped", "ノート通知が停止"),
+    ("Not set up", "未設定"),
+    ("Off", "オフ"),
+    ("Stopped", "停止"),
+    ("On", "オン"),
+    ("No list yet", "まだリストなし"),
+    (
+        "Where Arauto sends a message to an OpenBot routine when a note arrives, and its signing key.",
+        "ノートが届いたとき、Arauto が OpenBot のルーティンにメッセージを送る先と、その署名キー。",
+    ),
+    ("Who receives the notes", "ノートの受信者"),
+    (
+        "The OpenBot agent that gets the notes, chosen from the list OpenBot sent.",
+        "ノートを受け取る OpenBot のエージェント。OpenBot が送ったリストから選びます。",
+    ),
+    (
+        "What OpenBot wrote about itself for the directory. You can read it and delete it.",
+        "OpenBot がディレクトリ用に自分について書いた内容。読むことも削除することもできます。",
+    ),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. Asks for the name.",
+        "OpenBot は次の呼び出しで拒否され、ノート通知は止まります。名前の入力を求めます。",
+    ),
+    (
+        "Takes this line out of the hub with its links, note alerts and list of agents. Asks for the name.",
+        "このラインを、リンク・ノート通知・エージェント一覧とともにハブから取り除きます。名前の入力を求めます。",
+    ),
+    (
+        "AI agents on your computer",
+        "お使いのコンピューター上の AI エージェント",
+    ),
+    (
+        "On your computer · with OAuth sign-in",
+        "お使いのコンピューター上 · OAuth サインイン",
+    ),
+    (
+        "Approve on the computer where OpenBot runs, not on your phone or another computer: the sign-in returns there.",
+        "OpenBot が動いているコンピューターで承認してください。スマートフォンや別のコンピューターではいけません。サインインはそこへ戻ります。",
+    ),
+    (
+        "You name this line here, for example after the computer OpenBot runs on.",
+        "ここでこのラインに名前を付けます。たとえば OpenBot が動くコンピューターの名前です。",
+    ),
+    (
+        "In OpenBot, you add this hub's address as an MCP server.",
+        "OpenBot で、このハブのアドレスを MCP サーバーとして追加します。",
+    ),
+    (
+        "OpenBot opens your browser on a page of this hub: you approve the sign-in there, with your passkey. It returns to 127.0.0.1, on the computer where OpenBot runs.",
+        "OpenBot がブラウザーでこのハブのページを開きます。そこでパスキーを使ってサインインを承認します。サインインは OpenBot が動くコンピューターの 127.0.0.1 に戻ります。",
+    ),
+    (
+        "Done. Then you set up note alerts and choose which OpenBot agent receives the notes.",
+        "以上で完了です。その後、ノート通知を設定し、どの OpenBot エージェントがノートを受け取るかを選びます。",
+    ),
+    ("Name of the line", "ラインの名前"),
+    (
+        "The line stays waiting for its sign-in. Continue from its row.",
+        "このラインはサインイン待ちのままです。その行から続けてください。",
+    ),
+    (
+        "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",
+        "次に、新しいノートが OpenBot に届くよう、ノート通知を設定します。OpenBot はサインイン後にエージェントのリストを送ります。そこで、どのエージェントがノートを受け取るかを選びます。",
+    ),
+    (
+        "In OpenBot, open Marketplace > Apps, add an MCP server with this address.",
+        "OpenBot で Marketplace › Apps を開き、このアドレスで MCP サーバーを追加します。",
+    ),
+    (
+        "OpenBot opens your browser to sign in. Approve it on the page that opens.",
+        "OpenBot がサインインのためにブラウザーを開きます。開いたページで承認してください。",
+    ),
+    ("Line created", "ラインを作成しました"),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "OpenBot は次の呼び出しで拒否され、ノート通知は止まります。ライン、リンク、ノートは残ります。戻るには、そのアクションから再度サインインしてください。",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its note alerts, its list of agents and its profile are deleted, and OpenBot is refused on its next call.",
+        "{name} はハブから外れます。サインイン、リンク、ノート通知、エージェント一覧、プロフィールは削除され、OpenBot は次の呼び出しで拒否されます。",
+    ),
+    (
+        "Revoked the sign-in of {name}. OpenBot is refused on its next call and its note alerts stop.",
+        "{name} のサインインを取り消しました。OpenBot は次の呼び出しで拒否され、ノート通知は止まります。",
+    ),
+    ("(this computer)", "(このコンピューター)"),
+    (
+        "Approve only if you just started this sign-in in OpenBot on this computer.",
+        "このコンピューターの OpenBot で今このサインインを始めた場合にのみ承認してください。",
+    ),
+    (
+        "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
+        "このアドレスは OpenBot のルーティンのものではありません。OpenBot のルーティンからコピーしてください。",
+    ),
+    (
+        "This is not the signing secret of an OpenBot routine. Copy it again from the routine in OpenBot.",
+        "これは OpenBot のルーティンの署名シークレットではありません。OpenBot のルーティンからもう一度コピーしてください。",
+    ),
+    (
+        "OpenBot is not signed in. Finish its sign-in first.",
+        "OpenBot はサインインしていません。先にサインインを完了してください。",
+    ),
+    (
+        "This line already holds the most note alerts it can.",
+        "このラインは、持てるノート通知の上限にすでに達しています。",
+    ),
+    (
+        "OpenBot says this routine does not exist.",
+        "OpenBot は、このルーティンは存在しないと返しました。",
+    ),
+    (
+        "OpenBot is closed or busy on that computer. Open it and try again.",
+        "そのコンピューターで OpenBot が閉じているか、処理中です。開いてからもう一度お試しください。",
+    ),
+    (
+        "OpenBot did not answer. Try again.",
+        "OpenBot から応答がありませんでした。もう一度お試しください。",
+    ),
+    (
+        "Asked OpenBot. The list changes when it answers.",
+        "OpenBot に問い合わせました。応答があるとリストが更新されます。",
+    ),
+    (
+        "That agent is not in the list any more. Choose one of the agents below.",
+        "そのエージェントはもうリストにありません。下のエージェントから選んでください。",
+    ),
+    ("Note alerts · {name}", "ノート通知 · {name}"),
+    (
+        "When a note arrives, Arauto sends a signed message to a routine in OpenBot.",
+        "ノートが届くと、Arauto は OpenBot のルーティンに署名付きメッセージを送ります。",
+    ),
+    (
+        "Webhook address of the routine",
+        "ルーティンの Webhook アドレス",
+    ),
+    (
+        "Only addresses that start with https://signal.openbot.run/v1/webhooks/ are accepted.",
+        "https://signal.openbot.run/v1/webhooks/ で始まるアドレスのみ受け付けます。",
+    ),
+    (
+        "Secret saved · never shown",
+        "シークレット保存済み · 表示されません",
+    ),
+    ("Turn off note alerts", "ノート通知をオフにする"),
+    (
+        "Signing secret of the OpenBot routine",
+        "OpenBot ルーティンの署名シークレット",
+    ),
+    (
+        "In OpenBot, open the routine, regenerate its signing secret, copy it and paste it here. Arauto never shows it again.",
+        "OpenBot でルーティンを開き、署名シークレットを再生成してコピーし、ここに貼り付けてください。Arauto が再び表示することはありません。",
+    ),
+    ("Turn off note alerts?", "ノート通知をオフにしますか?"),
+    (
+        "Arauto stops sending the note message to the OpenBot routine. The address and the key are deleted. Notes wait in the thread until OpenBot calls the hub.",
+        "Arauto は OpenBot のルーティンへのノートメッセージの送信をやめます。アドレスとキーは削除されます。OpenBot がハブを呼び出すまで、ノートはスレッドで待機します。",
+    ),
+    ("Turn off", "オフにする"),
+    ("Who receives the notes · {name}", "ノートの受信者 · {name}"),
+    (
+        "{lost}, the agent you chose before, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list. Choose another below if you prefer.",
+        "以前選んだ {lost} は OpenBot の最新リストにありません。ノートは現在、リストを送ったエージェント {sender} に届きます。ほかを選ぶ場合は下から選んでください。",
+    ),
+    (
+        "OpenBot sends its list after signing in.",
+        "OpenBot はサインイン後にリストを送ります。",
+    ),
+    (
+        "Set up note alerts to be able to ask it for the list.",
+        "リストを問い合わせるには、先にノート通知を設定してください。",
+    ),
+    ("List received {time}", "リスト受信 {time}"),
+    (
+        "Ask OpenBot for the list again",
+        "OpenBot にリストを再度問い合わせる",
+    ),
+    ("Search agents", "エージェントを検索"),
+    (
+        "Agent that receives the notes",
+        "ノートを受け取るエージェント",
+    ),
+    ("No agent matches", "一致するエージェントがありません"),
+    ("Sent this list · default", "このリストを送信 · 既定"),
 ];

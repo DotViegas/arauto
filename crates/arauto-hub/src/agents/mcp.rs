@@ -18,6 +18,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use arauto_protocol::errors::{ErrorCode, RetryAfter};
+use arauto_protocol::instruction::AgentKind;
 use arauto_protocol::message::CallOutcome;
 use arauto_protocol::tools::{PLATFORM_CATALOG, ToolArgError, ToolCall};
 use axum::body::Body;
@@ -28,8 +29,8 @@ use http_body_util::{BodyExt, Limited};
 use hyper::body::Incoming;
 use serde_json::{Value, json};
 
-use crate::agents::events;
 use crate::agents::oauth::{caller_of, credential_digest, unauthorized_answer};
+use crate::agents::{events, team};
 use crate::channel::Hub;
 use crate::network::{self, Caller};
 use crate::peer::{self, PeerCall};
@@ -125,9 +126,10 @@ fn initialize_result(params: &Value) -> Value {
     })
 }
 
-/// The result of `tools/list`: the tools of a platform agent, in the order of the catalog.
-fn tools_list() -> Value {
-    let tools: Vec<Value> = PLATFORM_CATALOG
+/// The result of `tools/list`: the tools of a platform agent, in the order of the catalog, and
+/// for an OpenBot line also `arauto_set_team`, last.
+fn tools_list(kind: AgentKind) -> Value {
+    let mut tools: Vec<Value> = PLATFORM_CATALOG
         .iter()
         .map(|tool| {
             json!({
@@ -138,6 +140,9 @@ fn tools_list() -> Value {
             })
         })
         .collect();
+    if kind == AgentKind::Openbot {
+        tools.push(team::spec());
+    }
     json!({"tools": tools})
 }
 
@@ -190,6 +195,9 @@ async fn call_tool(hub: &Hub, caller: &Caller, id: &Value, params: &Value) -> Va
         return rpc_error(id, -32602, "Invalid params");
     };
     let arguments = params.get("arguments").unwrap_or(&Value::Null);
+    if name == team::TOOL_NAME && caller.kind == AgentKind::Openbot {
+        return rpc_result(id, set_team(hub, caller, arguments).await);
+    }
     let call = match ToolCall::parse_platform(name, arguments) {
         Ok(call) => call,
         Err(ToolArgError::UnknownTool) => return rpc_error(id, -32602, "Unknown tool"),
@@ -203,6 +211,25 @@ async fn call_tool(hub: &Hub, caller: &Caller, id: &Value, params: &Value) -> Va
             rpc_result(id, tool_error(code, retry_after))
         }
         None => rpc_error(id, -32602, "Unknown tool"),
+    }
+}
+
+/// `arauto_set_team`, for an OpenBot line.
+async fn set_team(hub: &Hub, caller: &Caller, arguments: &Value) -> Value {
+    match team::call(hub, caller, arguments).await {
+        team::Answer::Kept(count) => tool_success(json!({"agents": count})),
+        team::Answer::Refused => {
+            let structured = json!({
+                "error": ErrorCode::Ar711.as_str(),
+                "error_text": team::REFUSED,
+            });
+            json!({
+                "content": [{"type": "text", "text": structured.to_string()}],
+                "structuredContent": structured,
+                "isError": true,
+            })
+        }
+        team::Answer::Failed => tool_error(ErrorCode::Ar205, None),
     }
 }
 
@@ -241,7 +268,7 @@ async fn reply(hub: &Hub, caller: &Caller, message: Message, now: i64) -> Reply 
             };
         }
         "ping" => rpc_result(&id, json!({})),
-        "tools/list" => rpc_result(&id, tools_list()),
+        "tools/list" => rpc_result(&id, tools_list(caller.kind)),
         "tools/call" => call_tool(hub, caller, &id, params).await,
         method @ ("events/list" | "events/subscribe" | "events/unsubscribe") => {
             call_events(hub, caller, &id, method, params, now).await
@@ -418,9 +445,10 @@ mod tests {
 
     #[test]
     fn tools_list_follows_the_catalog_with_read_only_hints() {
-        let list = tools_list();
+        let list = tools_list(AgentKind::Dot);
         let tools = list["tools"].as_array().unwrap();
         assert_eq!(tools.len(), PLATFORM_CATALOG.len());
+        assert!(tools.iter().all(|tool| tool["name"] != team::TOOL_NAME));
         for (tool, spec) in tools.iter().zip(PLATFORM_CATALOG.iter()) {
             assert_eq!(tool["name"], spec.name);
             assert_eq!(tool["description"], spec.description);
@@ -431,6 +459,22 @@ mod tests {
         assert_eq!(tools[0]["name"], "arauto_whoami");
         assert_eq!(tools[5]["name"], "arauto_send_note");
         assert_eq!(tools[2]["annotations"]["readOnlyHint"], false);
+    }
+
+    #[test]
+    fn only_an_openbot_line_lists_the_tool_of_the_team() {
+        for kind in [AgentKind::Dot, AgentKind::Grok, AgentKind::Duet] {
+            let list = tools_list(kind);
+            let tools = list["tools"].as_array().unwrap();
+            assert!(
+                tools.iter().all(|tool| tool["name"] != team::TOOL_NAME),
+                "{kind:?}"
+            );
+        }
+        let list = tools_list(AgentKind::Openbot);
+        let tools = list["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), PLATFORM_CATALOG.len() + 1);
+        assert_eq!(tools[PLATFORM_CATALOG.len()]["name"], team::TOOL_NAME);
     }
 
     #[test]

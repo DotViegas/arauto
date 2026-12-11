@@ -160,11 +160,19 @@ fn facts(html: &mut Html, request: &RequestView) {
         Some(shown) => html.text(shown),
         None => html.t(k("Unknown platform")),
     };
+    html.raw("</dd><dt>").t(k("Returns to"));
+    // OpenBot comes back to the computer where the browser runs: the page says so, in words that
+    // wrap (only the address keeps the monospace that never breaks).
+    if request.platform == Platform::Openbot {
+        html.raw("</dt><dd><span class=\"mono\">")
+            .text(&request.redirect_host)
+            .raw("</span> ")
+            .t(k("(this computer)"));
+    } else {
+        html.raw("</dt><dd class=\"mono\">")
+            .text(&request.redirect_host);
+    }
     html.raw("</dd><dt>")
-        .t(k("Returns to"))
-        .raw("</dt><dd class=\"mono\">")
-        .text(&request.redirect_host)
-        .raw("</dd><dt>")
         .t(k("Asked at"))
         .raw("</dt><dd>")
         .fill(TIME_ONLY, &[("at", Arg::Time(request.asked_at))])
@@ -344,7 +352,15 @@ fn waiting(
                 )
                 .raw("</span></span></label>");
         }
-        html.raw("</fieldset><p class=\"hint\">")
+        html.raw("</fieldset>");
+        if request.platform == Platform::Openbot {
+            html.raw("<p class=\"hint\">")
+                .t(k(
+                    "Approve only if you just started this sign-in in OpenBot on this computer.",
+                ))
+                .raw("</p>");
+        }
+        html.raw("<p class=\"hint\">")
             .fill(
                 k("Approve only if you started this sign-in on {platform} just now. {platform} will read and send notes as {name}, within its links."),
                 &[

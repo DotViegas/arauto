@@ -8,6 +8,8 @@
 use super::html::{Arg, Html};
 use super::text::{Lang, k, tr};
 use crate::core::reconnect::Standing;
+use crate::repo::events::StopReason;
+use crate::repo::openbot::AlertState;
 use arauto_protocol::instruction::AgentKind;
 
 /// The logo, written by the project: no value of anyone goes inside it.
@@ -217,6 +219,24 @@ pub struct AgentInfo {
     pub level: Option<String>,
     /// When the sign-in was approved, in milliseconds, for a line that is connected.
     pub signed_in_at: Option<i64>,
+    /// What an OpenBot line that is connected adds: its note alert and who gets the notes.
+    pub openbot: Option<OpenbotInfo>,
+}
+
+/// What the list and the window of the actions say of the note alert of an OpenBot line. Only a
+/// line that is connected has it: a revoked line has no alert and no one the notes go to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenbotInfo {
+    /// The state of the note alert.
+    pub alert: crate::repo::openbot::AlertState,
+    /// The name of the agent the notes go to, when the list holds it.
+    pub notes_to: Option<String>,
+    /// The name of the agent that was chosen and left the latest list.
+    pub lost: Option<String>,
+    /// The name of the agent that sent the list.
+    pub sender: Option<String>,
+    /// How many agents the list holds.
+    pub team_len: usize,
 }
 
 impl AgentInfo {
@@ -231,6 +251,7 @@ impl AgentInfo {
             approver: None,
             level: None,
             signed_in_at: None,
+            openbot: None,
         }
     }
 }
@@ -244,6 +265,7 @@ pub(super) const fn kind_label(kind: AgentKind) -> &'static str {
         AgentKind::Dot => "Dot · ChatGPT",
         AgentKind::Grok => "Grok Bot",
         AgentKind::Duet => "Claude Duet",
+        AgentKind::Openbot => "OpenBot",
     }
 }
 
@@ -253,10 +275,11 @@ pub(super) const fn kind_label(kind: AgentKind) -> &'static str {
 /// written beside it.
 pub(super) fn agent_icon(html: &mut Html, kind: AgentKind) {
     let (file, dark) = match kind {
-        AgentKind::Hermes | AgentKind::Dot | AgentKind::Duet => {
+        AgentKind::Hermes | AgentKind::Dot | AgentKind::Duet | AgentKind::Openbot => {
             let file = match kind {
                 AgentKind::Hermes => "hermes",
                 AgentKind::Dot => "dot",
+                AgentKind::Openbot => "openbot",
                 _ => "duet",
             };
             html.raw("<span class=\"ag-icon logo full\"><img src=\"/assets/agent-")
@@ -1022,11 +1045,20 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
         let oauth = row.agent.kind.is_oauth();
         html.raw("<tr><td><span class=\"agent\">");
         agent_icon(html, row.agent.kind);
-        html.raw("<span><span class=\"name\">")
-            .text(&row.name)
-            .raw("</span><span class=\"sub\">")
-            .raw(kind_label(row.agent.kind))
-            .raw("</span></span></span></td><td>");
+        // The name of an OpenBot line is a computer's, like "home-computer": it keeps one line.
+        html.raw(if row.agent.kind == AgentKind::Openbot {
+            "<span><span class=\"name nowrap\">"
+        } else {
+            "<span><span class=\"name\">"
+        })
+        .text(&row.name)
+        .raw("</span><span class=\"sub\">")
+        .raw(kind_label(row.agent.kind))
+        .raw("</span>");
+        if let Some(info) = &row.agent.openbot {
+            notes_line(html, info);
+        }
+        html.raw("</span></span></td><td>");
         state(html, row.tone, row.state);
         if oauth {
             // An agent of another platform has no WhatsApp numbers and no orders from them.
@@ -1062,6 +1094,9 @@ pub(super) fn hermes_into(html: &mut Html, frame: &Frame, page: &HermesPage, ove
                 html.raw("<tr class=\"explain wait\"><td colspan=\"7\">")
                     .text(explain)
                     .raw("</td></tr>");
+            }
+            if let Some(info) = &row.agent.openbot {
+                openbot_strip(html, &row.name, info);
             }
             continue;
         }
@@ -1238,14 +1273,29 @@ fn connector_version(
 }
 
 /// The cell of the actions of an OAuth line: a line that waits for its sign-in has the button
-/// that goes back to it beside the one of the actions.
+/// that goes back to it beside the one of the actions; on a wide screen the button that sets up
+/// the note alerts sits above it, so its longer label does not widen the list.
 fn agent_actions(html: &mut Html, row: &HermesRow) {
     let waiting = row.tone == Tone::Wait;
-    html.raw(if waiting {
+    let setup = row
+        .agent
+        .openbot
+        .as_ref()
+        .is_some_and(|info| info.alert == AlertState::NotSet);
+    html.raw(if setup {
+        "<td class=\"actions-cell act two stack\"><div class=\"actions\">"
+    } else if waiting {
         "<td class=\"actions-cell act two\"><div class=\"actions\">"
     } else {
         "<td class=\"actions-cell act\"><div class=\"actions\">"
     });
+    if setup {
+        html.raw("<a class=\"button\" id=\"setup-alerts\" href=\"/hermes/alerts?name=")
+            .text(&row.name)
+            .raw("\">")
+            .t(k("Set up note alerts"))
+            .raw("</a>");
+    }
     if waiting {
         html.raw("<a class=\"button\" href=\"/hermes/signin?name=")
             .text(&row.name)
@@ -1256,6 +1306,78 @@ fn agent_actions(html: &mut Html, row: &HermesRow) {
     more_button(html, "/hermes/actions?name=", &row.name);
     html.raw("</div></td></tr>");
 }
+
+/// The line under the name of an OpenBot line: who the notes go to, or that the alerts are off.
+fn notes_line(html: &mut Html, info: &OpenbotInfo) {
+    match (&info.alert, &info.notes_to) {
+        (AlertState::Off, _) => {
+            html.raw("<span class=\"sub notes\">")
+                .t(k("Note alerts: off"))
+                .raw("</span>");
+        }
+        (AlertState::On | AlertState::Stopped(_), Some(agent)) => {
+            html.raw("<span class=\"sub notes\">")
+                .fill(k("Notes go to: {agent}"), &[("agent", Arg::Text(agent))])
+                .raw("</span>");
+        }
+        _ => {}
+    }
+}
+
+/// What the row of an OpenBot line explains, under it: a stopped alert on the red ground, the
+/// rest on the amber one, each with the way to the window that fixes it. The text of the agents
+/// is data: it goes through [`Html::text`] like every value.
+fn openbot_strip(html: &mut Html, name: &str, info: &OpenbotInfo) {
+    let (class, link, path) = match (&info.alert, &info.lost) {
+        (AlertState::Stopped(_), _) => ("explain bad", k("Note alerts"), "/hermes/alerts?name="),
+        (AlertState::NotSet, _) => ("explain wait", "", ""),
+        (_, Some(_)) => ("explain wait", k("Choose again"), "/hermes/team?name="),
+        _ => return,
+    };
+    html.raw("<tr class=\"")
+        .raw(class)
+        .raw("\"><td colspan=\"7\"><span class=\"notice-line\"><span>");
+    match (&info.alert, &info.lost) {
+        (AlertState::Stopped(StopReason::Deleted), _) => {
+            html.t(OPENBOT_DELETED);
+        }
+        (AlertState::Stopped(StopReason::Refused), _) => {
+            html.t(OPENBOT_REFUSED);
+        }
+        (AlertState::NotSet, _) => {
+            html.t(k(
+                "Note alerts are not set up: a note waits in the thread until OpenBot calls the hub.",
+            ));
+        }
+        (_, lost) => {
+            html.fill(
+                k("{lost}, the agent you chose, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list."),
+                &[
+                    ("lost", Arg::Text(lost.as_deref().unwrap_or_default())),
+                    ("sender", Arg::Text(info.sender.as_deref().unwrap_or_default())),
+                ],
+            );
+        }
+    }
+    html.raw("</span>");
+    if !link.is_empty() {
+        html.raw("<a class=\"link\" href=\"")
+            .raw(path)
+            .text(name)
+            .raw("\">")
+            .t(link)
+            .raw("</a>");
+    }
+    html.raw("</span></td></tr>");
+}
+
+/// What the row and the window of a stopped note alert say when the routine was deleted (404).
+pub(super) const OPENBOT_DELETED: &str = k(
+    "The OpenBot routine was deleted. Deliveries stopped. Paste the address of a routine that exists.",
+);
+/// What they say when OpenBot refused the signature (401).
+pub(super) const OPENBOT_REFUSED: &str =
+    k("OpenBot refused the signature. Deliveries stopped. Replace the secret.");
 
 /// The one button of every line: a link to the window of the actions of that line. `path`
 /// ends where the name of the line goes.

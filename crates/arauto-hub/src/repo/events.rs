@@ -7,6 +7,10 @@
 //! stays pending until every live subscription has it, so a crash or a refusal never loses an
 //! event: the lease lapses and the notice comes back.
 //!
+//! The note alert of an OpenBot line is a subscription the admin set in the panel (decision
+//! 0068). It has no end and no challenge; [`stop`] stops it when the routine answers that it was
+//! deleted (404, or 410) or refused the signature (401), and a stopped alert is never posted to.
+//!
 //! Nothing of this module writes a security event, so none needs the audit mark; a deleted
 //! subscription goes into the audit in the same transaction that deletes it.
 
@@ -46,6 +50,51 @@ pub enum Delivery {
     Gone,
     /// Anything else, or no answer: the notice comes back with a wait.
     Retry,
+    /// The OpenBot routine of a note alert answered that it was deleted or refused the
+    /// signature: the alert stops until the admin sets it again.
+    Stop(StopReason),
+}
+
+/// Why a note alert stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopReason {
+    /// The routine was deleted (404, or 410).
+    Deleted,
+    /// The routine refused the signature (401).
+    Refused,
+}
+
+impl StopReason {
+    /// The word kept in the database and the audit.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            StopReason::Deleted => "deleted",
+            StopReason::Refused => "refused",
+        }
+    }
+
+    /// Reads the word kept in the database.
+    #[must_use]
+    pub fn parse(word: &str) -> Option<Self> {
+        match word {
+            "deleted" => Some(StopReason::Deleted),
+            "refused" => Some(StopReason::Refused),
+            _ => None,
+        }
+    }
+}
+
+/// Reads the status of the answer of a note alert of an OpenBot line: 404 and 410 say the
+/// routine is deleted and 401 that it refused the signature; the rest reads as [`classify`].
+/// A 503 (OpenBot closed or busy on its computer) comes back with a wait.
+#[must_use]
+pub const fn classify_alert(status: u16) -> Delivery {
+    match status {
+        404 | 410 => Delivery::Stop(StopReason::Deleted),
+        401 => Delivery::Stop(StopReason::Refused),
+        _ => classify(status),
+    }
 }
 
 /// Reads the status of the answer of a callback.
@@ -67,6 +116,8 @@ pub struct Sub {
     pub callback_url: String,
     /// The secret of the subscription, sealed with the key of the organization.
     pub secret_enc: Vec<u8>,
+    /// Whether it is the note alert of an OpenBot line, set in the panel.
+    pub alert: bool,
 }
 
 /// A notice that is leased and must be posted now.
@@ -90,6 +141,9 @@ pub struct Due {
     pub attempts: i32,
     /// The live subscriptions that did not take it yet.
     pub subscriptions: Vec<Sub>,
+    /// For an OpenBot line, the agent of OpenBot the notes go to: the one the admin chose, or
+    /// the one that sent the list. `None` before a list came.
+    pub to: Option<String>,
 }
 
 /// Ends the notices that are too old and brings back the ones whose lease lapsed, for the
@@ -109,7 +163,7 @@ pub async fn expire(
          WHERE n.organization_id = $1 AND n.kind = 'peer' AND n.state IN ('pending', 'sent') \
            AND n.expires_at <= $2 \
            AND h.organization_id = n.organization_id AND h.id = n.hermes_id \
-           AND h.kind IN ('dot', 'grok', 'duet')",
+           AND h.kind IN ('dot', 'grok', 'duet', 'openbot')",
     )
     .bind(organization.id())
     .bind(now)
@@ -120,7 +174,7 @@ pub async fn expire(
         "SELECT n.id FROM notice n \
          JOIN hermes h ON h.organization_id = n.organization_id AND h.id = n.hermes_id \
          WHERE n.organization_id = $1 AND n.kind = 'peer' AND n.state = 'sent' \
-           AND n.leased_until <= $2 AND h.kind IN ('dot', 'grok', 'duet') \
+           AND n.leased_until <= $2 AND h.kind IN ('dot', 'grok', 'duet', 'openbot') \
          ORDER BY n.id FOR UPDATE OF n",
     )
     .bind(organization.id())
@@ -224,11 +278,12 @@ pub async fn lease(
              SELECT n.id FROM notice n \
              JOIN hermes h ON h.organization_id = n.organization_id AND h.id = n.hermes_id \
              WHERE n.organization_id = $1 AND n.kind = 'peer' AND n.state = 'pending' \
-               AND h.kind IN ('dot', 'grok', 'duet') AND h.deleted_at IS NULL \
+               AND h.kind IN ('dot', 'grok', 'duet', 'openbot') AND h.deleted_at IS NULL \
                AND n.not_before <= $2 AND n.expires_at > $2 \
                AND EXISTS (SELECT 1 FROM event_subscription s \
                            WHERE s.organization_id = n.organization_id \
-                             AND s.hermes_id = n.hermes_id AND s.expires_at > $2) \
+                             AND s.hermes_id = n.hermes_id AND s.expires_at > $2 \
+                             AND s.stopped_at IS NULL) \
              ORDER BY n.created_at, n.id LIMIT $4 FOR UPDATE OF n SKIP LOCKED) \
          RETURNING id",
     )
@@ -260,6 +315,7 @@ type Loaded = (
     Vec<Uuid>,
     Option<i32>,
     Option<i32>,
+    Option<String>,
 );
 
 async fn load(
@@ -277,9 +333,11 @@ async fn load(
                  WHERE m.organization_id = n.organization_id AND m.hermes_id = n.from_hermes_id), \
                 (SELECT l.position FROM org_member m \
                  JOIN org_level l ON l.organization_id = m.organization_id AND l.id = m.level_id \
-                 WHERE m.organization_id = n.organization_id AND m.hermes_id = n.hermes_id) \
+                 WHERE m.organization_id = n.organization_id AND m.hermes_id = n.hermes_id), \
+                COALESCE(r.team_orchestrator_id, r.team_sender_id) \
          FROM notice n \
          JOIN hermes f ON f.organization_id = n.organization_id AND f.id = n.from_hermes_id \
+         JOIN hermes r ON r.organization_id = n.organization_id AND r.id = n.hermes_id \
          WHERE n.organization_id = $1 AND n.id = $2",
     )
     .bind(organization.id())
@@ -297,14 +355,15 @@ async fn load(
         done,
         sender_at,
         receiver_at,
+        to,
     )) = row
     else {
         return Ok(None);
     };
-    let subscriptions: Vec<(Uuid, String, Vec<u8>)> = sqlx::query_as(
-        "SELECT id, callback_url, secret_enc FROM event_subscription \
+    let subscriptions: Vec<(Uuid, String, Vec<u8>, bool)> = sqlx::query_as(
+        "SELECT id, callback_url, secret_enc, origin = 'panel' FROM event_subscription \
          WHERE organization_id = $1 AND hermes_id = $2 AND expires_at > $3 \
-           AND id <> ALL($4) ORDER BY id",
+           AND stopped_at IS NULL AND id <> ALL($4) ORDER BY id",
     )
     .bind(organization.id())
     .bind(hermes_id)
@@ -325,12 +384,14 @@ async fn load(
         attempts,
         subscriptions: subscriptions
             .into_iter()
-            .map(|(id, callback_url, secret_enc)| Sub {
+            .map(|(id, callback_url, secret_enc, alert)| Sub {
                 id,
                 callback_url,
                 secret_enc,
+                alert,
             })
             .collect(),
+        to,
     }))
 }
 
@@ -413,7 +474,8 @@ pub async fn finish(
         "SELECT count(*), count(*) FILTER (WHERE s.id <> ALL(n.event_done)) \
          FROM event_subscription s \
          JOIN notice n ON n.organization_id = s.organization_id AND n.id = $2 \
-         WHERE s.organization_id = $1 AND s.hermes_id = n.hermes_id AND s.expires_at > $3",
+         WHERE s.organization_id = $1 AND s.hermes_id = n.hermes_id AND s.expires_at > $3 \
+           AND s.stopped_at IS NULL",
     )
     .bind(organization.id())
     .bind(notice_id)
@@ -441,4 +503,53 @@ pub async fn finish(
     };
     tx.commit().await?;
     Ok(outcome)
+}
+
+/// Stops the note alerts whose routine answered that it was deleted or refused the signature.
+/// Only a note alert set in the panel stops, and only once; each stop goes into the audit with
+/// its reason, never with the address. Returns how many stopped.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn stop(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    stopped: &[(Uuid, StopReason)],
+    now: i64,
+) -> Result<u64, RepoError> {
+    if stopped.is_empty() {
+        return Ok(0);
+    }
+    let mut tx = pool.begin().await?;
+    let mut count = 0u64;
+    for (id, reason) in stopped {
+        let line: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE event_subscription SET stopped_reason = $3, stopped_at = $4 \
+             WHERE organization_id = $1 AND id = $2 AND origin = 'panel' AND stopped_at IS NULL \
+             RETURNING hermes_id",
+        )
+        .bind(organization.id())
+        .bind(id)
+        .bind(reason.as_str())
+        .bind(now)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some(hermes_id) = line else { continue };
+        audit::record(
+            &mut *tx,
+            now,
+            &Event::new(Action::NoteAlertStopped, Actor::System)
+                .in_organization(organization)
+                .about(TargetKind::EventSubscription, *id)
+                .with(
+                    Details::new()
+                        .word("reason", reason.as_str())
+                        .id("hermes_id", hermes_id),
+                ),
+        )
+        .await?;
+        count += 1;
+    }
+    tx.commit().await?;
+    Ok(count)
 }

@@ -10,3 +10,4 @@ mod admin;
 mod events;
 mod mcp;
 mod oauth;
+mod openbot;

@@ -3826,4 +3826,214 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "That agent is no longer waiting for a sign-in.",
         "Ese agente ya no espera un inicio de sesión.",
     ),
+    ("Set up note alerts", "Configurar alertas de notas"),
+    ("Note alerts: off", "Alertas de notas: desactivados"),
+    ("Notes go to: {agent}", "Las notas van a: {agent}"),
+    ("Note alerts", "Alertas de notas"),
+    ("Choose again", "Elegir de nuevo"),
+    (
+        "Note alerts are not set up: a note waits in the thread until OpenBot calls the hub.",
+        "Los alertas de notas no están configurados: una nota espera en la conversación hasta que OpenBot llame al hub.",
+    ),
+    (
+        "{lost}, the agent you chose, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list.",
+        "{lost}, el agente que elegiste, no está en la última lista de OpenBot. Ahora las notas van a {sender}, el agente que envió la lista.",
+    ),
+    (
+        "The OpenBot routine was deleted. Deliveries stopped. Paste the address of a routine that exists.",
+        "La rutina de OpenBot fue eliminada. Los envíos se detuvieron. Pega la dirección de una rutina que exista.",
+    ),
+    (
+        "OpenBot refused the signature. Deliveries stopped. Replace the secret.",
+        "OpenBot rechazó la firma. Los envíos se detuvieron. Reemplaza el secreto.",
+    ),
+    ("Note alerts stopped", "Alertas de notas detenidos"),
+    ("Not set up", "Sin configurar"),
+    ("Off", "Desactivados"),
+    ("Stopped", "Detenidos"),
+    ("On", "Activados"),
+    ("No list yet", "Aún sin lista"),
+    (
+        "Where Arauto sends a message to an OpenBot routine when a note arrives, and its signing key.",
+        "Adónde envía Arauto un mensaje a una rutina de OpenBot cuando llega una nota, y su clave de firma.",
+    ),
+    ("Who receives the notes", "Quién recibe las notas"),
+    (
+        "The OpenBot agent that gets the notes, chosen from the list OpenBot sent.",
+        "El agente de OpenBot que recibe las notas, elegido de la lista que envió OpenBot.",
+    ),
+    (
+        "What OpenBot wrote about itself for the directory. You can read it and delete it.",
+        "Lo que OpenBot escribió sobre sí mismo para el directorio. Puedes leerlo y borrarlo.",
+    ),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. Asks for the name.",
+        "OpenBot es rechazado en su próxima llamada y sus alertas de notas se detienen. Pide el nombre.",
+    ),
+    (
+        "Takes this line out of the hub with its links, note alerts and list of agents. Asks for the name.",
+        "Quita esta línea del hub con sus enlaces, alertas de notas y lista de agentes. Pide el nombre.",
+    ),
+    (
+        "AI agents on your computer",
+        "Agentes de IA en tu computadora",
+    ),
+    (
+        "On your computer · with OAuth sign-in",
+        "En tu computadora · con inicio de sesión OAuth",
+    ),
+    (
+        "Approve on the computer where OpenBot runs, not on your phone or another computer: the sign-in returns there.",
+        "Aprueba en la computadora donde corre OpenBot, no en el celular ni en otra computadora: el inicio de sesión vuelve allí.",
+    ),
+    (
+        "You name this line here, for example after the computer OpenBot runs on.",
+        "Aquí le pones nombre a esta línea, por ejemplo el de la computadora donde corre OpenBot.",
+    ),
+    (
+        "In OpenBot, you add this hub's address as an MCP server.",
+        "En OpenBot agregas la dirección de este hub como servidor MCP.",
+    ),
+    (
+        "OpenBot opens your browser on a page of this hub: you approve the sign-in there, with your passkey. It returns to 127.0.0.1, on the computer where OpenBot runs.",
+        "OpenBot abre tu navegador en una página de este hub: allí apruebas el inicio de sesión con tu passkey. Vuelve a 127.0.0.1, en la computadora donde corre OpenBot.",
+    ),
+    (
+        "Done. Then you set up note alerts and choose which OpenBot agent receives the notes.",
+        "Listo. Después configuras los alertas de notas y eliges qué agente de OpenBot recibe las notas.",
+    ),
+    ("Name of the line", "Nombre de la línea"),
+    (
+        "The line stays waiting for its sign-in. Continue from its row.",
+        "La línea sigue esperando su inicio de sesión. Continúa desde su fila.",
+    ),
+    (
+        "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",
+        "A continuación, configura los alertas de notas para que una nota nueva llegue a OpenBot. OpenBot envía la lista de sus agentes tras iniciar sesión: allí eliges cuál recibe las notas.",
+    ),
+    (
+        "In OpenBot, open Marketplace > Apps, add an MCP server with this address.",
+        "En OpenBot, abre Marketplace › Apps y agrega un servidor MCP con esta dirección.",
+    ),
+    (
+        "OpenBot opens your browser to sign in. Approve it on the page that opens.",
+        "OpenBot abre tu navegador para iniciar sesión. Apruébalo en la página que se abre.",
+    ),
+    ("Line created", "Línea creada"),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "OpenBot es rechazado en su próxima llamada y sus alertas de notas se detienen. La línea, sus enlaces y sus notas permanecen; para volver, inicia sesión de nuevo desde sus Acciones.",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its note alerts, its list of agents and its profile are deleted, and OpenBot is refused on its next call.",
+        "{name} sale del hub: se borran su inicio de sesión, sus enlaces, sus alertas de notas, su lista de agentes y su perfil, y OpenBot es rechazado en su próxima llamada.",
+    ),
+    (
+        "Revoked the sign-in of {name}. OpenBot is refused on its next call and its note alerts stop.",
+        "Se revocó el inicio de sesión de {name}. OpenBot es rechazado en su próxima llamada y sus alertas de notas se detienen.",
+    ),
+    ("(this computer)", "(esta computadora)"),
+    (
+        "Approve only if you just started this sign-in in OpenBot on this computer.",
+        "Aprueba solo si acabas de iniciar este inicio de sesión en OpenBot en esta computadora.",
+    ),
+    (
+        "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
+        "Esta dirección no es de una rutina de OpenBot. Cópiala de la rutina en OpenBot.",
+    ),
+    (
+        "This is not the signing secret of an OpenBot routine. Copy it again from the routine in OpenBot.",
+        "Este no es el secreto de firma de una rutina de OpenBot. Cópialo de nuevo desde la rutina en OpenBot.",
+    ),
+    (
+        "OpenBot is not signed in. Finish its sign-in first.",
+        "OpenBot no ha iniciado sesión. Termina primero su inicio de sesión.",
+    ),
+    (
+        "This line already holds the most note alerts it can.",
+        "Esta línea ya tiene el máximo de alertas de notas que puede tener.",
+    ),
+    (
+        "OpenBot says this routine does not exist.",
+        "OpenBot dice que esta rutina no existe.",
+    ),
+    (
+        "OpenBot is closed or busy on that computer. Open it and try again.",
+        "OpenBot está cerrado u ocupado en esa computadora. Ábrelo e inténtalo de nuevo.",
+    ),
+    (
+        "OpenBot did not answer. Try again.",
+        "OpenBot no respondió. Inténtalo de nuevo.",
+    ),
+    (
+        "Asked OpenBot. The list changes when it answers.",
+        "Se le preguntó a OpenBot. La lista cambia cuando responda.",
+    ),
+    (
+        "That agent is not in the list any more. Choose one of the agents below.",
+        "Ese agente ya no está en la lista. Elige uno de los agentes de abajo.",
+    ),
+    ("Note alerts · {name}", "Alertas de notas · {name}"),
+    (
+        "When a note arrives, Arauto sends a signed message to a routine in OpenBot.",
+        "Cuando llega una nota, Arauto envía un mensaje firmado a una rutina de OpenBot.",
+    ),
+    (
+        "Webhook address of the routine",
+        "Dirección del webhook de la rutina",
+    ),
+    (
+        "Only addresses that start with https://signal.openbot.run/v1/webhooks/ are accepted.",
+        "Solo se aceptan direcciones que empiecen con https://signal.openbot.run/v1/webhooks/.",
+    ),
+    (
+        "Secret saved · never shown",
+        "Secreto guardado · nunca se muestra",
+    ),
+    ("Turn off note alerts", "Desactivar los alertas de notas"),
+    (
+        "Signing secret of the OpenBot routine",
+        "Secreto de firma de la rutina de OpenBot",
+    ),
+    (
+        "In OpenBot, open the routine, regenerate its signing secret, copy it and paste it here. Arauto never shows it again.",
+        "En OpenBot, abre la rutina, regenera su secreto de firma, cópialo y pégalo aquí. Arauto nunca lo vuelve a mostrar.",
+    ),
+    ("Turn off note alerts?", "¿Desactivar los alertas de notas?"),
+    (
+        "Arauto stops sending the note message to the OpenBot routine. The address and the key are deleted. Notes wait in the thread until OpenBot calls the hub.",
+        "Arauto deja de enviar el mensaje de nota a la rutina de OpenBot. Se borran la dirección y la clave. Las notas esperan en la conversación hasta que OpenBot llame al hub.",
+    ),
+    ("Turn off", "Desactivar"),
+    (
+        "Who receives the notes · {name}",
+        "Quién recibe las notas · {name}",
+    ),
+    (
+        "{lost}, the agent you chose before, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list. Choose another below if you prefer.",
+        "{lost}, el agente que elegiste antes, no está en la última lista de OpenBot. Ahora las notas van a {sender}, el agente que envió la lista. Elige otro abajo si lo prefieres.",
+    ),
+    (
+        "OpenBot sends its list after signing in.",
+        "OpenBot envía su lista después de iniciar sesión.",
+    ),
+    (
+        "Set up note alerts to be able to ask it for the list.",
+        "Configura los alertas de notas para poder pedirle la lista.",
+    ),
+    ("List received {time}", "Lista recibida {time}"),
+    (
+        "Ask OpenBot for the list again",
+        "Pedir la lista de nuevo a OpenBot",
+    ),
+    ("Search agents", "Buscar agentes"),
+    (
+        "Agent that receives the notes",
+        "Agente que recibe las notas",
+    ),
+    ("No agent matches", "Ningún agente coincide"),
+    (
+        "Sent this list · default",
+        "Envió esta lista · predeterminado",
+    ),
 ];

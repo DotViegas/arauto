@@ -10,12 +10,19 @@
 //! key of the organization, never audited and never logged; the address is never audited or
 //! logged either. Every call to the address (the challenge and each event) is signed as the
 //! Standard Webhooks say, so the platform can check that it came from this hub.
+//!
+//! An OpenBot line does not subscribe: the admin sets its note alert in the panel (decision
+//! 0068). The alert is signed the same way; its body has the shape an OpenBot routine takes, a
+//! `type` on top and the pointer in `data`, with the agent of OpenBot the notes go to. The hub
+//! also asks the routine for the list of the agents of OpenBot with one signed call outside the
+//! queue ([`request_team`]).
 
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
 use arauto_protocol::clock::Clock;
+use arauto_protocol::names::HermesName;
 use data_encoding::{BASE64, BASE64_NOPAD, BASE64URL_NOPAD};
 use hkdf::hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Value, json};
@@ -32,11 +39,13 @@ use crate::db::{self, ResolvedOrg, SystemTask};
 use crate::fetch::Refused;
 use crate::fetch::outbound::{Answered, OutMethod, Outbound, Outgoing};
 use crate::network::{Caller, iso};
-use crate::repo::events::{Delivery, Due, Finished, classify};
+use crate::repo::events::{Delivery, Due, Finished, StopReason, classify, classify_alert};
 use crate::repo::{self, RepoError};
 
 /// The only event there is.
 const EVENT_NAME: &str = "note.received";
+/// The type of the call that asks OpenBot for the list of its agents.
+const TEAM_REQUESTED: &str = "agents.requested";
 /// What a subscription lives for when the platform says nothing: 24 hours.
 const TTL_DEFAULT_MS: i64 = 86_400_000;
 /// The longest a subscription lives without a renewal: 7 days.
@@ -146,6 +155,7 @@ async fn failed(hub: &Hub, error: RepoError, what: &'static str) {
 struct Posted {
     notice: usize,
     subscription: Uuid,
+    alert: bool,
     status: Option<u16>,
 }
 
@@ -153,6 +163,7 @@ struct Posted {
 struct Job {
     notice: usize,
     subscription: Uuid,
+    alert: bool,
     url: String,
     secret: Zeroizing<Vec<u8>>,
     event_id: String,
@@ -165,6 +176,7 @@ struct Round {
     waiting: usize,
     done: Vec<Uuid>,
     gone: Vec<Uuid>,
+    stopped: Vec<(Uuid, StopReason)>,
 }
 
 /// Posts every leased notice to its subscriptions, at most [`IN_FLIGHT`] posts at once, and
@@ -190,6 +202,7 @@ async fn deliver(hub: &Hub, organization: ResolvedOrg, due: Vec<Due>) {
                 .to_string()
                 .into_bytes(),
         );
+        let alert_body = Arc::new(alert_envelope(notice, &timestamp).to_string().into_bytes());
         let mut waiting = 0;
         for sub in &notice.subscriptions {
             match key.open_event_secret(sub.id, &sub.secret_enc) {
@@ -198,10 +211,11 @@ async fn deliver(hub: &Hub, organization: ResolvedOrg, due: Vec<Due>) {
                     jobs.push_back(Job {
                         notice: index,
                         subscription: sub.id,
+                        alert: sub.alert,
                         url: sub.callback_url.clone(),
                         secret,
                         event_id: event_id.clone(),
-                        body: Arc::clone(&body),
+                        body: Arc::clone(if sub.alert { &alert_body } else { &body }),
                     });
                 }
                 // A secret that does not open is neither done nor gone: the notice comes back.
@@ -213,6 +227,7 @@ async fn deliver(hub: &Hub, organization: ResolvedOrg, due: Vec<Due>) {
             waiting,
             done: Vec::new(),
             gone: Vec::new(),
+            stopped: Vec::new(),
         });
     }
     // A notice without a post to make ends at once.
@@ -235,9 +250,15 @@ async fn deliver(hub: &Hub, organization: ResolvedOrg, due: Vec<Due>) {
         let Some(round) = rounds.get_mut(posted.notice) else {
             continue;
         };
-        match posted.status.map(classify) {
+        let read = if posted.alert {
+            classify_alert
+        } else {
+            classify
+        };
+        match posted.status.map(read) {
             Some(Delivery::Done) => round.done.push(posted.subscription),
             Some(Delivery::Gone) => round.gone.push(posted.subscription),
+            Some(Delivery::Stop(reason)) => round.stopped.push((posted.subscription, reason)),
             Some(Delivery::Retry) | None => {}
         }
         round.waiting = round.waiting.saturating_sub(1);
@@ -248,6 +269,12 @@ async fn deliver(hub: &Hub, organization: ResolvedOrg, due: Vec<Due>) {
 }
 
 async fn finish(hub: &Hub, organization: ResolvedOrg, round: &Round) {
+    // A stopped alert is out of the count before the notice is decided: with no other
+    // subscription, the notice waits in the thread.
+    let stopped = repo::events::stop(hub.sweep_pool(), organization, &round.stopped, hub.now_ms());
+    if let Err(error) = stopped.await {
+        failed(hub, error, "a note alert could not be stopped").await;
+    }
     let result = repo::events::finish(
         hub.sweep_pool(),
         organization,
@@ -283,6 +310,24 @@ fn envelope(notice: &Due, event_id: &str, timestamp: &str) -> Value {
     })
 }
 
+/// The body of the note alert of an OpenBot line, in the shape an OpenBot routine takes: the
+/// type on top, then the same pointer as [`envelope`] and the agent of OpenBot the notes go to.
+/// Never the text of a note.
+fn alert_envelope(notice: &Due, timestamp: &str) -> Value {
+    json!({
+        "type": EVENT_NAME,
+        "occurredAt": timestamp,
+        "data": {
+            "from": notice.from.as_str(),
+            "thread_id": notice.thread_id.map(|thread| thread.as_hyphenated().to_string()),
+            "count": notice.count,
+            "instruction": notice.instruction,
+            "position": notice.position.as_str(),
+            "to": notice.to,
+        },
+    })
+}
+
 /// Makes one post. No status is no answer: a refusal or a timeout.
 async fn post(outbound: Arc<dyn Outbound>, clock: Arc<dyn Clock>, job: Job) -> Posted {
     let outgoing = signed_post(
@@ -304,6 +349,7 @@ async fn post(outbound: Arc<dyn Outbound>, clock: Arc<dyn Clock>, job: Job) -> P
     Posted {
         notice: job.notice,
         subscription: job.subscription,
+        alert: job.alert,
         status,
     }
 }
@@ -620,6 +666,8 @@ enum State {
     Room,
     /// A new address, and the line already holds the most it may.
     Full,
+    /// The address is the one of the note alert the admin set in the panel.
+    Taken,
 }
 
 async fn read_state(
@@ -641,8 +689,8 @@ async fn read_state(
     if locked.is_none() {
         return Err(RepoError::Inconsistent("the line of a caller is gone"));
     }
-    let existing: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM event_subscription \
+    let existing: Option<(Uuid, bool)> = sqlx::query_as(
+        "SELECT id, origin = 'panel' FROM event_subscription \
          WHERE organization_id = $1 AND hermes_id = $2 AND callback_url = $3",
     )
     .bind(organization.id())
@@ -650,8 +698,11 @@ async fn read_state(
     .bind(url)
     .fetch_optional(&mut *tx)
     .await?;
-    if let Some(id) = existing {
-        return Ok(State::Renewal(id));
+    match existing {
+        // Only the admin changes the note alert set in the panel.
+        Some((_, true)) => return Ok(State::Taken),
+        Some((id, false)) => return Ok(State::Renewal(id)),
+        None => {}
     }
     let live: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM event_subscription \
@@ -691,6 +742,7 @@ async fn subscribe(
         match state {
             State::Renewal(id) => id,
             State::Full => return Err(RpcError::invalid("too many subscriptions")),
+            State::Taken => return Err(RpcError::invalid("Invalid params")),
             State::Room => Uuid::new_v4(),
         }
     };
@@ -712,6 +764,7 @@ async fn subscribe(
     let (id, renewed) = match state {
         State::Renewal(id) => (id, true),
         State::Full => return Err(RpcError::invalid("too many subscriptions")),
+        State::Taken => return Err(RpcError::invalid("Invalid params")),
         State::Room => (planned, false),
     };
     let sealed = key
@@ -805,7 +858,8 @@ async fn unsubscribe(
     let mut tx = hub.pool().begin().await.map_err(|e| internal(&e.into()))?;
     let deleted: Option<Uuid> = sqlx::query_scalar(
         "DELETE FROM event_subscription \
-         WHERE organization_id = $1 AND id = $2 AND hermes_id = $3 RETURNING id",
+         WHERE organization_id = $1 AND id = $2 AND hermes_id = $3 AND origin = 'mcp' \
+         RETURNING id",
     )
     .bind(caller.organization.id())
     .bind(id)
@@ -836,6 +890,185 @@ fn parse_subscription(text: &str) -> Option<Uuid> {
         return None;
     }
     Uuid::parse_str(hex).ok()
+}
+
+// ------------------------------------------------------------- the note alert of OpenBot
+
+/// The only addresses a note alert may have: a routine of OpenBot.
+const ALERT_PREFIX: &str = "https://signal.openbot.run/v1/webhooks/";
+/// The longest identifier of a routine of OpenBot.
+const ROUTINE_ID_MAX: usize = 128;
+
+/// Whether `text` is the address of a routine of OpenBot: the fixed prefix and an identifier of
+/// 1 to 128 of `A-Z a-z 0-9 _ -`. Nothing else: no query, fragment, port, user or other path.
+pub(crate) fn alert_address_ok(text: &str) -> bool {
+    text.strip_prefix(ALERT_PREFIX).is_some_and(|id| {
+        (1..=ROUTINE_ID_MAX).contains(&id.len())
+            && id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
+    })
+}
+
+/// The outcome of [`set_alert`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AlertOutcome {
+    /// The alert is set.
+    Set {
+        /// Whether it took the place of another.
+        replaced: bool,
+    },
+    /// The address is not the one of a routine of OpenBot.
+    BadAddress,
+    /// The secret is not `whsec_` and the base64 of 24 to 64 bytes.
+    BadSecret,
+    /// There is no OpenBot line with that name.
+    NotFound,
+    /// The line has no active sign-in.
+    NotSignedIn,
+    /// The line already holds the most subscriptions it may.
+    Full,
+}
+
+/// The admin sets the note alert of the OpenBot line `name`: the address of a routine and the
+/// signing secret the admin pasted. The secret is sealed with the key of the organization in
+/// this call and never comes back: not in the outcome, a log or the audit.
+///
+/// # Errors
+/// What the database returns; [`RepoError::Restored`] when it is behind the audit mark.
+pub(crate) async fn set_alert(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    admin: &repo::Admin,
+    name: &HermesName,
+    address: &str,
+    secret: &str,
+    now: i64,
+) -> Result<AlertOutcome, RepoError> {
+    let address = address.trim();
+    if !alert_address_ok(address) {
+        return Ok(AlertOutcome::BadAddress);
+    }
+    let Some(secret) = WebhookSecret::parse(secret.trim()) else {
+        return Ok(AlertOutcome::BadSecret);
+    };
+    let key = repo::device::organization_key(hub.pool(), organization, hub.vault()).await?;
+    let id = Uuid::new_v4();
+    let sealed = key.seal_event_secret(id, secret.bytes())?;
+    let outcome = repo::openbot::set_alert(
+        hub.pool(),
+        hub.mark(),
+        organization,
+        admin,
+        name,
+        repo::openbot::NewAlert {
+            id,
+            address,
+            secret_enc: &sealed,
+        },
+        now,
+    )
+    .await?;
+    Ok(match outcome {
+        repo::openbot::SetAlert::Set { replaced } => AlertOutcome::Set { replaced },
+        repo::openbot::SetAlert::NotFound => AlertOutcome::NotFound,
+        repo::openbot::SetAlert::NotSignedIn => AlertOutcome::NotSignedIn,
+        repo::openbot::SetAlert::Full => AlertOutcome::Full,
+    })
+}
+
+/// What asking OpenBot for the list of its agents gave.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TeamRequest {
+    /// The routine took the call: the list comes when an agent of OpenBot sends it.
+    Sent,
+    /// OpenBot is closed or busy on its computer (503).
+    Closed,
+    /// The routine answered that it was deleted or refused the signature: the alert stopped.
+    Stopped(StopReason),
+    /// Any other answer, or none.
+    Failed,
+    /// The line has no note alert, or a stopped one: there is nowhere to call.
+    NoAlert,
+}
+
+impl TeamRequest {
+    const fn word(self) -> &'static str {
+        match self {
+            TeamRequest::Sent => "sent",
+            TeamRequest::Closed => "closed",
+            TeamRequest::Stopped(StopReason::Deleted) => "deleted",
+            TeamRequest::Stopped(StopReason::Refused) => "refused",
+            TeamRequest::Failed => "failed",
+            TeamRequest::NoAlert => "no_alert",
+        }
+    }
+}
+
+/// The admin asks OpenBot for the list of its agents again: one signed call to the routine of
+/// the note alert of the line, outside the queue, with a fixed type and no text.
+///
+/// # Errors
+/// What the database returns.
+pub(crate) async fn request_team(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    admin: &repo::Admin,
+    hermes_id: Uuid,
+) -> Result<TeamRequest, RepoError> {
+    let now = hub.now_ms();
+    let Some((id, url, sealed)) =
+        repo::openbot::alert_for_call(hub.pool(), organization, hermes_id).await?
+    else {
+        return Ok(TeamRequest::NoAlert);
+    };
+    let key = repo::device::organization_key(hub.pool(), organization, hub.vault()).await?;
+    let secret = key.open_event_secret(id, &sealed)?;
+    let body = json!({"type": TEAM_REQUESTED, "occurredAt": iso(now)})
+        .to_string()
+        .into_bytes();
+    let outgoing = signed_post(
+        &url,
+        &secret,
+        &format!("msg_{}", Uuid::new_v4().simple()),
+        now / 1000,
+        id,
+        body,
+        DELIVERY_DEADLINE,
+    );
+    let outcome = match hub
+        .outbound()
+        .send(outgoing)
+        .await
+        .map(|answer| answer.status)
+    {
+        Ok(200..=299) => TeamRequest::Sent,
+        Ok(503) => TeamRequest::Closed,
+        Ok(status) => match classify_alert(status) {
+            Delivery::Stop(reason) => TeamRequest::Stopped(reason),
+            _ => TeamRequest::Failed,
+        },
+        Err(refused) => {
+            tracing::warn!(
+                reason = refused.as_str(),
+                "the list of OpenBot was not asked for"
+            );
+            TeamRequest::Failed
+        }
+    };
+    if let TeamRequest::Stopped(reason) = outcome {
+        repo::events::stop(hub.pool(), organization, &[(id, reason)], now).await?;
+    }
+    repo::openbot::record_request(
+        hub.pool(),
+        organization,
+        admin,
+        hermes_id,
+        outcome.word(),
+        now,
+    )
+    .await?;
+    Ok(outcome)
 }
 
 #[cfg(test)]
@@ -984,5 +1217,91 @@ mod tests {
         for bad in [json!(0), json!(-5), json!(1.5), json!("1000"), json!(true)] {
             assert_eq!(read(Some(bad)), Err(INVALID_PARAMS));
         }
+    }
+    #[test]
+    fn only_the_address_of_an_openbot_routine_is_an_alert_address() {
+        assert!(alert_address_ok(
+            "https://signal.openbot.run/v1/webhooks/wh_TEST"
+        ));
+        assert!(alert_address_ok(&format!(
+            "https://signal.openbot.run/v1/webhooks/{}",
+            "a".repeat(ROUTINE_ID_MAX)
+        )));
+        for bad in [
+            "",
+            "https://signal.openbot.run/v1/webhooks/",
+            "http://signal.openbot.run/v1/webhooks/wh_TEST",
+            "https://signal.openbot.run:443/v1/webhooks/wh_TEST",
+            "https://user@signal.openbot.run/v1/webhooks/wh_TEST",
+            "https://signal.openbot.run.invalid/v1/webhooks/wh_TEST",
+            "https://signal.openbot.run/v1/webhooks/wh_TEST?x=1",
+            "https://signal.openbot.run/v1/webhooks/wh_TEST#x",
+            "https://signal.openbot.run/v1/webhooks/wh_TEST/more",
+            "https://signal.openbot.run/v1/webhooks/../admin",
+            "https://signal.openbot.run/v1/webhooks/wh%5FTEST",
+            "https://signal.openbot.run/v1/webhooks/wh.TEST",
+            "https://SIGNAL.openbot.run/v1/webhooks/wh_TEST",
+            "https://retorno.invalid/cb",
+            " https://signal.openbot.run/v1/webhooks/wh_TEST",
+        ] {
+            assert!(!alert_address_ok(bad), "{bad}");
+        }
+        assert!(!alert_address_ok(&format!(
+            "https://signal.openbot.run/v1/webhooks/{}",
+            "a".repeat(ROUTINE_ID_MAX + 1)
+        )));
+    }
+
+    #[test]
+    fn the_alert_of_openbot_carries_its_type_and_pointers_never_the_text() {
+        let due = Due {
+            notice_id: Uuid::nil(),
+            hermes_id: Uuid::nil(),
+            from: HermesName::parse("dora").unwrap_or_else(|_| unreachable!()),
+            count: 2,
+            instruction: true,
+            thread_id: Some(Uuid::nil()),
+            position: arauto_protocol::instruction::Position::Same,
+            attempts: 1,
+            subscriptions: Vec::new(),
+            to: Some("agent_1".to_owned()),
+        };
+        let body = alert_envelope(&due, "2026-12-10T12:00:00Z");
+        assert_eq!(body["type"], "note.received");
+        assert_eq!(body["occurredAt"], "2026-12-10T12:00:00Z");
+        let data = body["data"].as_object().unwrap_or_else(|| unreachable!());
+        let mut keys: Vec<&str> = data.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "count",
+                "from",
+                "instruction",
+                "position",
+                "thread_id",
+                "to"
+            ]
+        );
+        assert_eq!(data["to"], "agent_1");
+        assert_eq!(data["from"], "dora");
+        let before = Due { to: None, ..due };
+        assert!(alert_envelope(&before, "t")["data"]["to"].is_null());
+    }
+
+    #[test]
+    fn an_alert_stops_on_a_deleted_routine_or_a_refused_signature() {
+        assert_eq!(classify_alert(404), Delivery::Stop(StopReason::Deleted));
+        assert_eq!(classify_alert(410), Delivery::Stop(StopReason::Deleted));
+        assert_eq!(classify_alert(401), Delivery::Stop(StopReason::Refused));
+        assert_eq!(classify_alert(202), Delivery::Done);
+        assert_eq!(classify_alert(200), Delivery::Done);
+        assert_eq!(classify_alert(503), Delivery::Retry);
+        assert_eq!(classify_alert(500), Delivery::Retry);
+        assert_eq!(classify_alert(400), Delivery::Retry);
+        // A subscription of the MCP keeps its rules.
+        assert_eq!(classify(404), Delivery::Retry);
+        assert_eq!(classify(401), Delivery::Retry);
+        assert_eq!(classify(410), Delivery::Gone);
     }
 }

@@ -269,3 +269,49 @@ The first three also exist on a Hermes (family Network, protocol 7) with the sam
 **The delivery.** The envelope carries `eventId` (`evt_` plus a UUID without hyphens) and `data`: `from`, `thread_id`, `count`, `instruction`, `position`. It never carries the text of a note; the agent reads it with `arauto_read_thread`. The request is signed as Standard Webhooks: headers `webhook-id`, `webhook-timestamp` and `webhook-signature` (`v1,` plus base64 HMAC-SHA256 of `id.timestamp.body`). A 2xx, or a 413, counts as delivered; a 410 deletes the subscription; anything else is tried again after 5 seconds times 2 for each earlier failure, up to 300 seconds, and the notice is given up at 24 hours. The hub sends a notice every 2 seconds in batches of up to 16, 8 at a time, 10 seconds each. The outbound client never follows a redirect, refuses a private address and sends `User-Agent: Arauto-Hub/<version>`. The secret is shown nowhere after the call and only its use is kept.
 
 **Not guaranteed.** Whether a given platform calls `events/subscribe` on its own, or only when the user asks, is not known; the panel tells the admin to ask the agent to subscribe ([07](07-telas.md), T11). Without a subscription the notice waits until the agent calls the hub.
+
+## 9. OpenBot (10/12/2026)
+
+**Proposal, built, tested against fakes, not tried with a real OpenBot** ([decision 0068](decisoes/0068-openbot-na-rede.md)). An OpenBot line uses the endpoint of section 7 with the same six tools, plus one that no other kind sees. OpenBot does not call `events/subscribe`: the admin sets its note alert in the panel ([07](07-telas.md), T11).
+
+**`arauto_set_team`, only for OpenBot lines.** It is in `tools/list` of an OpenBot line, last, and a call from any other kind gets the same answer as an unknown tool. Its description is compiled into the hub. An agent of OpenBot sends the list of OpenBot's agents so that the admin can choose which one receives the notes. The new list replaces the one before.
+
+| Argument | Limit (counted in characters, not bytes) |
+|---|---|
+| `sender_id` | The caller's own id in OpenBot; 1 to 64 of `A-Z a-z 0-9 _ -`; it must be one of the ids in `agents`. |
+| `agents` | 1 to 200 items, no other field. |
+| `agents[].id` | 1 to 64 of `A-Z a-z 0-9 _ -`, without repeats in the list. |
+| `agents[].name` | 1 to 80, one line. |
+| `agents[].title` | Optional, up to 120, one line. |
+| `agents[].description` | Optional, up to 300, one line. |
+
+A line holds no control character, line or paragraph separator, direction mark or tag character. A list outside any limit is **refused whole**, nothing is kept, and the answer is an error (AR-711) with one fixed message that repeats the limits. A call that is accepted answers `{"agents": N}`, the count kept. The text of the list is shown only in the panel, escaped; no tool returns it to another agent, and the audit and the logs hold the count only.
+
+**The alert.** The hub posts to the address of an OpenBot routine, `https://signal.openbot.run/v1/webhooks/<id>`, signed as Standard Webhooks like the delivery of section 8 (the `whsec_` secret is the one the admin pasted). The body is the shape a routine of OpenBot takes: the `type` on top and the pointer in `data`.
+
+```json
+{"type": "note.received", "occurredAt": "2026-12-10T12:00:00Z",
+ "data": {"from": "...", "thread_id": "...", "count": 1, "instruction": false,
+          "position": "same", "to": "agent_id_in_openbot"}}
+```
+
+`data.to` is the OpenBot agent the notes go to: the one the admin chose, or the one that sent the list; before any list it is null. There is no `eventId` in the body (the `webhook-id` header is the same on each retry). The body never carries the text of a note.
+
+When the admin asks for the list again, the hub makes one call outside the queue, with no text:
+
+```json
+{"type": "agents.requested", "occurredAt": "2026-12-10T12:00:00Z"}
+```
+
+**What OpenBot answers.**
+
+| Answer | The hub |
+|---|---|
+| 2xx (including a repeat that OpenBot already has) | Done for this alert. |
+| 503 (the computer is off or busy) and any other answer, or none | Tries again with the wait of section 8 (5 seconds doubling, up to 5 minutes); the notice is given up at 24 hours and the note stays in the thread. For `agents.requested`, a 503 is shown as "OpenBot is closed or busy". |
+| 404 or 410 (the routine was deleted) | **Stops** the alert, with the reason `deleted`. |
+| 401 (the signature was refused) | **Stops** the alert, with the reason `refused`. |
+
+A stopped alert is not posted to again; the panel says why, and it works again only when the admin sets it again. With no other subscription alive, a notice waits in the thread.
+
+**Not guaranteed.** Whether the routine hands the note to the agent in `data.to` and wakes it is up to OpenBot, not to the hub.

@@ -20,7 +20,8 @@ organizacao
  ├── evento_motor                             (inbox)
  ├── ligacao, fio ── recado                   (conversation between Hermes)
  ├── oauth_grant ── oauth_credential          (sign-in of an agent of another platform, proposal)
- │       └── event_subscription               (callback of an agent of another platform, proposal)
+ │       └── event_subscription               (callback of an agent of another platform, or note alert of an OpenBot line, proposal)
+ │  hermes ── agent_team                        (list of the agents of an OpenBot line, proposal)
  └── auditoria, chamada_ferramenta, alerta
 instalacao, chave_hub, versao_conector        (of the installation, no organization)
 ```
@@ -317,7 +318,7 @@ The program's checks are the authority; the `CHECK`s repeat them as a second lin
 
 | Column | What it holds |
 |---|---|
-| `kind` | `hermes` (the default, so every existing row stays one), `openclaw`, `dot`, `grok` or `duet`. Set when the line is created; a trigger refuses any change. `dot`, `grok` and `duet` are the kinds that sign in by OAuth. |
+| `kind` | `hermes` (the default, so every existing row stays one), `openclaw`, `dot`, `grok`, `duet` or `openbot`. Set when the line is created; a trigger refuses any change. `dot`, `grok`, `duet` and `openbot` are the kinds that sign in by OAuth. |
 | `title`, `specialty` | Optional short texts, one line each: 1 to 60 and 1 to 120 characters. Written by the admin when the line is created; no screen edits them afterwards. |
 | `profile`, `profile_set_at` | The text the agent wrote about itself, 1 to 2,000 characters, one line, and when. Both set or both empty. Plain text, not sealed: every agent of the organization can read it ([0064](decisoes/0064-diretorio-e-perfil-do-agente.md)). The admin can delete it. |
 | `approver_hermes_id` | The Hermes that asks a person for the agent. Only an OAuth kind may have one, never itself, in the same organization (foreign key). It counts only while the named line is a Hermes, is not removed and has a link with the agent in each direction; otherwise the hub treats it as none. |
@@ -340,6 +341,32 @@ The three texts refuse control characters, line and paragraph separators, direct
 **audit**: `actor_kind` also accepts `agent`, an agent of another platform acting through its sign-in. New target kinds: `oauth_grant` and `event_subscription`. New actions: `oauth.approved`, `oauth.revoked`, `oauth.refresh_reused` and `hermes.approver_changed` are security events; `oauth.refused`, `event.subscribed`, `event.unsubscribed`, `profile.changed`, `profile.deleted`, `note.sent` and `hermes.signin_opened` are ordinary ones. `note.sent` is written for every note, by a Hermes or an agent, with ids, `instruction`, the position at send time, the `outcome` and `caused_by` when it names a note the sender received or a WhatsApp notice that woke it (otherwise a flag says it did not match); never the text ([0066](decisoes/0066-cadeia-de-pedidos-na-auditoria.md)). `profile.changed` carries the length only. Two partial indexes serve the list of instructions received and the chain.
 
 **Alert.** One new type, `oauth_refresh_reused`: a refresh credential was presented twice and the hub ended the sign-in.
+
+**OpenBot, 10/12/2026** ([decision 0068](decisoes/0068-openbot-na-rede.md), proposal; built, tested against fakes, not tried with a real OpenBot). Migration 0033 (`0033_openbot_agent.sql`, forward only) only adds.
+
+**hermes** accepts the kind `openbot` (the checks `hermes_kind_known`, `hermes_approver_only_oauth` and `hermes_signin_only_oauth` are rebuilt with it) and gains, all for an `openbot` line only (a `CHECK` keeps them empty for any other kind):
+
+| Column | What it holds |
+|---|---|
+| `team_sender_id`, `team_received_at` | The identifier of the OpenBot agent that sent the list, and when it arrived. Both set or both empty. |
+| `team_orchestrator_id` | The agent the admin chose to receive the notes; empty means the sender. It needs a list (`CHECK`). |
+| `team_lost_name` | The name of the chosen agent when a new list no longer holds it; the notes then go to the sender and the panel shows an amber notice. Empty otherwise. |
+| `alert_off_at` | When the admin turned the note alert off; the panel remembers it. |
+
+The identifiers accept only `A-Z a-z 0-9 _ -`, 1 to 64 characters; the name takes the same text class as the other texts of this section.
+
+**agent_team**: the list of the agents of an OpenBot line. `organization_id`, `hermes_id`, `agent_id`, `name` (1 to 80 characters), `title` (up to 120), `description` (up to 300) and `position` (0 to 199, the order of the list). The key is (`hermes_id`, `agent_id`) and the position is unique per line, so the list has at most 200 agents and no repeat. The three texts are hostile: one line, the same refused characters as above, shown only in the panel and always escaped. A new list replaces the old one whole; removing the line deletes it.
+
+**event_subscription** gains:
+
+| Column | What it holds |
+|---|---|
+| `origin` | `mcp` (the default: the platform subscribed through `events/subscribe`) or `panel` (the note alert the admin set). The plan foresaw a `format` column; it was not made, because the signature is always Standard Webhooks. |
+| `stopped_reason`, `stopped_at` | `deleted` (the routine answered 404 or 410) or `refused` (401), and when. Both set or both empty; only for `panel`. A stopped alert is never posted to and does not count as a subscription for a notice. |
+
+`grant_id` may now be empty: a `panel` alert belongs to the line, not to a sign-in, and an `mcp` one always has a grant (`CHECK`). The address of a `panel` alert must be `https://signal.openbot.run/v1/webhooks/<id>`, with the identifier of 1 to 128 characters of `A-Z a-z 0-9 _ -` (`CHECK`). A partial unique index allows one `panel` alert per line; it counts among the 4 subscriptions of the line, and `expires_at` holds the largest number (no end). The alert is deleted when the sign-in ends for any reason except being replaced by a newly approved one (revoked, code or refresh credential refused, reused or expired), and when the line is removed.
+
+**audit**: new actions `note_alert.set` and `note_alert.off` are security events (they decide where a signed message goes); `note_alert.stopped` (with the reason, written by the system), `agent_team.received` (the count, never the text), `agent_team.orchestrator_chosen` and `agent_team.requested` (with the outcome word) are ordinary ones. None carries the address, the secret or the text of the list.
 
 **Retention.** The events loop sweeps every 60 seconds: a grant whose code was not used ends a minute after the code stopped being good (`code_expired`; the code itself is good for 60 seconds); an active grant whose newest refresh credential expired ends (`refresh_expired`); expired subscriptions are deleted; credentials that ended or expired more than a day ago are deleted. A peer notice that nobody took within 24 hours expires, for an agent of another platform as for a Hermes.
 

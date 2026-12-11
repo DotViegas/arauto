@@ -4,6 +4,10 @@
 //! A client is known in one of two ways and no other. Its identifier is an `https://` address
 //! whose document lists its redirect addresses, or it starts with `arauto_dc_` and carries its
 //! own data signed with a key of the hub, so that the hub stores nothing for it.
+//!
+//! Every redirect address is `https://`, with one exception: the document of OpenBot, a desktop
+//! program known only by [`OPENBOT_CLIENT_ID`], may list `http://127.0.0.1:<port>/<path>`, and
+//! the sign-in may come back on any port of that address (RFC 8252, section 7.3).
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -39,6 +43,11 @@ pub(crate) const DCR_PAYLOAD_MAX: usize = 2_048;
 const MAC_BYTES: usize = 16;
 /// The longest `client_name`, in characters.
 pub(crate) const NAME_MAX: usize = 200;
+/// The client identifier of OpenBot, a desktop program: the only client whose redirect
+/// addresses may return to this computer, and the only one of the platform OpenBot.
+pub(crate) const OPENBOT_CLIENT_ID: &str = "https://openbot.run/oauth/mcp-client.json";
+/// The only start of a return to this computer: `http`, and the host `127.0.0.1` with a port.
+const LOOPBACK_PREFIX: &str = "http://127.0.0.1:";
 
 /// The host (lowercase, without the port) and the origin of an `https://` address, when it
 /// is one the hub accepts: absolute, `https`, a host, no user, no fragment, at most 2048 bytes,
@@ -101,13 +110,81 @@ pub(crate) fn redirect_ok(uri: &str) -> bool {
 }
 
 /// The origin (`https://host[:port]`) of an address that passes [`redirect_ok`].
-pub(crate) fn origin_of(uri: &str) -> Option<String> {
+#[cfg(test)]
+fn origin_of(uri: &str) -> Option<String> {
     split(uri).map(|(_, origin)| origin)
 }
 
 /// The host, lowercase and without the port, of an address that passes [`redirect_ok`].
-pub(crate) fn host_of(uri: &str) -> Option<String> {
+fn host_of(uri: &str) -> Option<String> {
     split(uri).map(|(host, _)| host)
+}
+
+/// The port and the rest (the path and the query) of a return to this computer:
+/// `http://127.0.0.1:<port><rest>`, with a port of 1 to 65535 written in digits, a rest that
+/// starts with `/`, no user, no fragment, at most 2048 bytes and only visible ASCII.
+/// `localhost`, `[::1]`, another address and another scheme are not one.
+fn split_loopback(uri: &str) -> Option<(u16, &str)> {
+    if uri.len() > URI_MAX || !uri.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return None;
+    }
+    if uri.contains(['#', '\\', '@']) {
+        return None;
+    }
+    let after = uri.strip_prefix(LOOPBACK_PREFIX)?;
+    let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+    let (port, rest) = after.split_at(digits);
+    if !(1..=5).contains(&port.len()) || port.starts_with('0') || !rest.starts_with('/') {
+        return None;
+    }
+    match port.parse::<u16>() {
+        Ok(port @ 1..) => Some((port, rest)),
+        _ => None,
+    }
+}
+
+/// Whether `client_id` may list `uri` as a redirect address: an address that passes
+/// [`redirect_ok`], or, for OpenBot only, a return to this computer.
+pub(crate) fn redirect_allowed(client_id: &str, uri: &str) -> bool {
+    redirect_ok(uri) || (client_id == OPENBOT_CLIENT_ID && split_loopback(uri).is_some())
+}
+
+/// Whether the redirect address `asked` of a sign-in is the address `listed` by its client:
+/// the same text, or, for OpenBot only, a return to this computer with the same path and query
+/// on any port (RFC 8252, section 7.3: the program takes another port when its own is busy).
+pub(crate) fn redirect_matches(client_id: &str, listed: &str, asked: &str) -> bool {
+    if listed == asked && redirect_ok(asked) {
+        return true;
+    }
+    client_id == OPENBOT_CLIENT_ID
+        && matches!(
+            (split_loopback(listed), split_loopback(asked)),
+            (Some((_, own)), Some((_, other))) if own == other
+        )
+}
+
+/// The host and the origin of the redirect address of a sign-in of `client_id`, as the
+/// approval page shows them and as its policy lets a form go: those of [`split`], or
+/// `127.0.0.1` and `http://127.0.0.1:<port>` for a return of OpenBot to this computer.
+pub(crate) fn redirect_parts(client_id: &str, uri: &str) -> Option<(String, String)> {
+    if let Some(parts) = split(uri) {
+        return Some(parts);
+    }
+    if client_id != OPENBOT_CLIENT_ID {
+        return None;
+    }
+    let (port, _) = split_loopback(uri)?;
+    Some(("127.0.0.1".to_owned(), format!("{LOOPBACK_PREFIX}{port}")))
+}
+
+/// The platform of a sign-in: OpenBot for its exact client identifier, otherwise the platform
+/// of the redirect address ([`platform_of`]).
+pub(crate) fn platform_of_client(client_id: &str, uri: &str) -> Platform {
+    if client_id == OPENBOT_CLIENT_ID {
+        Platform::Openbot
+    } else {
+        platform_of(uri)
+    }
 }
 
 /// The platform of a client, from the host of its redirect address. Anything else is
@@ -165,7 +242,7 @@ impl ClientCache {
 
 /// The redirect addresses a document lists, when it is a good document of `client_id`: status
 /// 200, a JSON object whose `client_id` is the address itself, one to ten redirect addresses
-/// that pass [`redirect_ok`], and no authentication method but `none`.
+/// that `client_id` may list ([`redirect_allowed`]), and no authentication method but `none`.
 pub(crate) fn document_redirects(client_id: &str, status: u16, body: &[u8]) -> Option<Vec<String>> {
     if status != 200 {
         return None;
@@ -182,7 +259,7 @@ pub(crate) fn document_redirects(client_id: &str, status: u16, body: &[u8]) -> O
     let mut redirects = Vec::with_capacity(listed.len());
     for item in listed {
         let uri = item.as_str()?;
-        if !redirect_ok(uri) {
+        if !redirect_allowed(client_id, uri) {
             return None;
         }
         redirects.push(uri.to_owned());
@@ -322,6 +399,162 @@ mod tests {
         let edge = format!("https://platform.example/{}", "a".repeat(2_048 - 25));
         assert_eq!(edge.len(), 2_048);
         assert!(redirect_ok(&edge));
+    }
+
+    const OPENBOT_REDIRECT: &str = "http://127.0.0.1:28417/mcp-auth";
+
+    #[test]
+    fn only_openbot_may_list_a_return_to_this_computer() {
+        assert!(redirect_allowed(OPENBOT_CLIENT_ID, OPENBOT_REDIRECT));
+        assert!(redirect_allowed(
+            OPENBOT_CLIENT_ID,
+            "https://platform.example/cb"
+        ));
+        // Another client, even one served from the same host, keeps https only.
+        for other in [
+            "https://openbot.run/oauth/other.json",
+            "https://openbot.run/oauth/mcp-client.json/",
+            "https://OPENBOT.RUN/oauth/mcp-client.json",
+            "https://platform.example/client.json",
+            "arauto_dc_x",
+        ] {
+            assert!(!redirect_allowed(other, OPENBOT_REDIRECT), "{other}");
+        }
+        // The loopback form is the only http one, for OpenBot too.
+        for bad in [
+            "http://localhost:28417/mcp-auth",
+            "http://[::1]:28417/mcp-auth",
+            "http://127.0.0.2:28417/mcp-auth",
+            "http://127.0.0.1/mcp-auth",
+            "http://127.0.0.1:0/mcp-auth",
+            "http://127.0.0.1:65536/mcp-auth",
+            "http://127.0.0.1:028417/mcp-auth",
+            "http://127.0.0.1:08080/mcp-auth",
+            "http://127.0.0.1:+8080/mcp-auth",
+            "http://127.0.0.1:28417",
+            "http://127.0.0.1:28417?a=b",
+            "http://127.0.0.1:28417/mcp-auth#frag",
+            "http://user@127.0.0.1:28417/mcp-auth",
+            "http://127.0.0.1:28417@evil.example/mcp-auth",
+            "http://127.0.0.1:28417/mcp\\auth",
+            "http://127.0.0.1.evil.example:28417/mcp-auth",
+            "openbot://mcp-auth",
+            "HTTP://127.0.0.1:28417/mcp-auth",
+        ] {
+            assert!(!redirect_allowed(OPENBOT_CLIENT_ID, bad), "{bad}");
+        }
+        assert!(redirect_allowed(
+            OPENBOT_CLIENT_ID,
+            "http://127.0.0.1:1/mcp-auth"
+        ));
+        assert!(redirect_allowed(
+            OPENBOT_CLIENT_ID,
+            "http://127.0.0.1:65535/mcp-auth"
+        ));
+    }
+
+    #[test]
+    fn the_return_of_openbot_matches_on_any_port_and_the_same_path() {
+        let id = OPENBOT_CLIENT_ID;
+        assert!(redirect_matches(id, OPENBOT_REDIRECT, OPENBOT_REDIRECT));
+        assert!(redirect_matches(
+            id,
+            OPENBOT_REDIRECT,
+            "http://127.0.0.1:51234/mcp-auth"
+        ));
+        for bad in [
+            "http://127.0.0.1:51234/mcp-auth/",
+            "http://127.0.0.1:51234/other",
+            "http://127.0.0.1:51234/mcp-auth?x=1",
+            "http://localhost:28417/mcp-auth",
+            "http://127.0.0.2:28417/mcp-auth",
+            "http://127.0.0.1:0/mcp-auth",
+            "openbot://mcp-auth",
+        ] {
+            assert!(!redirect_matches(id, OPENBOT_REDIRECT, bad), "{bad}");
+        }
+        // Another client never matches on another port, nor on an http address at all.
+        let other = "https://platform.example/client.json";
+        assert!(!redirect_matches(other, OPENBOT_REDIRECT, OPENBOT_REDIRECT));
+        assert!(!redirect_matches(
+            other,
+            OPENBOT_REDIRECT,
+            "http://127.0.0.1:51234/mcp-auth"
+        ));
+        assert!(redirect_matches(
+            other,
+            "https://platform.example/cb",
+            "https://platform.example/cb"
+        ));
+        assert!(!redirect_matches(
+            other,
+            "https://platform.example/cb",
+            "https://platform.example:444/cb"
+        ));
+    }
+
+    #[test]
+    fn the_parts_and_the_platform_of_a_return_to_this_computer() {
+        assert_eq!(
+            redirect_parts(OPENBOT_CLIENT_ID, "http://127.0.0.1:51234/mcp-auth"),
+            Some(("127.0.0.1".to_owned(), "http://127.0.0.1:51234".to_owned()))
+        );
+        assert_eq!(
+            redirect_parts("https://platform.example/c.json", OPENBOT_REDIRECT),
+            None
+        );
+        assert_eq!(
+            redirect_parts(
+                "https://platform.example/c.json",
+                "https://Platform.example/cb"
+            ),
+            Some((
+                "platform.example".to_owned(),
+                "https://platform.example".to_owned()
+            ))
+        );
+        assert_eq!(
+            platform_of_client(OPENBOT_CLIENT_ID, OPENBOT_REDIRECT),
+            Platform::Openbot
+        );
+        assert_eq!(
+            platform_of_client(OPENBOT_CLIENT_ID, "https://claude.ai/cb"),
+            Platform::Openbot
+        );
+        assert_eq!(
+            platform_of_client("https://platform.example/c.json", "https://claude.ai/cb"),
+            Platform::Claude
+        );
+        assert_eq!(
+            platform_of_client("https://platform.example/c.json", OPENBOT_REDIRECT),
+            Platform::Unknown
+        );
+    }
+
+    #[test]
+    fn the_document_of_openbot_may_list_its_return_and_no_other_may() {
+        let document = |id: &str| {
+            serde_json::json!({
+                "client_id": id,
+                "redirect_uris": [OPENBOT_REDIRECT],
+                "token_endpoint_auth_method": "none",
+                "application_type": "native",
+            })
+            .to_string()
+        };
+        assert_eq!(
+            document_redirects(
+                OPENBOT_CLIENT_ID,
+                200,
+                document(OPENBOT_CLIENT_ID).as_bytes()
+            ),
+            Some(vec![OPENBOT_REDIRECT.to_owned()])
+        );
+        let other = "https://platform.example/client.json";
+        assert_eq!(
+            document_redirects(other, 200, document(other).as_bytes()),
+            None
+        );
     }
 
     #[test]

@@ -3673,4 +3673,196 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "That agent is no longer waiting for a sign-in.",
         "वह एजेंट अब साइन-इन की प्रतीक्षा में नहीं है।",
     ),
+    ("Set up note alerts", "नोट अलर्ट सेट करें"),
+    ("Note alerts: off", "नोट अलर्ट: बंद"),
+    ("Notes go to: {agent}", "नोट यहाँ जाते हैं: {agent}"),
+    ("Note alerts", "नोट अलर्ट"),
+    ("Choose again", "फिर से चुनें"),
+    (
+        "Note alerts are not set up: a note waits in the thread until OpenBot calls the hub.",
+        "नोट अलर्ट सेट नहीं हैं: OpenBot के हब को कॉल करने तक नोट थ्रेड में रुकता है।",
+    ),
+    (
+        "{lost}, the agent you chose, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list.",
+        "{lost}, जिस एजेंट को आपने चुना था, OpenBot की नई सूची में नहीं है। अब नोट {sender} को जाते हैं, जिसने सूची भेजी थी।",
+    ),
+    (
+        "The OpenBot routine was deleted. Deliveries stopped. Paste the address of a routine that exists.",
+        "OpenBot रूटीन हटा दिया गया। डिलीवरी रुक गई है। किसी मौजूदा रूटीन का पता चिपकाएँ।",
+    ),
+    (
+        "OpenBot refused the signature. Deliveries stopped. Replace the secret.",
+        "OpenBot ने हस्ताक्षर अस्वीकार कर दिया। डिलीवरी रुक गई है। सीक्रेट बदलें।",
+    ),
+    ("Note alerts stopped", "नोट अलर्ट रुक गए"),
+    ("Not set up", "सेट नहीं"),
+    ("Off", "बंद"),
+    ("Stopped", "रुके हुए"),
+    ("On", "चालू"),
+    ("No list yet", "अभी कोई सूची नहीं"),
+    (
+        "Where Arauto sends a message to an OpenBot routine when a note arrives, and its signing key.",
+        "नोट आने पर Arauto OpenBot के किस रूटीन को संदेश भेजता है, और उसकी हस्ताक्षर कुंजी।",
+    ),
+    ("Who receives the notes", "नोट कौन पाता है"),
+    (
+        "The OpenBot agent that gets the notes, chosen from the list OpenBot sent.",
+        "वह OpenBot एजेंट जो नोट पाता है, OpenBot द्वारा भेजी गई सूची में से चुना गया।",
+    ),
+    (
+        "What OpenBot wrote about itself for the directory. You can read it and delete it.",
+        "OpenBot ने डायरेक्टरी के लिए अपने बारे में जो लिखा। आप इसे पढ़ और हटा सकते हैं।",
+    ),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. Asks for the name.",
+        "OpenBot का अगला कॉल अस्वीकार हो जाता है और उसके नोट अलर्ट रुक जाते हैं। नाम पूछता है।",
+    ),
+    (
+        "Takes this line out of the hub with its links, note alerts and list of agents. Asks for the name.",
+        "इस लाइन को उसके लिंक, नोट अलर्ट और एजेंट सूची के साथ हब से हटाता है। नाम पूछता है।",
+    ),
+    ("AI agents on your computer", "आपके कंप्यूटर पर AI एजेंट"),
+    (
+        "On your computer · with OAuth sign-in",
+        "आपके कंप्यूटर पर · OAuth साइन-इन के साथ",
+    ),
+    (
+        "Approve on the computer where OpenBot runs, not on your phone or another computer: the sign-in returns there.",
+        "उसी कंप्यूटर पर स्वीकृत करें जिस पर OpenBot चलता है, फ़ोन या किसी दूसरे कंप्यूटर पर नहीं: साइन-इन वहीं लौटता है।",
+    ),
+    (
+        "You name this line here, for example after the computer OpenBot runs on.",
+        "यहाँ आप इस लाइन का नाम रखते हैं, जैसे उस कंप्यूटर के नाम पर जिस पर OpenBot चलता है।",
+    ),
+    (
+        "In OpenBot, you add this hub's address as an MCP server.",
+        "OpenBot में आप इस हब का पता MCP सर्वर के रूप में जोड़ते हैं।",
+    ),
+    (
+        "OpenBot opens your browser on a page of this hub: you approve the sign-in there, with your passkey. It returns to 127.0.0.1, on the computer where OpenBot runs.",
+        "OpenBot आपके ब्राउज़र में इस हब का एक पेज खोलता है: वहाँ आप अपनी passkey से साइन-इन स्वीकृत करते हैं। यह उसी कंप्यूटर पर 127.0.0.1 पर लौटता है जिस पर OpenBot चलता है।",
+    ),
+    (
+        "Done. Then you set up note alerts and choose which OpenBot agent receives the notes.",
+        "हो गया। फिर आप नोट अलर्ट सेट करते हैं और चुनते हैं कि कौन-सा OpenBot एजेंट नोट पाएगा।",
+    ),
+    ("Name of the line", "लाइन का नाम"),
+    (
+        "The line stays waiting for its sign-in. Continue from its row.",
+        "लाइन अपने साइन-इन की प्रतीक्षा में रहती है। उसकी पंक्ति से आगे बढ़ें।",
+    ),
+    (
+        "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",
+        "अब नोट अलर्ट सेट करें, ताकि नया नोट OpenBot तक पहुँचे। साइन-इन के बाद OpenBot अपने एजेंटों की सूची भेजता है: वहीं आप चुनते हैं कि कौन-सा नोट पाएगा।",
+    ),
+    (
+        "In OpenBot, open Marketplace > Apps, add an MCP server with this address.",
+        "OpenBot में Marketplace › Apps खोलें और इस पते के साथ एक MCP सर्वर जोड़ें।",
+    ),
+    (
+        "OpenBot opens your browser to sign in. Approve it on the page that opens.",
+        "OpenBot साइन-इन के लिए आपका ब्राउज़र खोलता है। खुलने वाले पेज पर इसे स्वीकृत करें।",
+    ),
+    ("Line created", "लाइन बन गई"),
+    (
+        "OpenBot is refused on its next call and its note alerts stop. The line, its links and its notes stay; to come back, sign in again from its Actions.",
+        "OpenBot का अगला कॉल अस्वीकार हो जाता है और उसके नोट अलर्ट रुक जाते हैं। लाइन, उसके लिंक और नोट बने रहते हैं; वापस आने के लिए उसकी कार्रवाइयों से फिर साइन-इन करें।",
+    ),
+    (
+        "{name} leaves the hub: its sign-in, its links, its note alerts, its list of agents and its profile are deleted, and OpenBot is refused on its next call.",
+        "{name} हब छोड़ देता है: उसका साइन-इन, लिंक, नोट अलर्ट, एजेंट सूची और प्रोफ़ाइल हटा दिए जाते हैं, और OpenBot का अगला कॉल अस्वीकार हो जाता है।",
+    ),
+    (
+        "Revoked the sign-in of {name}. OpenBot is refused on its next call and its note alerts stop.",
+        "{name} का साइन-इन रद्द किया गया। OpenBot का अगला कॉल अस्वीकार हो जाता है और उसके नोट अलर्ट रुक जाते हैं।",
+    ),
+    ("(this computer)", "(यह कंप्यूटर)"),
+    (
+        "Approve only if you just started this sign-in in OpenBot on this computer.",
+        "केवल तभी स्वीकृत करें जब आपने अभी इसी कंप्यूटर पर OpenBot में यह साइन-इन शुरू किया हो।",
+    ),
+    (
+        "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
+        "यह पता OpenBot रूटीन का नहीं है। इसे OpenBot में रूटीन से कॉपी करें।",
+    ),
+    (
+        "This is not the signing secret of an OpenBot routine. Copy it again from the routine in OpenBot.",
+        "यह OpenBot रूटीन का हस्ताक्षर सीक्रेट नहीं है। इसे OpenBot में रूटीन से फिर कॉपी करें।",
+    ),
+    (
+        "OpenBot is not signed in. Finish its sign-in first.",
+        "OpenBot साइन-इन नहीं है। पहले उसका साइन-इन पूरा करें।",
+    ),
+    (
+        "This line already holds the most note alerts it can.",
+        "इस लाइन में पहले से अधिकतम संभव नोट अलर्ट हैं।",
+    ),
+    (
+        "OpenBot says this routine does not exist.",
+        "OpenBot कहता है कि यह रूटीन मौजूद नहीं है।",
+    ),
+    (
+        "OpenBot is closed or busy on that computer. Open it and try again.",
+        "उस कंप्यूटर पर OpenBot बंद है या व्यस्त है। उसे खोलें और फिर कोशिश करें।",
+    ),
+    (
+        "OpenBot did not answer. Try again.",
+        "OpenBot ने जवाब नहीं दिया। फिर कोशिश करें।",
+    ),
+    (
+        "Asked OpenBot. The list changes when it answers.",
+        "OpenBot से पूछा गया। जवाब आने पर सूची बदल जाएगी।",
+    ),
+    (
+        "That agent is not in the list any more. Choose one of the agents below.",
+        "वह एजेंट अब सूची में नहीं है। नीचे दिए एजेंटों में से कोई चुनें।",
+    ),
+    ("Note alerts · {name}", "नोट अलर्ट · {name}"),
+    (
+        "When a note arrives, Arauto sends a signed message to a routine in OpenBot.",
+        "नोट आने पर Arauto OpenBot के एक रूटीन को हस्ताक्षरित संदेश भेजता है।",
+    ),
+    ("Webhook address of the routine", "रूटीन का वेबहुक पता"),
+    (
+        "Only addresses that start with https://signal.openbot.run/v1/webhooks/ are accepted.",
+        "केवल वही पते स्वीकार किए जाते हैं जो https://signal.openbot.run/v1/webhooks/ से शुरू होते हैं।",
+    ),
+    (
+        "Secret saved · never shown",
+        "सीक्रेट सहेजा गया · कभी नहीं दिखाया जाता",
+    ),
+    ("Turn off note alerts", "नोट अलर्ट बंद करें"),
+    (
+        "Signing secret of the OpenBot routine",
+        "OpenBot रूटीन का हस्ताक्षर सीक्रेट",
+    ),
+    (
+        "In OpenBot, open the routine, regenerate its signing secret, copy it and paste it here. Arauto never shows it again.",
+        "OpenBot में रूटीन खोलें, उसका हस्ताक्षर सीक्रेट फिर से बनाएँ, कॉपी करें और यहाँ चिपकाएँ। Arauto इसे दोबारा कभी नहीं दिखाता।",
+    ),
+    ("Turn off note alerts?", "नोट अलर्ट बंद करें?"),
+    (
+        "Arauto stops sending the note message to the OpenBot routine. The address and the key are deleted. Notes wait in the thread until OpenBot calls the hub.",
+        "Arauto OpenBot रूटीन को नोट संदेश भेजना बंद कर देता है। पता और कुंजी हटा दी जाती हैं। OpenBot के हब को कॉल करने तक नोट थ्रेड में रुके रहते हैं।",
+    ),
+    ("Turn off", "बंद करें"),
+    ("Who receives the notes · {name}", "नोट कौन पाता है · {name}"),
+    (
+        "{lost}, the agent you chose before, is not in OpenBot's latest list. Notes now go to {sender}, the agent that sent the list. Choose another below if you prefer.",
+        "{lost}, जिस एजेंट को आपने पहले चुना था, OpenBot की नई सूची में नहीं है। अब नोट {sender} को जाते हैं, जिसने सूची भेजी थी। चाहें तो नीचे से दूसरा चुनें।",
+    ),
+    (
+        "OpenBot sends its list after signing in.",
+        "साइन-इन के बाद OpenBot अपनी सूची भेजता है।",
+    ),
+    (
+        "Set up note alerts to be able to ask it for the list.",
+        "सूची मँगाने के लिए पहले नोट अलर्ट सेट करें।",
+    ),
+    ("List received {time}", "सूची मिली {time}"),
+    ("Ask OpenBot for the list again", "OpenBot से सूची फिर मँगाएँ"),
+    ("Search agents", "एजेंट खोजें"),
+    ("Agent that receives the notes", "नोट पाने वाला एजेंट"),
+    ("No agent matches", "कोई एजेंट मेल नहीं खाता"),
+    ("Sent this list · default", "इस सूची को भेजा · डिफ़ॉल्ट"),
 ];

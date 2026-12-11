@@ -19,6 +19,7 @@ mod hermes;
 mod installation_engine_rounds;
 mod network;
 mod oauth;
+mod openbot_schema;
 mod org;
 mod org_rounds;
 mod peer_rounds;

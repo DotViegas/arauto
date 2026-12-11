@@ -65,14 +65,21 @@ pub(super) fn page(status: StatusCode, html: String) -> Response<Body> {
 }
 
 /// Whether `origin` is what a browser writes as the origin of an `https` address: the scheme,
-/// a host and perhaps a port, and no character that could end the directive of a policy.
+/// a host and perhaps a port, and no character that could end the directive of a policy. The
+/// one `http` origin is the return of OpenBot to this computer: `http://127.0.0.1:<port>`.
 fn origin_ok(origin: &str) -> bool {
-    origin.strip_prefix("https://").is_some_and(|rest| {
+    let https = origin.strip_prefix("https://").is_some_and(|rest| {
         !rest.is_empty()
             && rest
                 .bytes()
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-._:[]".contains(&byte))
-    })
+    });
+    let loopback = origin
+        .strip_prefix("http://127.0.0.1:")
+        .is_some_and(|port| {
+            (1..=5).contains(&port.len()) && port.bytes().all(|b| b.is_ascii_digit())
+        });
+    https || loopback
 }
 
 /// A page whose form leads to another origin: the policy of every page, with that origin
@@ -341,6 +348,40 @@ mod tests {
             map.append(*name, HeaderValue::from_static(value));
         }
         map
+    }
+
+    #[test]
+    fn a_form_may_lead_to_an_https_origin_or_to_this_computer_only() {
+        for good in [
+            "https://platform.example",
+            "https://platform.example:8443",
+            "http://127.0.0.1:28417",
+            "http://127.0.0.1:1",
+        ] {
+            assert!(origin_ok(good), "{good}");
+        }
+        for bad in [
+            "http://platform.example",
+            "http://localhost:28417",
+            "http://127.0.0.1",
+            "http://127.0.0.1:",
+            "http://127.0.0.1:284170",
+            "http://127.0.0.1:28417/",
+            "http://127.0.0.1:28417;script-src *",
+            "http://127.0.0.2:28417",
+            "https://",
+        ] {
+            assert!(!origin_ok(bad), "{bad}");
+        }
+        let page = page_with_form_action(StatusCode::OK, String::new(), "http://127.0.0.1:51234");
+        let policy = page.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap_or_default()
+            .to_owned();
+        assert!(
+            policy.contains("form-action 'self' http://127.0.0.1:51234;"),
+            "{policy}"
+        );
     }
 
     #[test]

@@ -17,7 +17,7 @@ use super::text::{self, Lang, k};
 use super::guide::{Ended, Facts, LastUse, Screen};
 use super::view::{
     AccessPage, AccessRow, AgentInfo, Cell, EngineLine, Frame, HermesPage, HermesRow, LineAction,
-    Notice, NumberRow, NumbersPage, OrderTag, RowAction, StatusKind, StatusLine, Tone,
+    Notice, NumberRow, NumbersPage, OpenbotInfo, OrderTag, RowAction, StatusKind, StatusLine, Tone,
 };
 use crate::channel::Hub;
 use crate::core::access::{Scope, Verbs};
@@ -31,6 +31,7 @@ use crate::repo::access::Listed;
 use crate::repo::alert::{Alert, AlertFilter, AlertKind};
 use crate::repo::hermes::HermesLine;
 use crate::repo::network::AgentLine;
+use crate::repo::openbot::AlertState;
 use crate::repo::orders::OrdersRecord;
 use crate::repo::{self, RepoError};
 use crate::restore;
@@ -482,6 +483,25 @@ pub(super) async fn hermes(
             Some(agent) if kind.is_oauth() => oauth_standing(agent),
             _ => standing(line, in_session),
         };
+        // An OpenBot line that is connected also says where its note alert stands: a stopped
+        // one is on alert, in red. A line that is not connected shows no alert; between a new
+        // approval and its code the alert is kept (replaced) but not shown.
+        let openbot = match agent_line {
+            Some(agent) if agent.kind == AgentKind::Openbot && tone == Tone::Ok => {
+                repo::openbot::line(hub.pool(), organization, agent.hermes_id)
+                    .await?
+                    .map(|line| openbot_info(&line))
+            }
+            _ => None,
+        };
+        let (tone, state) = if openbot
+            .as_ref()
+            .is_some_and(|info| matches!(info.alert, AlertState::Stopped(_)))
+        {
+            (Tone::Bad, k("Note alerts stopped"))
+        } else {
+            (tone, state)
+        };
         match tone {
             Tone::Ok => page.connected = page.connected.saturating_add(1),
             Tone::Wait => page.waiting = page.waiting.saturating_add(1),
@@ -597,7 +617,10 @@ pub(super) async fn hermes(
                 .map(connector_shown),
             connector_declared: device.and_then(|device| device.connector_version.clone()),
             standing,
-            agent: agent_info(agent_line, kind, &chart, line.hermes.id),
+            agent: AgentInfo {
+                openbot,
+                ..agent_info(agent_line, kind, &chart, line.hermes.id)
+            },
             seen: if kind.is_oauth() {
                 "—".to_owned()
             } else if in_session {
@@ -631,6 +654,26 @@ pub(super) async fn hermes(
         });
     }
     Ok(page)
+}
+
+/// What the page says of an OpenBot line: its alert, who gets the notes and the agent that was
+/// lost from the latest list.
+fn openbot_info(line: &repo::openbot::OpenbotLine) -> OpenbotInfo {
+    let name_of = |id: &Option<String>| {
+        id.as_ref().and_then(|id| {
+            line.team
+                .iter()
+                .find(|member| &member.id == id)
+                .map(|member| member.name.clone())
+        })
+    };
+    OpenbotInfo {
+        alert: line.alert.clone(),
+        notes_to: line.notes_go_to().map(|member| member.name.clone()),
+        lost: line.lost_name.clone(),
+        sender: name_of(&line.sender_id),
+        team_len: line.team.len(),
+    }
 }
 
 /// The state of a line that signs in by OAuth: connected when the sign-in is approved, waiting
@@ -692,6 +735,7 @@ fn agent_info(line: Option<&AgentLine>, kind: AgentKind, chart: &Chart, id: Uuid
             .as_ref()
             .filter(|(state, _)| state == "active")
             .map(|(_, at)| *at),
+        openbot: None,
     }
 }
 

@@ -184,6 +184,17 @@ All of these are a **proposal** of 07/12/2026, a draft with no code, nothing tri
 | **Hook (of OpenClaw)** | The gateway's `POST /hooks/agent`, by which the connector wakes an OpenClaw agent with the fixed sentence and learns only how the run ended: `ok`, `error` or `skipped`. |
 | **Hook token** | The secret that lets a caller use the hook. OpenClaw's own name, written as OpenClaw shows it, as with Meta's "access token"; it is not Arauto's sealed credential, and it is not the gateway's access token. The connector draws one when there is none. It does not say who called. |
 
+## OpenBot agents
+
+All of these are a **proposal** of 10/12/2026, built and tested against fakes, nothing tried with a real OpenBot ([decision 0068](decisoes/0068-openbot-na-rede.md)).
+
+| Term | What it is |
+|---|---|
+| **OpenBot** | A desktop program that runs many AI agents on its person's computer. It joins the network as an agent of another platform, by OAuth sign-in, with the kind `openbot`, known by the exact identifier of its client document. Its sign-in returns to `127.0.0.1`. |
+| **Note alert (panel)** | The alert of an OpenBot line, set by the admin in the panel and not by `events/subscribe`: the address of an OpenBot routine (`https://signal.openbot.run/v1/webhooks/<id>`) and its signing secret, pasted once. No challenge and no deadline; it stops when the routine answers 404, 410 or 401. Carries the pointer and `data.to`, never the text. |
+| **Orchestrator (OpenBot)** | The agent of OpenBot that receives the notes, chosen by the admin in the panel; by default the agent that sent the list. The hub only puts its identifier in the alert (`data.to`); OpenBot wakes it. |
+| **Agent list (OpenBot)** | The list of OpenBot's agents (identifier, name, title, description) that an OpenBot agent sends with `arauto_set_team`, up to 200. Hostile text, kept for the panel only and always escaped. |
+
 ## Sessions
 
 The word "session" always comes with its owner:

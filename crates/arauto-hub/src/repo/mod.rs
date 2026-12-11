@@ -79,6 +79,7 @@ pub mod meta_template;
 pub mod network;
 pub mod number;
 pub mod oauth;
+pub mod openbot;
 pub mod order_number;
 pub mod orders;
 pub mod org;

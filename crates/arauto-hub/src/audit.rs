@@ -257,6 +257,22 @@ actions! {
     HermesApproverChanged => "hermes.approver_changed", true;
     /// The panel opened the sign-in of an agent of another platform to a Hermes line.
     HermesSigninOpened => "hermes.signin_opened", false;
+    /// The admin set the note alert of an OpenBot line: the address of a routine and its
+    /// signing secret. The event never carries either.
+    NoteAlertSet => "note_alert.set", true;
+    /// The admin turned off the note alert of an OpenBot line: the address and the secret were
+    /// deleted.
+    NoteAlertOff => "note_alert.off", true;
+    /// The routine of a note alert answered that it was deleted or refused the signature: the
+    /// alert stopped.
+    NoteAlertStopped => "note_alert.stopped", false;
+    /// An OpenBot line sent the list of the agents of OpenBot. The event holds the count, never
+    /// the text of the list.
+    AgentTeamReceived => "agent_team.received", false;
+    /// The admin chose which agent of OpenBot receives the notes of an OpenBot line.
+    AgentTeamOrchestratorChosen => "agent_team.orchestrator_chosen", false;
+    /// The admin asked OpenBot for the list of its agents again.
+    AgentTeamRequested => "agent_team.requested", false;
 }
 
 impl fmt::Display for Action {
@@ -777,6 +793,10 @@ mod tests {
             "number.order_list_changed",
             // Whether the steps of an order run are shown in the order chats (decision 0059).
             "number.steps_changed",
+            // Where the note alerts of an OpenBot line go and the secret that signs them
+            // (decision 0068).
+            "note_alert.set",
+            "note_alert.off",
         ]
         .into_iter()
         .collect();
@@ -836,6 +856,16 @@ mod tests {
                 true,
             ),
             (Action::HermesSigninOpened, "hermes.signin_opened", false),
+            (Action::NoteAlertSet, "note_alert.set", true),
+            (Action::NoteAlertOff, "note_alert.off", true),
+            (Action::NoteAlertStopped, "note_alert.stopped", false),
+            (Action::AgentTeamReceived, "agent_team.received", false),
+            (
+                Action::AgentTeamOrchestratorChosen,
+                "agent_team.orchestrator_chosen",
+                false,
+            ),
+            (Action::AgentTeamRequested, "agent_team.requested", false),
         ];
         for (action, text, security) in new {
             assert!(Action::ALL.contains(&action), "{text}");

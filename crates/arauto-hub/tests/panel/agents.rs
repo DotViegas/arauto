@@ -43,12 +43,12 @@ async fn the_tab_is_called_ai_agents_and_says_so_when_empty() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_chooser_lists_the_five_kinds_and_each_goes_to_its_own_form() {
+async fn the_chooser_lists_the_six_kinds_and_each_goes_to_its_own_form() {
     let fixture = hub().await;
     let browser = Browser::of(&fixture);
     let cookie = browser.signed_in(&fixture).await;
     let page = browser.get("/hermes/connect", Some(&cookie)).await.text();
-    for kind in ["hermes", "openclaw", "dot", "grok", "duet"] {
+    for kind in ["hermes", "openclaw", "dot", "grok", "duet", "openbot"] {
         assert!(
             page.contains(&format!(
                 "<input type=\"radio\" name=\"kind\" value=\"{kind}\" required>"
@@ -74,7 +74,7 @@ async fn the_chooser_lists_the_five_kinds_and_each_goes_to_its_own_form() {
         open.contains("<input type=\"hidden\" name=\"kind\" value=\"openclaw\">"),
         "{open}"
     );
-    for kind in ["dot", "grok", "duet"] {
+    for kind in ["dot", "grok", "duet", "openbot"] {
         let form = browser
             .get(&format!("/hermes/connect?kind={kind}"), Some(&cookie))
             .await

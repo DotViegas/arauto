@@ -611,9 +611,127 @@ fn platform_of(kind: AgentKind) -> &'static str {
     kind.platform().unwrap_or("")
 }
 
+const BELL: &str = "<path d=\"M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3z\"/><path d=\"M6.5 14h3\"/>";
+const TEAM: &str = "<circle cx=\"6\" cy=\"5.5\" r=\"2.2\"/><path d=\"M2 13c.5-2.4 2-3.5 4-3.5s3.5 1.1 4 3.5\"/><path d=\"M10.5 3.6a2.2 2.2 0 0 1 0 3.8M12.2 9.8c1 .5 1.6 1.5 1.8 3.2\"/>";
+
+/// The window of an OpenBot line: its note alerts, who of its agents receives the notes, what it
+/// wrote about itself, and the way to end or renew its sign-in. No approver and no place in the
+/// org chart: OpenBot is not a Hermes that takes orders.
+fn openbot_window(html: &mut Html, lang: text::Lang, row: &HermesRow) {
+    use crate::repo::openbot::AlertState;
+    let profile = text::fill(
+        lang,
+        k("{n} characters"),
+        &[("n", &row.agent.profile_len.to_string())],
+    );
+    let (alert, team) = match &row.agent.openbot {
+        Some(info) => {
+            let alert = match info.alert {
+                AlertState::NotSet => k("Not set up"),
+                AlertState::Off => k("Off"),
+                AlertState::Stopped(_) => k("Stopped"),
+                AlertState::On => k("On"),
+            };
+            let team = match (&info.notes_to, info.team_len) {
+                (Some(agent), n) if n > 0 => agent.clone(),
+                _ => text::tr(lang, k("No list yet")).to_owned(),
+            };
+            (Some(text::tr(lang, alert).to_owned()), Some(team))
+        }
+        None => (None, None),
+    };
+    let mut keep = Vec::new();
+    if let (Some(alert), Some(team)) = (&alert, &team) {
+        keep.push(Item {
+            icon: BELL,
+            label: k("Note alerts"),
+            value: Some(alert),
+            why: k(
+                "Where Arauto sends a message to an OpenBot routine when a note arrives, and its signing key.",
+            ),
+            go: Go::Link("/hermes/alerts?name=", &row.name),
+        });
+        keep.push(Item {
+            icon: TEAM,
+            label: k("Who receives the notes"),
+            value: Some(team),
+            why: k("The OpenBot agent that gets the notes, chosen from the list OpenBot sent."),
+            go: Go::Link("/hermes/team?name=", &row.name),
+        });
+    }
+    keep.push(Item {
+        icon: PROFILE,
+        label: k("Profile"),
+        value: Some(&profile),
+        why: k("What OpenBot wrote about itself for the directory. You can read it and delete it."),
+        go: Go::Link("/hermes/profile?name=", &row.name),
+    });
+    let again = k("Shows this hub's address again and waits for the sign-in of {platform}.");
+    let mut end = Vec::new();
+    // A line whose note alerts stopped is still signed in: only a revoked one signs in again.
+    if row.agent.openbot.is_some() || row.tone == view::Tone::Ok {
+        end.push(Item {
+            icon: KEY,
+            label: k("Revoke sign-in"),
+            value: None,
+            why: k(
+                "OpenBot is refused on its next call and its note alerts stop. Asks for the name.",
+            ),
+            go: Go::Link("/hermes/signout?name=", &row.name),
+        });
+    } else if row.tone == view::Tone::Wait {
+        end.push(Item {
+            icon: KEY,
+            label: k("Continue sign-in"),
+            value: None,
+            why: again,
+            go: Go::Link("/hermes/signin?name=", &row.name),
+        });
+    } else {
+        end.push(Item {
+            icon: KEY,
+            label: k("Sign in again"),
+            value: None,
+            why: again,
+            go: Go::Post("/hermes/signin", "name", &row.name),
+        });
+    }
+    end.push(Item {
+        icon: TRASH,
+        label: k("Remove"),
+        value: None,
+        why: k("Takes this line out of the hub with its links, note alerts and list of agents. Asks for the name."),
+        go: Go::Link("/hermes/remove?name=", &row.name),
+    });
+    window(
+        html,
+        &row.name,
+        "OpenBot",
+        "/",
+        |html| {
+            view::agent_icon(html, row.agent.kind);
+            view::state(html, row.tone, row.state);
+            html.raw("<span>")
+                .t(view::kind_label(row.agent.kind))
+                .raw("</span>");
+            if let Some(at) = row.agent.signed_in_at {
+                html.raw("<span>")
+                    .fill(k("signed in on {time}"), &[("time", Arg::Time(at))])
+                    .raw("</span>");
+            }
+        },
+        |_| {},
+        &keep,
+        &end,
+    );
+}
+
 /// The window of an agent that signs in by OAuth: what it wrote about itself, its approver,
 /// its place in the org chart, and the way to end or renew its sign-in.
 fn agent_window(html: &mut Html, lang: text::Lang, row: &HermesRow) {
+    if row.agent.kind == AgentKind::Openbot {
+        return openbot_window(html, lang, row);
+    }
     let platform = platform_of(row.agent.kind);
     let profile = text::fill(
         lang,
