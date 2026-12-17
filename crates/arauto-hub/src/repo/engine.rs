@@ -433,7 +433,7 @@ pub async fn record_version(
     );
     let before: Option<Option<String>> = sqlx::query_scalar(
         "UPDATE engine e SET version_seen = $3, version_tested = $4, last_ok_at = $5, \
-                key_refused_since = NULL \
+                key_refused_since = NULL, silent_since = NULL \
          FROM (SELECT version_seen FROM engine WHERE organization_id = $1 AND id = $2 FOR UPDATE) old \
          WHERE e.organization_id = $1 AND e.id = $2 \
          RETURNING old.version_seen",
@@ -446,6 +446,29 @@ pub async fn record_version(
     .fetch_optional(pool)
     .await?;
     Ok(before.is_some_and(|before| before.as_deref() != Some(seen.as_str())))
+}
+
+/// Notes that the engine did not answer the supervision (decision 0069): the first time keeps
+/// its time, until the first answer that works ([`record_version`]) ends it.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn silent(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    engine: Uuid,
+    now: i64,
+) -> Result<(), RepoError> {
+    sqlx::query(
+        "UPDATE engine SET silent_since = $3 \
+         WHERE organization_id = $1 AND id = $2 AND silent_since IS NULL",
+    )
+    .bind(organization.id())
+    .bind(engine)
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
 }
 
 /// What [`seed_installation`] did.

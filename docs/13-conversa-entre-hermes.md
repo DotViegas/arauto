@@ -294,6 +294,15 @@ It does not:
 - **It has no note for everyone.** Each note has one recipient.
 - **It does not link different organizations.**
 
+**The line of the hub** (17/12/2026, [decision 0069](decisoes/0069-aviso-de-numero-fora-do-ar.md),
+proposal). One sender is not a Hermes: `arauto-alerts`, the line through which the hub sends the
+note of a number or of the engine that is down, and the note that it is back, to the Hermes the admin
+chose with `arauto-hub admin alerts notify`. It only sends, its notes are never instructions, and
+nobody can write to it, link to it, invite it or remove it. No list of lines shows it; `admin links`
+shows its links to the recipients, and a recipient sees it among its peers, as one it cannot
+write to. Its words are fixed
+and compiled into the hub, with the alias and the last four digits of the telephone.
+
 Known limits:
 
 1. **There is no end-to-end proof of sender.** The one that guarantees the sender is the hub, which

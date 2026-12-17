@@ -107,6 +107,13 @@ pub struct Number {
     /// The Hermes that takes the orders, for a number with the role `orders`. `None` on an
     /// order number: its Hermes was removed, and it orders nothing.
     pub order_hermes: Option<Uuid>,
+    /// Since when it is down, across the states it passes through while down (decision 0069):
+    /// `None` while it is not, and after a disconnection the admin asked for.
+    pub down_since: Option<i64>,
+    /// The admin disconnected it: its state is "disconnected" by a person's choice.
+    pub admin_disconnected: bool,
+    /// Since when the engine says the session of this connected number is stopped.
+    pub engine_stopped_since: Option<i64>,
     phone_enc: Vec<u8>,
 }
 
@@ -158,6 +165,9 @@ struct Row {
     created_at: i64,
     role: String,
     order_hermes_id: Option<Uuid>,
+    down_since: Option<i64>,
+    admin_disconnected: bool,
+    engine_stopped_since: Option<i64>,
     phone_enc: Vec<u8>,
 }
 
@@ -166,7 +176,7 @@ macro_rules! columns {
     () => {
         "id, engine_id, session_name, phone_number_id, alias, state, state_since, paired_at, \
          pairing_until, config_digest, last_message_at, caught_up_until, created_at, \
-         role, order_hermes_id, phone_enc"
+         role, order_hermes_id, down_since, admin_disconnected, engine_stopped_since, phone_enc"
     };
 }
 
@@ -198,6 +208,9 @@ impl TryFrom<Row> for Number {
             role: NumberRole::parse(&row.role)
                 .ok_or(RepoError::Inconsistent("the role of a number"))?,
             order_hermes: row.order_hermes_id,
+            down_since: row.down_since,
+            admin_disconnected: row.admin_disconnected,
+            engine_stopped_since: row.engine_stopped_since,
             phone_enc: row.phone_enc,
         })
     }
@@ -506,7 +519,8 @@ pub async fn change(
         "UPDATE number SET state = $3, state_since = $4, pairing_until = $5, \
                 paired_phone_digest = NULL, paired_phone_enc = NULL, \
                 paired_at = CASE WHEN $3 = 'connected' THEN $4 ELSE paired_at END, \
-                removed_at = CASE WHEN $3 = 'removed' THEN $4 END \
+                removed_at = CASE WHEN $3 = 'removed' THEN $4 END, \
+                admin_disconnected = $6 \
          WHERE organization_id = $1 AND id = $2 RETURNING ",
         columns!(),
         ""
@@ -516,6 +530,8 @@ pub async fn change(
     .bind(to.as_str())
     .bind(now)
     .bind(pairing_until)
+    // A disconnection the admin asks for is no incident (decision 0069).
+    .bind(trigger == Trigger::Disconnect)
     .fetch_one(write.connection())
     .await?;
     // A number removed takes every access to it along (`docs/08-permissoes.md`): each Hermes
@@ -748,6 +764,35 @@ pub async fn config_applied(
     .bind(organization.id())
     .bind(number)
     .bind(digest.as_slice())
+    .bind(now)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Records what the supervision read of the session of a connected `number`: since when the
+/// engine says it is stopped (`stopped`), or that it is not (decision 0069). The first reading of
+/// a stop keeps its time; a row that is not connected is left alone, and the trigger of the row
+/// clears the mark when the state changes.
+///
+/// # Errors
+/// [`RepoError::Database`] when the database refuses.
+pub async fn engine_session_seen(
+    pool: &PgPool,
+    organization: ResolvedOrg,
+    number: Uuid,
+    stopped: bool,
+    now: i64,
+) -> Result<(), RepoError> {
+    sqlx::query(
+        "UPDATE number SET engine_stopped_since = CASE WHEN $3 \
+                    THEN COALESCE(engine_stopped_since, $4) END \
+         WHERE organization_id = $1 AND id = $2 AND state = 'connected' \
+           AND (engine_stopped_since IS NULL) = $3",
+    )
+    .bind(organization.id())
+    .bind(number)
+    .bind(stopped)
     .bind(now)
     .execute(pool)
     .await?;

@@ -92,6 +92,15 @@ alert_kinds! {
     /// A refresh credential of an agent of another platform was used twice: the hub ended
     /// the sign-in (decision 0062).
     OauthRefreshReused => "oauth_refresh_reused",
+    /// A number stayed down longer than the limit (decision 0069): it neither receives nor
+    /// sends. Once per incident.
+    NumberDown => "number_down",
+    /// A number whose incident was alerted works again.
+    NumberBack => "number_back",
+    /// The engine did not answer the supervision for longer than the limit (decision 0069).
+    EngineSilent => "engine_silent",
+    /// An engine whose silence was alerted answers again.
+    EngineBack => "engine_back",
 }
 
 impl std::fmt::Display for AlertKind {
@@ -253,6 +262,24 @@ pub(crate) async fn unseen_about_number(
     .bind(organization.id())
     .bind(kind.as_str())
     .bind(number.as_hyphenated().to_string())
+    .fetch_one(connection)
+    .await
+}
+
+/// Whether an alert of this kind about the engine `engine` is still unseen.
+pub(crate) async fn unseen_about_engine(
+    connection: &mut PgConnection,
+    organization: ResolvedOrg,
+    kind: AlertKind,
+    engine: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM alert WHERE organization_id = $1 AND kind = $2 \
+                        AND seen_at IS NULL AND details->>'engine' = $3)",
+    )
+    .bind(organization.id())
+    .bind(kind.as_str())
+    .bind(engine.as_hyphenated().to_string())
     .fetch_one(connection)
     .await
 }

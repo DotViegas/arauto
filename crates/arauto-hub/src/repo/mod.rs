@@ -72,6 +72,8 @@ pub mod engine_event;
 pub mod enroll;
 pub mod events;
 pub mod hermes;
+pub mod hub_line;
+pub mod incident;
 pub mod invite;
 pub mod media_link;
 pub mod meta;
@@ -304,7 +306,8 @@ pub(crate) async fn lock_hermes_by_name(
     name: &arauto_protocol::names::HermesName,
 ) -> Result<Option<Locked>, sqlx::Error> {
     let hermes: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL",
+        "SELECT id FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL \
+           AND NOT hub_line",
     )
     .bind(organization.id())
     .bind(name.as_str())

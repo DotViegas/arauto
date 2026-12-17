@@ -7,6 +7,8 @@
 //!    └──expired──────┘                                        └─unpair─> unpaired
 //! connected, reconnecting ─the device was removed, or the admin disconnected─> disconnected
 //! connected, reconnecting ─failed─> failed ─restart─> reconnecting
+//! failed ─the engine asks for a QR─> disconnected (a new pairing)
+//! failed ─pair─> pairing
 //! anything ─remove─> removed
 //! ```
 //!
@@ -99,6 +101,25 @@ impl NumberState {
     pub const fn serves_calls(self) -> bool {
         matches!(self, NumberState::Connected)
     }
+
+    /// Whether a number in this state is down for the alerts (decision 0069): it neither
+    /// receives nor sends, and only time, the admin or Meta bring it back. A disconnection the
+    /// admin asked for is the one exception, and the row says it (`admin_disconnected`). The
+    /// same list as the trigger of migration 0034.
+    #[must_use]
+    pub const fn is_down(self) -> bool {
+        matches!(
+            self,
+            NumberState::Failed
+                | NumberState::Disconnected
+                | NumberState::Reconnecting
+                | NumberState::NumberSwapped
+                | NumberState::Restricted
+                | NumberState::KeysRefused
+                | NumberState::PaymentProblem
+                | NumberState::NotRegistered
+        )
+    }
 }
 
 /// What happened to a number.
@@ -138,7 +159,8 @@ pub fn next(state: NumberState, trigger: Trigger) -> Option<NumberState> {
     let next = match (state, trigger) {
         (N::Removed, _) => return None,
         (_, Trigger::Remove) => N::Removed,
-        (N::Unpaired | N::Disconnected | N::Pairing, Trigger::Pair) => N::Pairing,
+        // A failed session whose link WhatsApp no longer accepts is paired again from there.
+        (N::Unpaired | N::Disconnected | N::Pairing | N::Failed, Trigger::Pair) => N::Pairing,
         (N::Pairing, Trigger::PairingExpired) => N::Unpaired,
         (
             N::Pairing,
@@ -170,8 +192,10 @@ pub fn next(state: NumberState, trigger: Trigger) -> Option<NumberState> {
                 ..
             },
         ) => N::Reconnecting,
+        // A failed session the engine started again and that asks for a QR: WhatsApp no longer
+        // accepts its link, and only a new pairing brings it back.
         (
-            N::Connected | N::Reconnecting,
+            N::Connected | N::Reconnecting | N::Failed,
             Trigger::Status {
                 status: S::ScanQrCode | S::PasskeyRequired,
                 ..
@@ -236,6 +260,17 @@ mod tests {
         let table = [
             (N::Unpaired, Trigger::Pair, Some(N::Pairing)),
             (N::Disconnected, Trigger::Pair, Some(N::Pairing)),
+            (N::Failed, Trigger::Pair, Some(N::Pairing)),
+            (
+                N::Failed,
+                status(S::ScanQrCode, None),
+                Some(N::Disconnected),
+            ),
+            (
+                N::Failed,
+                status(S::PasskeyRequired, None),
+                Some(N::Disconnected),
+            ),
             (
                 N::Pairing,
                 status(S::Working, Some(true)),
@@ -308,6 +343,9 @@ mod tests {
             (N::Removed, status(S::Working, Some(true))),
             (N::Pairing, status(S::Stopped, None)),
             (N::Connected, status(S::Stopped, None)),
+            (N::Failed, status(S::Stopped, None)),
+            (N::Failed, status(S::Starting, None)),
+            (N::Failed, Trigger::Disconnect),
         ] {
             assert_eq!(next(state, trigger), None, "{state:?} + {trigger:?}");
         }
@@ -321,6 +359,32 @@ mod tests {
                 *state == NumberState::Connected,
                 "{state:?}"
             );
+        }
+    }
+
+    #[test]
+    fn the_down_states_are_the_ones_of_the_trigger_of_the_database() {
+        const MIGRATION: &str = include_str!("../../migrations/0034_number_down_alerts.sql");
+        let start = MIGRATION
+            .find("IF NEW.state IN (")
+            .expect("the trigger names the down states");
+        let list = &MIGRATION[start..];
+        let list = &list[..list.find(')').expect("the list ends")];
+        for state in NumberState::ALL {
+            assert_eq!(
+                list.contains(&format!("'{}'", state.as_str())),
+                state.is_down(),
+                "{state:?}"
+            );
+        }
+        // Neither the states a person is still deciding, nor the connected one.
+        for state in [
+            NumberState::Unpaired,
+            NumberState::Pairing,
+            NumberState::Connected,
+            NumberState::Removed,
+        ] {
+            assert!(!state.is_down(), "{state:?}");
         }
     }
 }

@@ -52,6 +52,11 @@ The project has two programs, the **hub** and the **connector**, and uses a thir
 - **The hub is the source of truth about the engine.** It creates the engine sessions, configures
   the destination of the events and checks everything again on every start and every 5 minutes. If
   it finds an event destination that is not the hub, it fixes it and alerts.
+- **The hub watches what is down** (17/12/2026, [decision 0069](decisoes/0069-aviso-de-numero-fora-do-ar.md),
+  proposal). The supervision writes what the engine says (a session stopped, an engine that does
+  not answer); every minute, a watch reads the marks in the database and opens, alerts and closes
+  the incidents of the numbers and of the engine. The alert goes to the panel and, as a note from
+  a line of the hub that only sends, to the Hermes the admin chose. Never through a number.
 
 ## 3. Modules of the hub
 

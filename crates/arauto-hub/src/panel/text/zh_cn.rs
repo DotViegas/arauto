@@ -3784,4 +3784,69 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Agent that receives the notes", "接收笔记的智能体"),
     ("No agent matches", "没有匹配的智能体"),
     ("Sent this list · default", "发送了此列表 · 默认"),
+    ("Disconnected — needs a new pairing", "已断开——需要重新配对"),
+    ("failed in the engine", "在引擎中失败"),
+    (
+        "In Numbers, use Restart; if it fails again, use Pair again.",
+        "在“号码”中使用“重启”；如果再次失败，使用“重新配对”。",
+    ),
+    ("needs a new pairing", "需要重新配对"),
+    (
+        "In Numbers, use Pair again, with the telephone of the number at hand.",
+        "在“号码”中使用“重新配对”，并准备好该号码的手机。",
+    ),
+    ("cannot reconnect", "无法重新连接"),
+    (
+        "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+        "hub 会自动继续尝试；如果没有恢复，请检查服务器上的引擎。",
+    ),
+    ("is stopped in the engine", "在引擎中已停止"),
+    ("was paired with another telephone", "已与另一部手机配对"),
+    (
+        "In Numbers, confirm the new telephone or undo the pairing.",
+        "在“号码”中确认新手机，或撤销配对。",
+    ),
+    ("is restricted by Meta", "被 Meta 限制"),
+    (
+        "See the alerts of the account in Meta's Business settings.",
+        "请在 Meta 的 Business settings 中查看该账户的提醒。",
+    ),
+    ("had its keys refused by Meta", "的密钥被 Meta 拒绝"),
+    (
+        "Replace them in its Actions, Replace keys.",
+        "请在其“操作”的“替换密钥”中替换。",
+    ),
+    ("has a payment problem at Meta", "在 Meta 有付款问题"),
+    (
+        "Check the payment method in mission 9 of the setup guide.",
+        "请在设置指南的任务 9 中检查付款方式。",
+    ),
+    ("is not registered on the Cloud API", "未在 Cloud API 注册"),
+    (
+        "Register it again in its Actions, Register again.",
+        "请在其“操作”的“重新注册”中重新注册。",
+    ),
+    ("{n} min", "{n} 分钟"),
+    ("{n} h", "{n} 小时"),
+    ("{n} d", "{n} 天"),
+    ("Number down", "号码中断"),
+    (
+        "{alias} (…{ending}) {situation} since {time}. It receives and sends no messages. {action}",
+        "{alias}（…{ending}）自 {time} 起{situation}。它无法接收或发送消息。{action}",
+    ),
+    ("Number back", "号码恢复"),
+    (
+        "{alias} (…{ending}) works again since {time}, after {duration} down.",
+        "{alias}（…{ending}）自 {time} 起恢复工作，此前中断了 {duration}。",
+    ),
+    ("Engine not answering", "引擎无响应"),
+    (
+        "The WhatsApp Web engine has not answered since {time}. Its {n} numbers receive and send no messages. Check the engine on the server.",
+        "WhatsApp Web 引擎自 {time} 起无响应。它的 {n} 个号码无法接收或发送消息。请检查服务器上的引擎。",
+    ),
+    ("Engine back", "引擎恢复"),
+    (
+        "The WhatsApp Web engine answers again since {time}, after {duration} down.",
+        "WhatsApp Web 引擎自 {time} 起恢复响应，此前中断了 {duration}。",
+    ),
 ];

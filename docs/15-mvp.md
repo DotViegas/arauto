@@ -69,6 +69,7 @@ the command are the same program and use the same write functions.
  arauto-hub admin threads [NAME]              threads: who, when and how much; never the text
  arauto-hub admin engine|number|access ...    engine, numbers and access matrix (M3)
  arauto-hub admin alerts [--ack ID]           the alerts the panel shows
+ arauto-hub admin alerts notify [NAME...|--off]  who gets the note of a number down (decision 0069)
  arauto-hub admin audit [--tail N]
  arauto-hub admin panel code                  issues an installation code of the panel
  arauto-hub admin check                       the checks of the installation (the window of step 3)

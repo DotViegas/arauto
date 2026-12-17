@@ -59,6 +59,16 @@ closing requested by the device, reuse after the closing, three swaps without co
 hours, new network or country, request waiting for the code, engine unavailable, engine
 configuration corrected by the hub, number disconnected, hub restored from a backup.
 
+Since 17/12/2026 ([decision 0069](decisoes/0069-aviso-de-numero-fora-do-ar.md), proposal; built and
+tested against a fake engine, not tried on a real number), the band also says when a number stays
+down for 10 minutes ("Number down": the alias, the last four digits, what is wrong now, since when,
+"It receives and sends no messages." and what to do), when it works again ("Number back"), when the
+WhatsApp Web engine does not answer for 10 minutes ("Engine not answering", with the count of its
+numbers) and when it answers again ("Engine back"). One alert per incident; the alert of the
+incident leaves the band two minutes after it works again. In the list of numbers, a number
+disconnected without the admin asking shows "Disconnected — needs a new pairing", and a failed
+number offers "Pair again" beside "Restart".
+
 The panel session lasts 12 hours, or 30 minutes without use. The waiting screen updates by itself,
 by periodic query to the hub.
 

@@ -133,6 +133,8 @@ enum InstalledCommand {
         /// Shows the ones already seen too.
         #[arg(long)]
         all: bool,
+        #[command(subcommand)]
+        command: Option<AlertsCommand>,
     },
     /// The audit.
     Audit {
@@ -343,6 +345,19 @@ enum PanelCommand {
     /// Issues the entry code of the panel: one use, 10 minutes. It is shown once, and the
     /// code issued before stops being accepted.
     Code,
+}
+
+#[derive(Debug, Subcommand)]
+enum AlertsCommand {
+    /// Who receives a note when a number or the engine stays down: with names, exactly these
+    /// Hermes; with --off, none; with nothing, shows them.
+    Notify {
+        /// The Hermes that receive the alert notes.
+        names: Vec<String>,
+        /// No Hermes receives the alert notes any more.
+        #[arg(long, conflicts_with = "names")]
+        off: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -1253,10 +1268,20 @@ async fn run_installed(
         InstalledCommand::Revoke { name } => {
             render::revoked(&name, &session.revoke(&name, now).await?)
         }
+        InstalledCommand::Alerts {
+            command: Some(AlertsCommand::Notify { names, off }),
+            ..
+        } => {
+            if names.is_empty() && !off {
+                render::notify(&session.alerts_notify_show().await?)
+            } else {
+                render::notify(&session.alerts_notify_set(&names, off, now).await?)
+            }
+        }
         InstalledCommand::Alerts { ack: Some(id), .. } => {
             render::acknowledged(session.acknowledge(id, now).await?)
         }
-        InstalledCommand::Alerts { ack: None, all } => {
+        InstalledCommand::Alerts { ack: None, all, .. } => {
             let filter = if all {
                 AlertFilter::All
             } else {

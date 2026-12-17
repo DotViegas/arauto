@@ -3865,4 +3865,78 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Agent that receives the notes", "नोट पाने वाला एजेंट"),
     ("No agent matches", "कोई एजेंट मेल नहीं खाता"),
     ("Sent this list · default", "इस सूची को भेजा · डिफ़ॉल्ट"),
+    (
+        "Disconnected — needs a new pairing",
+        "डिस्कनेक्टेड — नई पेयरिंग चाहिए",
+    ),
+    ("failed in the engine", "इंजन में विफल हुआ"),
+    (
+        "In Numbers, use Restart; if it fails again, use Pair again.",
+        "नंबर में रीस्टार्ट करें इस्तेमाल करें; फिर से विफल हो तो फिर से पेयर करें इस्तेमाल करें।",
+    ),
+    ("needs a new pairing", "को नई पेयरिंग चाहिए"),
+    (
+        "In Numbers, use Pair again, with the telephone of the number at hand.",
+        "नंबर में फिर से पेयर करें इस्तेमाल करें, नंबर का फ़ोन पास रखकर।",
+    ),
+    ("cannot reconnect", "फिर से कनेक्ट नहीं हो पा रहा"),
+    (
+        "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+        "हब खुद कोशिश करता रहता है; अगर वापस न आए, तो सर्वर पर इंजन जाँचें।",
+    ),
+    ("is stopped in the engine", "इंजन में रुका हुआ है"),
+    ("was paired with another telephone", "किसी दूसरे फ़ोन से पेयर हुआ"),
+    (
+        "In Numbers, confirm the new telephone or undo the pairing.",
+        "नंबर में नया फ़ोन पुष्टि करें या पेयरिंग रद्द करें।",
+    ),
+    ("is restricted by Meta", "Meta द्वारा प्रतिबंधित है"),
+    (
+        "See the alerts of the account in Meta's Business settings.",
+        "Meta की Business settings में अकाउंट के अलर्ट देखें।",
+    ),
+    ("had its keys refused by Meta", "की कुंजियाँ Meta ने अस्वीकार कीं"),
+    (
+        "Replace them in its Actions, Replace keys.",
+        "उन्हें इसकी कार्रवाइयाँ में, कुंजियाँ बदलें से बदलें।",
+    ),
+    (
+        "has a payment problem at Meta",
+        "में Meta पर भुगतान की समस्या है",
+    ),
+    (
+        "Check the payment method in mission 9 of the setup guide.",
+        "सेटअप गाइड के मिशन 9 में भुगतान का तरीका जाँचें।",
+    ),
+    (
+        "is not registered on the Cloud API",
+        "Cloud API पर रजिस्टर नहीं है",
+    ),
+    (
+        "Register it again in its Actions, Register again.",
+        "इसे इसकी कार्रवाइयाँ में, फिर से रजिस्टर करें से फिर रजिस्टर करें।",
+    ),
+    ("{n} min", "{n} मिनट"),
+    ("{n} h", "{n} घं."),
+    ("{n} d", "{n} दिन"),
+    ("Number down", "नंबर बंद"),
+    (
+        "{alias} (…{ending}) {situation} since {time}. It receives and sends no messages. {action}",
+        "{alias} (…{ending}) {time} से {situation}। यह न संदेश पाता है न भेजता है। {action}",
+    ),
+    ("Number back", "नंबर वापस"),
+    (
+        "{alias} (…{ending}) works again since {time}, after {duration} down.",
+        "{alias} (…{ending}) {time} से फिर काम कर रहा है, {duration} बंद रहने के बाद।",
+    ),
+    ("Engine not answering", "इंजन जवाब नहीं दे रहा"),
+    (
+        "The WhatsApp Web engine has not answered since {time}. Its {n} numbers receive and send no messages. Check the engine on the server.",
+        "WhatsApp Web इंजन {time} से जवाब नहीं दे रहा। इसके {n} नंबर न संदेश पाते हैं न भेजते हैं। सर्वर पर इंजन जाँचें।",
+    ),
+    ("Engine back", "इंजन वापस"),
+    (
+        "The WhatsApp Web engine answers again since {time}, after {duration} down.",
+        "WhatsApp Web इंजन {time} से फिर जवाब दे रहा है, {duration} बंद रहने के बाद।",
+    ),
 ];

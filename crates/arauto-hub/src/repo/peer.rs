@@ -113,7 +113,7 @@ async fn ends(
 ) -> Result<Result<(Uuid, Uuid), LinkMissing>, RepoError> {
     let rows: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT id, name FROM hermes \
-         WHERE organization_id = $1 AND name = ANY($2) AND deleted_at IS NULL \
+         WHERE organization_id = $1 AND name = ANY($2) AND deleted_at IS NULL AND NOT hub_line \
          ORDER BY id FOR NO KEY UPDATE",
     )
     .bind(organization.id())
@@ -892,7 +892,8 @@ pub async fn send_note(
         let found: Option<Uuid> = sqlx::query_scalar(
             "SELECT h.id FROM hermes h \
              JOIN peer_link l ON l.to_hermes_id = h.id AND l.from_hermes_id = $2 \
-             WHERE h.organization_id = $1 AND h.name = $3 AND h.deleted_at IS NULL",
+             WHERE h.organization_id = $1 AND h.name = $3 AND h.deleted_at IS NULL \
+               AND NOT h.hub_line",
         )
         .bind(organization.id())
         .bind(new.from)

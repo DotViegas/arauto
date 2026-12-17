@@ -46,6 +46,12 @@ pub struct EngineSettings {
     pub pairing_ms: i64,
     /// How often a pairing asks the engine how the session is.
     pub pairing_poll_ms: i64,
+    /// Between two rounds of the watch of the numbers (decision 0069).
+    pub watch_interval_ms: i64,
+    /// How long a number or the engine stays down before its alert and its note.
+    pub down_alert_ms: i64,
+    /// How long a number or the engine works again before the incident is closed.
+    pub back_ms: i64,
 }
 
 impl Default for EngineSettings {
@@ -61,6 +67,9 @@ impl Default for EngineSettings {
             catch_up_horizon_ms: DAY_MS,
             pairing_ms: 3 * MINUTE_MS,
             pairing_poll_ms: SECOND_MS,
+            watch_interval_ms: MINUTE_MS,
+            down_alert_ms: 10 * MINUTE_MS,
+            back_ms: 2 * MINUTE_MS,
         }
     }
 }

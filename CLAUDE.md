@@ -90,14 +90,18 @@ They hold for all code and every document.
    fields have a strict format (host, Hermes name, UTC time, version, file name). For an agent of
    another platform, which has no connector, the hub's MCP endpoint keeps the fixed sentences and the
    descriptions of its tools, compiled into the hub, and the event that wakes it is a pointer
-   (decision 0062, proposal).
+   (decision 0062, proposal). The hub also writes the alert note of a number or of the engine that
+   is down (decision 0069, proposal): fixed words compiled into the hub, whose only values have a
+   strict format (alias, last four digits, UTC time, duration, count), never an instruction.
 7. **The connector does not execute a command from the hub.** The only thing it discards on
    information from the hub is a connection request that has not received a credential yet. The
    folder of an old device goes away by decision of the connector, after another one takes over and
    after the hub answers.
 8. **The hub only isolates.** No business rule: no content filter, no automatic reply, no choosing
    which Hermes acts. The only message the hub sends on its own is the step message of an order run,
-   on a number where the admin turned it on (decision 0004).
+   on a number where the admin turned it on (decision 0004). Besides it, the hub writes on its own
+   only the alert note of a number or of the engine that is down, to the Hermes the admin chose
+   (decision 0069, proposal), and never through a number.
 9. **Authorization on every call,** in the hub, against the current state.
 10. **Every text coming from a device or from WhatsApp is hostile:** validate on input, escape on
     output.

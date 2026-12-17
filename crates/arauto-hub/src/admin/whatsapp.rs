@@ -419,7 +419,7 @@ impl Session {
         let engine = self.engine(vault).await?;
         let now = clock.now_ms();
         let until = now.saturating_add(settings.pairing_ms);
-        let (number, _) = changed(
+        let (number, before) = changed(
             repo::number::change(
                 &self.pool,
                 &self.mark,
@@ -432,6 +432,11 @@ impl Session {
             )
             .await?,
         )?;
+        if before == NumberState::Failed {
+            // A failed session starts over: the start of the pairing then shows a new QR or
+            // code, instead of the failure the engine still holds.
+            let _ = engine.client.stop(&number.session).await;
+        }
         let mut stop = std::pin::pin!(stop);
         let left = self
             .pair_loop(

@@ -280,6 +280,12 @@ The alert types in the hub, on 11/11/2026:
 | `engine_version_untested` | The engine version changed to one that is not in the list of tested ones ([waha-fatos](../referencia/waha-fatos.md)). One per version change. |
 | `engine_session_corrected` | The supervision found an engine session with a configuration different from the hub's (for example, another destination for the events) and corrected it ([10](10-maquinas-de-estado.md), section 4). |
 | `number_swapped` | The phone that paired a number is not the telephone the admin added: the accesses stay stopped until `admin number confirm` or `unpair` ([10](10-maquinas-de-estado.md), section 4). |
+| `number_down` | (17/12/2026, [decision 0069](decisoes/0069-aviso-de-numero-fora-do-ar.md), proposal) A number stayed down for 10 minutes. Once per incident; details: the number, the situation and since when. |
+| `number_back` | A number whose incident was alerted works again for two minutes; details: when and how long it was down. |
+| `engine_silent` | The WhatsApp Web engine did not answer the supervision for 10 minutes; details: the engine, the count of its numbers and since when. |
+| `engine_back` | An engine whose silence was alerted answers again for two minutes. |
+
+**The marks of down and the incidents** (17/12/2026, decision 0069, proposal; migration 0034). `number.down_since` (kept by a trigger for the down states, [10](10-maquinas-de-estado.md), section 4), `number.admin_disconnected` (the admin asked for the disconnection), `number.engine_stopped_since` (the supervision reads the session of a connected number as stopped) and `engine.silent_since` (the engine does not answer). **down_incident**: `id`, `organization_id`, `number_id` or `engine_id` (one of the two), `started_at`, `alerted_at`, `alert_id`, `up_since`, `ended_at`; at most one open per number and per engine. **hermes.hub_line**: the line through which the hub sends its notes, at most one per organization; triggers refuse it everything but sending (see the decision).
 
 **retencao**: the retention period of each table that has purge.
 

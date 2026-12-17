@@ -161,7 +161,8 @@ pub async fn find(
     name: &HermesName,
 ) -> Result<Option<Hermes>, RepoError> {
     Ok(sqlx::query_as(
-        "SELECT * FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL",
+        "SELECT * FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL \
+           AND NOT hub_line",
     )
     .bind(organization.id())
     .bind(name.as_str())
@@ -225,7 +226,8 @@ pub struct HermesLine {
 }
 
 /// Every Hermes line of `organization`, by name. With `include_removed`, the removed ones
-/// too.
+/// too. The line of the hub, which only sends the alert notes (decision 0069), is not one of
+/// them.
 ///
 /// # Errors
 /// [`RepoError::Database`] when the database refuses.
@@ -236,7 +238,7 @@ pub async fn list(
 ) -> Result<Vec<HermesLine>, RepoError> {
     let lines: Vec<Hermes> = sqlx::query_as(
         "SELECT * FROM hermes \
-         WHERE organization_id = $1 AND ($2 OR deleted_at IS NULL) \
+         WHERE organization_id = $1 AND ($2 OR deleted_at IS NULL) AND NOT hub_line \
          ORDER BY name",
     )
     .bind(organization.id())
@@ -436,7 +438,8 @@ pub async fn kind_of_line(
     name: &HermesName,
 ) -> Result<Option<AgentKind>, RepoError> {
     let kind: Option<String> = sqlx::query_scalar(
-        "SELECT kind FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL",
+        "SELECT kind FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL \
+           AND NOT hub_line",
     )
     .bind(organization.id())
     .bind(name.as_str())

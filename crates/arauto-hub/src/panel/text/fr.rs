@@ -4078,4 +4078,84 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Sent this list · default",
         "A envoyé cette liste · par défaut",
     ),
+    (
+        "Disconnected — needs a new pairing",
+        "Déconnecté — demande un nouvel appairage",
+    ),
+    ("failed in the engine", "a échoué dans le moteur"),
+    (
+        "In Numbers, use Restart; if it fails again, use Pair again.",
+        "Dans Numéros, utilisez Redémarrer ; en cas de nouvel échec, utilisez Appairer de nouveau.",
+    ),
+    ("needs a new pairing", "demande un nouvel appairage"),
+    (
+        "In Numbers, use Pair again, with the telephone of the number at hand.",
+        "Dans Numéros, utilisez Appairer de nouveau, avec le téléphone du numéro sous la main.",
+    ),
+    ("cannot reconnect", "n'arrive pas à se reconnecter"),
+    (
+        "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+        "Le hub continue d'essayer tout seul ; s'il ne revient pas, vérifiez le moteur sur le serveur.",
+    ),
+    ("is stopped in the engine", "est arrêté dans le moteur"),
+    (
+        "was paired with another telephone",
+        "a été appairé avec un autre téléphone",
+    ),
+    (
+        "In Numbers, confirm the new telephone or undo the pairing.",
+        "Dans Numéros, confirmez le nouveau téléphone ou annulez l'appairage.",
+    ),
+    ("is restricted by Meta", "est restreint par Meta"),
+    (
+        "See the alerts of the account in Meta's Business settings.",
+        "Consultez les alertes du compte dans Business settings de Meta.",
+    ),
+    (
+        "had its keys refused by Meta",
+        "a vu ses clés refusées par Meta",
+    ),
+    (
+        "Replace them in its Actions, Replace keys.",
+        "Remplacez-les dans ses Actions, Remplacer les clés.",
+    ),
+    (
+        "has a payment problem at Meta",
+        "a un problème de paiement chez Meta",
+    ),
+    (
+        "Check the payment method in mission 9 of the setup guide.",
+        "Vérifiez le moyen de paiement à la mission 9 du guide de configuration.",
+    ),
+    (
+        "is not registered on the Cloud API",
+        "n'est pas enregistré sur la Cloud API",
+    ),
+    (
+        "Register it again in its Actions, Register again.",
+        "Enregistrez-le de nouveau dans ses Actions, Enregistrer de nouveau.",
+    ),
+    ("{n} min", "{n} min"),
+    ("{n} h", "{n} h"),
+    ("{n} d", "{n} j"),
+    ("Number down", "Numéro hors service"),
+    (
+        "{alias} (…{ending}) {situation} since {time}. It receives and sends no messages. {action}",
+        "{alias} (…{ending}) {situation} depuis {time}. Il ne reçoit ni n'envoie de messages. {action}",
+    ),
+    ("Number back", "Numéro rétabli"),
+    (
+        "{alias} (…{ending}) works again since {time}, after {duration} down.",
+        "{alias} (…{ending}) fonctionne de nouveau depuis {time}, après {duration} hors service.",
+    ),
+    ("Engine not answering", "Moteur sans réponse"),
+    (
+        "The WhatsApp Web engine has not answered since {time}. Its {n} numbers receive and send no messages. Check the engine on the server.",
+        "Le moteur WhatsApp Web ne répond plus depuis {time}. Ses {n} numéros ne reçoivent ni n'envoient de messages. Vérifiez le moteur sur le serveur.",
+    ),
+    ("Engine back", "Moteur rétabli"),
+    (
+        "The WhatsApp Web engine answers again since {time}, after {duration} down.",
+        "Le moteur WhatsApp Web répond de nouveau depuis {time}, après {duration} hors service.",
+    ),
 ];

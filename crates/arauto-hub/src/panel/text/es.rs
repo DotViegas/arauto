@@ -4036,4 +4036,84 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Sent this list · default",
         "Envió esta lista · predeterminado",
     ),
+    (
+        "Disconnected — needs a new pairing",
+        "Desconectado — necesita una nueva vinculación",
+    ),
+    ("failed in the engine", "falló en el motor"),
+    (
+        "In Numbers, use Restart; if it fails again, use Pair again.",
+        "En Números, usa Reiniciar; si vuelve a fallar, usa Volver a vincular.",
+    ),
+    ("needs a new pairing", "necesita una nueva vinculación"),
+    (
+        "In Numbers, use Pair again, with the telephone of the number at hand.",
+        "En Números, usa Volver a vincular, con el teléfono del número a mano.",
+    ),
+    ("cannot reconnect", "no logra reconectarse"),
+    (
+        "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+        "El hub sigue intentándolo solo; si no vuelve, revisa el motor en el servidor.",
+    ),
+    ("is stopped in the engine", "está detenido en el motor"),
+    (
+        "was paired with another telephone",
+        "se vinculó con otro teléfono",
+    ),
+    (
+        "In Numbers, confirm the new telephone or undo the pairing.",
+        "En Números, confirma el nuevo teléfono o deshaz la vinculación.",
+    ),
+    ("is restricted by Meta", "está restringido por Meta"),
+    (
+        "See the alerts of the account in Meta's Business settings.",
+        "Mira las alertas de la cuenta en Business settings de Meta.",
+    ),
+    (
+        "had its keys refused by Meta",
+        "tuvo sus claves rechazadas por Meta",
+    ),
+    (
+        "Replace them in its Actions, Replace keys.",
+        "Reemplázalas en sus Acciones, Reemplazar claves.",
+    ),
+    (
+        "has a payment problem at Meta",
+        "tiene un problema de pago en Meta",
+    ),
+    (
+        "Check the payment method in mission 9 of the setup guide.",
+        "Revisa el método de pago en la misión 9 de la guía de configuración.",
+    ),
+    (
+        "is not registered on the Cloud API",
+        "no está registrado en la Cloud API",
+    ),
+    (
+        "Register it again in its Actions, Register again.",
+        "Regístralo de nuevo en sus Acciones, Registrar de nuevo.",
+    ),
+    ("{n} min", "{n} min"),
+    ("{n} h", "{n} h"),
+    ("{n} d", "{n} d"),
+    ("Number down", "Número caído"),
+    (
+        "{alias} (…{ending}) {situation} since {time}. It receives and sends no messages. {action}",
+        "{alias} (…{ending}) {situation} desde {time}. No recibe ni envía mensajes. {action}",
+    ),
+    ("Number back", "Número de vuelta"),
+    (
+        "{alias} (…{ending}) works again since {time}, after {duration} down.",
+        "{alias} (…{ending}) funciona de nuevo desde {time}, tras {duration} caído.",
+    ),
+    ("Engine not answering", "Motor sin respuesta"),
+    (
+        "The WhatsApp Web engine has not answered since {time}. Its {n} numbers receive and send no messages. Check the engine on the server.",
+        "El motor de WhatsApp Web no responde desde {time}. Sus {n} números no reciben ni envían mensajes. Revisa el motor en el servidor.",
+    ),
+    ("Engine back", "Motor de vuelta"),
+    (
+        "The WhatsApp Web engine answers again since {time}, after {duration} down.",
+        "El motor de WhatsApp Web responde de nuevo desde {time}, tras {duration} caído.",
+    ),
 ];

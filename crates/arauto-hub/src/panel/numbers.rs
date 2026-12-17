@@ -276,7 +276,7 @@ pub(super) async fn said(
             codes: Vec::new(),
         }));
     }
-    let (tone, label) = data::number_state(number.state);
+    let (tone, label) = data::number_label(&number);
     Ok(Some(StatusLine {
         kind: StatusKind::Done(tone),
         sentence: k("Number {alias}: {state}."),
@@ -712,7 +712,10 @@ fn method_window(
 const fn may_pair(state: NumberState) -> bool {
     matches!(
         state,
-        NumberState::Unpaired | NumberState::Disconnected | NumberState::Pairing
+        NumberState::Unpaired
+            | NumberState::Disconnected
+            | NumberState::Pairing
+            | NumberState::Failed
     )
 }
 

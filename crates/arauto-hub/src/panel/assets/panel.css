@@ -460,6 +460,8 @@ code { font-family: var(--f-mono); }
   .list tr.explain, .list tr.empty { display: block; padding: 0 0 8px; }
   .list tr.explain td { padding: 14px 16px; }
   .list td.actions-cell { grid-column: 1 / -1; padding-top: 8px; }
+  /* a long state ("Disconnected — needs a new pairing", decision 0069) wraps instead of leaving the card */
+  .list td .state { white-space: normal; }
   .actions { justify-content: flex-start; }
   .actions .button { min-height: 44px; padding: 0 16px; }
   .modal { width: calc(100% - 16px); max-height: calc(100% - 16px); }
