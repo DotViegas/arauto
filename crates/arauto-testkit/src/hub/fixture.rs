@@ -67,6 +67,9 @@ pub struct Fixture {
 pub fn settings() -> ChannelSettings {
     let mut settings = support::settings();
     settings.sweep_interval_ms = 200;
+    // The watch of the numbers runs when a test calls it: on a clock a test moves, a round of
+    // its own would raise alerts no test asked for.
+    settings.engine.watch_interval_ms = 3_600_000;
     settings.pool = PoolOptions {
         size: 8,
         acquire_timeout: Duration::from_secs(10),

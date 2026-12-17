@@ -28,6 +28,7 @@ pub mod waha;
 mod client;
 pub(crate) mod inbox;
 pub(crate) mod supervisor;
+pub mod watch;
 
 pub use supervisor::supervise;
 

@@ -4009,4 +4009,84 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("No agent matches", "一致するエージェントがありません"),
     ("Sent this list · default", "このリストを送信 · 既定"),
+    (
+        "Disconnected — needs a new pairing",
+        "切断 — 新しいペアリングが必要",
+    ),
+    ("failed in the engine", "エンジンで失敗しています"),
+    (
+        "In Numbers, use Restart; if it fails again, use Pair again.",
+        "「番号」で「再起動」を使ってください。再び失敗したら「再ペアリング」を使ってください。",
+    ),
+    ("needs a new pairing", "新しいペアリングが必要です"),
+    (
+        "In Numbers, use Pair again, with the telephone of the number at hand.",
+        "「番号」で「再ペアリング」を使ってください。番号の電話を手元に用意してください。",
+    ),
+    ("cannot reconnect", "再接続できません"),
+    (
+        "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+        "ハブが自動で再試行を続けます。戻らない場合は、サーバーのエンジンを確認してください。",
+    ),
+    ("is stopped in the engine", "エンジンで停止しています"),
+    (
+        "was paired with another telephone",
+        "別の電話とペアリングされています",
+    ),
+    (
+        "In Numbers, confirm the new telephone or undo the pairing.",
+        "「番号」で新しい電話を確認するか、ペアリングを取り消してください。",
+    ),
+    ("is restricted by Meta", "Meta によって制限されています"),
+    (
+        "See the alerts of the account in Meta's Business settings.",
+        "Meta の Business settings で、アカウントのアラートを確認してください。",
+    ),
+    (
+        "had its keys refused by Meta",
+        "Meta にキーを拒否されています",
+    ),
+    (
+        "Replace them in its Actions, Replace keys.",
+        "その「操作」の「キーを置き換える」で置き換えてください。",
+    ),
+    (
+        "has a payment problem at Meta",
+        "Meta で支払いの問題があります",
+    ),
+    (
+        "Check the payment method in mission 9 of the setup guide.",
+        "セットアップガイドのミッション 9 で支払い方法を確認してください。",
+    ),
+    (
+        "is not registered on the Cloud API",
+        "Cloud API に登録されていません",
+    ),
+    (
+        "Register it again in its Actions, Register again.",
+        "その「操作」の「再登録」で再登録してください。",
+    ),
+    ("{n} min", "{n} 分"),
+    ("{n} h", "{n} 時間"),
+    ("{n} d", "{n} 日"),
+    ("Number down", "番号の停止"),
+    (
+        "{alias} (…{ending}) {situation} since {time}. It receives and sends no messages. {action}",
+        "{alias}（…{ending}）は {time} から{situation}。メッセージを受信も送信もできません。{action}",
+    ),
+    ("Number back", "番号の復旧"),
+    (
+        "{alias} (…{ending}) works again since {time}, after {duration} down.",
+        "{alias}（…{ending}）は {time} から再び動作しています（停止していた時間: {duration}）。",
+    ),
+    ("Engine not answering", "エンジンの応答なし"),
+    (
+        "The WhatsApp Web engine has not answered since {time}. Its {n} numbers receive and send no messages. Check the engine on the server.",
+        "WhatsApp Web エンジンが {time} から応答していません。その {n} 個の番号はメッセージを受信も送信もできません。サーバーのエンジンを確認してください。",
+    ),
+    ("Engine back", "エンジンの復旧"),
+    (
+        "The WhatsApp Web engine answers again since {time}, after {duration} down.",
+        "WhatsApp Web エンジンは {time} から再び応答しています（停止していた時間: {duration}）。",
+    ),
 ];

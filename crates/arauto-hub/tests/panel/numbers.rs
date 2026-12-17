@@ -802,9 +802,11 @@ async fn the_lines_offer_what_the_state_allows() {
         "broken",
         &[
             "action=\"/whatsapps/restart\"",
+            // A failed number is paired again from here too (decision 0069).
+            "/whatsapps/pair?alias=broken",
             "/whatsapps/remove?alias=broken",
         ],
-        &["/whatsapps/pair?", "disconnect"],
+        &["disconnect"],
     );
     has(
         "away",
@@ -1312,4 +1314,96 @@ async fn the_panel_says_what_to_do_about_a_refused_key_by_where_the_engine_came_
         "{page}"
     );
     assert!(!page.contains("Set its key again with"), "{page}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_number_that_stays_down_shows_one_alert_in_the_band_with_four_digits_and_what_to_do() {
+    // No wait before the alert: the watch alerts at its first round.
+    let world = World::with(
+        |settings| settings.engine.down_alert_ms = 0,
+        std::sync::Arc::new(SystemClock),
+    )
+    .await;
+    let browser = Browser::of(&world.fixture);
+    let (cookie, _authenticator) = browser.first_access(&world.fixture).await;
+    let digits = phone(98);
+    let number = world.connected("broken", &digits).await;
+    world.fake.set_status(number.session.as_str(), "FAILED");
+    arauto_hub::engine::supervise(world.hub()).await;
+    arauto_hub::engine::watch::watch(world.hub()).await;
+    arauto_hub::engine::watch::watch(world.hub()).await;
+
+    let page = browser.get("/whatsapps", Some(&cookie)).await.text();
+    assert_eq!(
+        page.matches("aria-label=\"Dismiss: Number down\"").count(),
+        1,
+        "{page}"
+    );
+    let ending = &digits[digits.len() - 4..];
+    assert!(
+        page.contains(&format!(
+            "broken (…\u{2060}{ending}) failed in the engine since "
+        )),
+        "{page}"
+    );
+    assert!(page.contains("In Numbers, use Restart; if it fails again, use Pair again."));
+    // The list of numbers shows the whole telephone to the admin; the alert, four digits.
+    assert!(
+        !page.contains(&format!("(…\u{2060}{}", &digits[digits.len() - 5..])),
+        "more than four digits: {page}"
+    );
+
+    // The engine asks for a QR now: the same alert says what the number needs now.
+    world
+        .fake
+        .set_status(number.session.as_str(), "SCAN_QR_CODE");
+    arauto_hub::engine::supervise(world.hub()).await;
+    arauto_hub::engine::watch::watch(world.hub()).await;
+    let page = browser.get("/whatsapps", Some(&cookie)).await.text();
+    assert_eq!(
+        page.matches("aria-label=\"Dismiss: Number down\"").count(),
+        1
+    );
+    assert!(page.contains("needs a new pairing since "), "{page}");
+    assert!(line(&page, "broken").contains("Disconnected — needs a new pairing"));
+
+    // In Portuguese, the words the admin approved.
+    let answer = http::get(
+        browser.panel,
+        "/whatsapps",
+        &[
+            ("Host", PANEL_HOST),
+            ("Cookie", &format!("{cookie}; arauto-panel-lang=pt-BR")),
+        ],
+        PATIENCE,
+    )
+    .await
+    .unwrap();
+    let page = answer.text();
+    assert!(page.contains("Número fora do ar"), "{page}");
+    assert!(page.contains("pede um novo pareamento desde "), "{page}");
+    assert!(
+        page.contains("Ele não recebe nem envia mensagens."),
+        "{page}"
+    );
+    assert!(
+        page.contains("Desconectado — pede um novo pareamento"),
+        "{page}"
+    );
+
+    // Dismissed, it leaves the band, and the watch does not raise it again.
+    let id: String = sqlx::query_scalar(
+        "SELECT id::text FROM alert WHERE kind = 'number_down' AND seen_at IS NULL",
+    )
+    .fetch_one(&world.fixture.pool)
+    .await
+    .unwrap();
+    let answer = browser
+        .post("/alerts/dismiss", Some(&cookie), &format!("id={id}"))
+        .await;
+    assert_eq!(answer.status, 303);
+    arauto_hub::engine::watch::watch(world.hub()).await;
+    let page = browser.get("/whatsapps", Some(&cookie)).await.text();
+    assert!(!page.contains("Dismiss: Number down"), "{page}");
+    assert!(world.fake.sent().is_empty());
 }

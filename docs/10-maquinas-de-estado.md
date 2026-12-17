@@ -11,6 +11,7 @@ DEVICE      pending -> approved -> active
             exits: denied, expired, quarantined, suspended, replaced, revoked
 NUMBER      unpaired -> pairing -> connected <-> reconnecting
             detours: disconnected, number swapped, failed, removed
+  (17/12/2026) DOWN INCIDENT  open -> alerted -> working again -> closed     (numbers and engine, section 4)
 NOTICE      pending -> sent -> confirmed
             exits: expired, discarded
   (10/12/2026) SIGN-IN REQUEST  held -> approved | refused | expired            (in memory, section 12)
@@ -129,7 +130,7 @@ The label of the device expired by inactivity is "Expired" since decision 0053 (
 | From | To | Who triggers it |
 |---|---|---|
 | (nothing) | **unpaired** | The admin adds the number. |
-| unpaired, disconnected | **pairing** | The admin asks for the pairing code or the QR. |
+| unpaired, disconnected, failed | **pairing** | The admin asks for the pairing code or the QR. From failed (17/12/2026, [decision 0069](decisoes/0069-aviso-de-numero-fora-do-ar.md), proposal), the hub stops the engine session first, so the pairing starts over. |
 | pairing | **connected** | The phone confirmed, and the paired number is the expected one. |
 | pairing | **number swapped** | The phone confirmed, but the paired number is another one. |
 | pairing | **unpaired** | The pairing code or the QR expired unused, or the admin cancelled it in the panel. |
@@ -138,9 +139,30 @@ The label of the device expired by inactivity is "Expired" since decision 0053 (
 | connected, reconnecting | **disconnected** | Someone removed the linked device, on the phone, or the admin disconnected through the panel. |
 | number swapped | **connected** | The admin confirms the new number. |
 | number swapped | **unpaired** | The admin undoes the pairing. |
+| failed | **disconnected** | The engine asks for a QR or a passkey: WhatsApp no longer takes the stored link, and the number needs a new pairing (17/12/2026, decision 0069, proposal). |
 | connected, reconnecting | **failed** | The engine reported an error in the engine session. |
 | failed | **reconnecting** | The admin restarts the engine session. |
+| failed | **connected** | The engine reports the session working again by itself, on the expected telephone. |
 | any | **removed** | The admin removes the number. |
+
+**Down and its alert** (17/12/2026, [decision 0069](decisoes/0069-aviso-de-numero-fora-do-ar.md), proposal; built and tested against a fake engine, not tried on a real number). These are marks beside the state, not states:
+
+- A number is **down** while it is failed, reconnecting, number swapped, restricted, keys refused, payment problem, not registered, or disconnected without the admin asking. The database keeps since when (`down_since`) across the states it passes through, and clears it when it leaves them. A disconnection the admin asked for is marked as such and is not down.
+- A number the hub has as connected is also down while the supervision reads its engine session as stopped (`engine_stopped_since`). An engine is down while it does not answer the supervision (`silent_since`).
+- Every minute, the watch of the hub turns these marks into **incidents**:
+
+| From | To | Who triggers it |
+|---|---|---|
+| (nothing) | **open** | The number or the engine is down. The incident starts when it went down. |
+| open | **alerted** | It stays down for 10 minutes: one alert in the panel and one note from the hub. Once per incident. |
+| open | **closed** | It works again, is paired again, or the admin disconnects or removes it, before the alert. Nothing is said. |
+| alerted | **working again** | The number is connected, or the engine answers. |
+| working again | **alerted** | It goes down again within two minutes: the same incident, no new alert. |
+| working again | **closed** | Two minutes working: one alert and one note say it is back, and the alert of the incident leaves the panel. |
+| alerted | **closed** | The number is removed. Nothing is said. |
+
+- A number being paired again, disconnected by the admin or left unpaired after an alert stays **alerted** until it connects or is removed.
+- When the number already has an unseen alert of its own (number swapped, or a refusal of Meta), the panel shows that one, and only the note goes out.
 
 - In **number swapped** the accesses stay stopped until the admin decides.
 - The end of the pairing of one number never ends the pairing of another: each end names its number and its deadline (proposal, decision 0044).

@@ -78,6 +78,8 @@ async fn supervise_organization(hub: &Hub, organization: ResolvedOrg) -> Result<
         Ok(version) => version,
         Err(error) => {
             tracing::warn!(%error, "the engine did not answer its version");
+            // The watch of the numbers alerts when it stays so (decision 0069).
+            repo::engine::silent(hub.pool(), organization, engine.id, now).await?;
             if matches!(error, EngineError::Unavailable(Cause::KeyRefused)) {
                 repo::engine::key_refused(hub.pool(), organization, engine.id, now).await?;
             }
@@ -177,6 +179,19 @@ async fn supervise_number(
     .await?;
     transaction.commit().await?;
     let state = changed.map_or(number.state, |(_, to)| to);
+    if state == NumberState::Connected {
+        // A connected number whose session the engine has stopped is down too, while the start
+        // below does not bring it back (decision 0069). A session that is starting makes the
+        // number reconnecting, which is down by itself.
+        number::engine_session_seen(
+            hub.pool(),
+            organization,
+            number.id,
+            info.status == EngineStatus::Stopped,
+            now,
+        )
+        .await?;
+    }
     if matches!(state, NumberState::Connected | NumberState::Reconnecting)
         && info.status == EngineStatus::Stopped
         && let Err(error) = client.start(&number.session).await

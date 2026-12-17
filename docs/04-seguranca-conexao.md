@@ -312,6 +312,20 @@ its steps (connector → hub).
   `position`; decisions 0062 and 0063, proposal). The hub still sends no free text, but with these
   two values it chooses which fixed sentence the LLM reads: a compromised hub can make the receiver
   read the sentence of an instruction from above for any note.
+
+  On 17/12/2026 (decision 0069, proposal) the hub also writes the text of one kind of note: the
+  alert that a WhatsApp number or the WhatsApp Web engine is down, and the note that it is back. It
+  goes from `arauto-alerts`, a line of the hub that only sends, to the Hermes the admin chose with
+  `arauto-hub admin alerts notify`, never through a WhatsApp number, always without the instruction
+  mark and within the same ceilings as any other note; a note stopped by a ceiling or an error is
+  not sent again, and the alert of the panel stands. Its words are fixed and compiled into the hub,
+  and its only values come from the hub's own rows, in a strict format: the alias of the number,
+  the last four digits of its telephone, times in UTC, a duration and a count of numbers; the
+  situation of the number only chooses which of its fixed sentences the note says. The notice that
+  wakes the receiver stays a pointer. The database refuses any link, message or answer to that
+  line, and any device, sign-in or access for it; its only links go from it to the recipients,
+  written and taken away by `admin alerts notify` as security events, and `admin links` shows
+  them. A compromised hub could already write any note as any Hermes.
 - **A step of an order run is a tool name and nothing else.** The connector names the notice, a
   sequence and the tool, in a strict format; the hub chooses the chat and judges the order again
   before each message or edit. A compromised connector or Hermes can put any name of that format in

@@ -21,7 +21,9 @@ use crate::repo::audit_log::AuditRow;
 use crate::repo::closing::Closed;
 use crate::repo::device::UnknownListed;
 use crate::repo::hermes::{HermesLine, Removed};
+use crate::repo::hub_line::NotifyOutcome;
 use crate::restore::{Installation, Standing};
+use arauto_protocol::names::HermesName;
 
 use super::{Block, InitOutcome, Status, UNSEEN_COUNT_MAX};
 
@@ -694,6 +696,36 @@ pub fn acknowledged(found: bool) -> Report {
         Report::done("The alert was marked as seen.\n".into())
     } else {
         Report::not_done("There is no unseen alert with that identifier.\n".into())
+    }
+}
+
+/// `admin alerts notify`: who receives the alert notes of the numbers and of the engine.
+#[must_use]
+pub fn notify(outcome: &NotifyOutcome) -> Report {
+    match outcome {
+        NotifyOutcome::Recipients(names) if names.is_empty() => Report::done(
+            "No Hermes receives the alert notes. The alerts stay in the panel and in \
+             `admin alerts`.\n"
+                .into(),
+        ),
+        NotifyOutcome::Recipients(names) => {
+            let names: Vec<&str> = names.iter().map(HermesName::as_str).collect();
+            Report::done(format!(
+                "The alert notes go to: {}. They come from {}, are data and never an \
+                 instruction, and wake the Hermes like any note. Stop them with \
+                 `admin alerts notify --off`.\n",
+                names.join(", "),
+                crate::repo::hub_line::HUB_LINE_NAME,
+            ))
+        }
+        NotifyOutcome::Missing(name) => {
+            Report::not_done(format!("There is no Hermes named {}.\n", name.as_str()))
+        }
+        NotifyOutcome::NameTaken => Report::not_done(format!(
+            "A Hermes already has the name {}, which the hub uses to send the alert notes. \
+             Nothing was changed.\n",
+            crate::repo::hub_line::HUB_LINE_NAME,
+        )),
     }
 }
 

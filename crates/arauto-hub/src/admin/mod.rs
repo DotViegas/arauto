@@ -39,6 +39,7 @@ use crate::repo::device::UnknownListed;
 use crate::repo::hermes::{
     CreateOutcome, HermesLine, NewAgent, RemoveOutcome, Removed, SigninOutcome,
 };
+use crate::repo::hub_line::NotifyOutcome;
 use crate::repo::invite::{IssueOutcome, IssuedInvite};
 use crate::repo::network::ApproverSet;
 use crate::repo::{self, Admin, RepoError};
@@ -1324,6 +1325,54 @@ impl Session {
     /// What the database returns.
     pub async fn acknowledge(&self, alert: Uuid, now: i64) -> Result<bool, AdminError> {
         Ok(repo::alert::acknowledge(&self.pool, self.organization, alert, now).await?)
+    }
+
+    /// `admin alerts notify`: the lines that receive the alert notes (decision 0069).
+    ///
+    /// # Errors
+    /// What the database returns.
+    pub async fn alerts_notify_show(&self) -> Result<NotifyOutcome, AdminError> {
+        let names = repo::hub_line::recipients(&self.pool, self.organization)
+            .await?
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect();
+        Ok(NotifyOutcome::Recipients(names))
+    }
+
+    /// `admin alerts notify NAME...`: these lines, and only these, receive the alert notes;
+    /// `admin alerts notify --off`: none does (decision 0069).
+    ///
+    /// # Errors
+    /// [`AdminError::NoSuchHermes`] for a name that is no line; [`AdminError::Restored`].
+    pub async fn alerts_notify_set(
+        &self,
+        names: &[String],
+        off: bool,
+        now: i64,
+    ) -> Result<NotifyOutcome, AdminError> {
+        let outcome = if off {
+            repo::hub_line::notify_off(&self.pool, &self.mark, self.organization, &self.admin, now)
+                .await?
+        } else {
+            let names = names
+                .iter()
+                .map(|name| HermesName::parse(name).map_err(|_| AdminError::NoSuchHermes))
+                .collect::<Result<Vec<_>, _>>()?;
+            repo::hub_line::notify_set(
+                &self.pool,
+                &self.mark,
+                self.organization,
+                &self.admin,
+                &names,
+                now,
+            )
+            .await?
+        };
+        match outcome {
+            NotifyOutcome::Missing(_) => Err(AdminError::NoSuchHermes),
+            other => Ok(other),
+        }
     }
 
     /// `admin check`: the rows of the check of the installation, read by the same function as

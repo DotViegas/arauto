@@ -290,7 +290,7 @@ pub async fn list_agents(
          FROM hermes h \
          LEFT JOIN org_member m ON m.organization_id = h.organization_id AND m.hermes_id = h.id \
          LEFT JOIN org_level lv ON lv.organization_id = m.organization_id AND lv.id = m.level_id \
-         WHERE h.organization_id = $1 AND h.deleted_at IS NULL AND h.id <> $2 \
+         WHERE h.organization_id = $1 AND h.deleted_at IS NULL AND h.id <> $2 AND NOT h.hub_line \
            AND ($3::TEXT IS NULL OR h.name = $3) \
            AND ($4::TEXT IS NULL OR h.name COLLATE \"C\" > $4 COLLATE \"C\") \
          ORDER BY h.name COLLATE \"C\" \
@@ -628,7 +628,7 @@ pub async fn agent_lines(
          FROM hermes h \
          LEFT JOIN oauth_grant g ON g.organization_id = h.organization_id \
               AND g.hermes_id = h.id AND g.state IN ('coded', 'active') \
-         WHERE h.organization_id = $1 AND h.deleted_at IS NULL \
+         WHERE h.organization_id = $1 AND h.deleted_at IS NULL AND NOT h.hub_line \
          ORDER BY h.name COLLATE \"C\""
     )))
     .bind(organization.id())

@@ -235,7 +235,8 @@ pub async fn reason_preview(
     now: i64,
 ) -> Result<Option<Reason>, RepoError> {
     let hermes: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL",
+        "SELECT id FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL \
+           AND NOT hub_line",
     )
     .bind(organization.id())
     .bind(name.as_str())

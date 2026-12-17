@@ -24,6 +24,7 @@ mod both_uses;
 mod ceiling;
 mod chats;
 mod delivery_rounds;
+mod down_alerts;
 mod hermes_session;
 mod hostile;
 mod inbox;

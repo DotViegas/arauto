@@ -4030,4 +4030,84 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Sent this list · default",
         "Прислал этот список · по умолчанию",
     ),
+    (
+        "Disconnected — needs a new pairing",
+        "Отключён — нужна новая привязка",
+    ),
+    ("failed in the engine", "дал сбой в движке"),
+    (
+        "In Numbers, use Restart; if it fails again, use Pair again.",
+        "В разделе «Номера» нажмите «Перезапустить»; если сбой повторится — «Привязать снова».",
+    ),
+    ("needs a new pairing", "требует новой привязки"),
+    (
+        "In Numbers, use Pair again, with the telephone of the number at hand.",
+        "В разделе «Номера» нажмите «Привязать снова», держа под рукой телефон этого номера.",
+    ),
+    ("cannot reconnect", "не может переподключиться"),
+    (
+        "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+        "Хаб продолжает попытки сам; если номер не вернётся, проверьте движок на сервере.",
+    ),
+    ("is stopped in the engine", "остановлен в движке"),
+    (
+        "was paired with another telephone",
+        "привязан к другому телефону",
+    ),
+    (
+        "In Numbers, confirm the new telephone or undo the pairing.",
+        "В разделе «Номера» подтвердите новый телефон или отмените привязку.",
+    ),
+    ("is restricted by Meta", "ограничен Meta"),
+    (
+        "See the alerts of the account in Meta's Business settings.",
+        "Посмотрите оповещения аккаунта в Business settings Meta.",
+    ),
+    (
+        "had its keys refused by Meta",
+        "получил отказ Meta по ключам",
+    ),
+    (
+        "Replace them in its Actions, Replace keys.",
+        "Замените их в его «Действиях», «Заменить ключи».",
+    ),
+    (
+        "has a payment problem at Meta",
+        "имеет проблему с оплатой в Meta",
+    ),
+    (
+        "Check the payment method in mission 9 of the setup guide.",
+        "Проверьте способ оплаты в миссии 9 руководства по настройке.",
+    ),
+    (
+        "is not registered on the Cloud API",
+        "не зарегистрирован в Cloud API",
+    ),
+    (
+        "Register it again in its Actions, Register again.",
+        "Зарегистрируйте его снова в его «Действиях», «Зарегистрировать снова».",
+    ),
+    ("{n} min", "{n} мин"),
+    ("{n} h", "{n} ч"),
+    ("{n} d", "{n} дн."),
+    ("Number down", "Номер не работает"),
+    (
+        "{alias} (…{ending}) {situation} since {time}. It receives and sends no messages. {action}",
+        "{alias} (…{ending}) {situation} с {time}. Он не принимает и не отправляет сообщения. {action}",
+    ),
+    ("Number back", "Номер снова работает"),
+    (
+        "{alias} (…{ending}) works again since {time}, after {duration} down.",
+        "{alias} (…{ending}) снова работает с {time}, простой длился {duration}.",
+    ),
+    ("Engine not answering", "Движок не отвечает"),
+    (
+        "The WhatsApp Web engine has not answered since {time}. Its {n} numbers receive and send no messages. Check the engine on the server.",
+        "Движок WhatsApp Web не отвечает с {time}. Его номера ({n}) не принимают и не отправляют сообщения. Проверьте движок на сервере.",
+    ),
+    ("Engine back", "Движок снова отвечает"),
+    (
+        "The WhatsApp Web engine answers again since {time}, after {duration} down.",
+        "Движок WhatsApp Web снова отвечает с {time}, простой длился {duration}.",
+    ),
 ];

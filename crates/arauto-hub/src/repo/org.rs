@@ -97,7 +97,7 @@ async fn read(
     let members: Vec<MemberRow> = sqlx::query_as(
         "SELECT h.id, h.name, m.level_id, m.map_x, m.role \
          FROM hermes h LEFT JOIN org_member m ON m.hermes_id = h.id \
-         WHERE h.organization_id = $1 AND h.deleted_at IS NULL \
+         WHERE h.organization_id = $1 AND h.deleted_at IS NULL AND NOT h.hub_line \
          ORDER BY h.id",
     )
     .bind(organization.id())
@@ -109,6 +109,7 @@ async fn read(
          JOIN hermes f ON f.id = l.from_hermes_id \
          JOIN hermes t ON t.id = l.to_hermes_id \
          WHERE l.organization_id = $1 AND f.deleted_at IS NULL AND t.deleted_at IS NULL \
+           AND NOT f.hub_line AND NOT t.hub_line \
          ORDER BY l.from_hermes_id, l.to_hermes_id",
     )
     .bind(organization.id())
@@ -208,6 +209,7 @@ pub async fn publish(
     // changes while these locks are held.
     let live: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT id, name FROM hermes WHERE organization_id = $1 AND deleted_at IS NULL \
+           AND NOT hub_line \
          ORDER BY id FOR NO KEY UPDATE",
     )
     .bind(organization.id())

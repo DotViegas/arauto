@@ -968,6 +968,7 @@ pub async fn start<P: Purposes>(
         tokio::spawn(tasks::sweeper(Arc::clone(&hub))),
         tokio::spawn(tasks::listener(Arc::clone(&hub))),
         tokio::spawn(engine::supervisor::run(Arc::clone(&hub))),
+        tokio::spawn(engine::watch::run(Arc::clone(&hub))),
         tokio::spawn(crate::meta::supervise::run(Arc::clone(&hub))),
     ];
     // The delivery of events to the agents of other platforms runs only with their port.

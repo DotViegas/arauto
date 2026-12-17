@@ -870,6 +870,9 @@ pub enum SystemTask {
     /// The delivery of events to the platform agents: the subscriptions that
     /// expired and the notes still to deliver.
     Events,
+    /// The watch of the numbers and of the engine (decision 0069), every minute: the incidents
+    /// of what is down, their alerts and notes.
+    Watch,
 }
 
 /// Every organization, for a named task of the hub itself, oldest first. The supervision of

@@ -27,6 +27,7 @@ use crate::core::org::Chart;
 use crate::core::reconnect::{Served, Standing, connector_standing, read_declared};
 use crate::db::ResolvedOrg;
 use crate::engine::Phone;
+use crate::engine::watch::{self, Situation};
 use crate::repo::access::Listed;
 use crate::repo::alert::{Alert, AlertFilter, AlertKind};
 use crate::repo::hermes::HermesLine;
@@ -197,16 +198,84 @@ const fn explain_tone(standing: Option<Standing>) -> Tone {
     }
 }
 
+/// What the band of alerts knows of a number: its alias, the last four digits of its telephone
+/// and, when it is down now, how (decision 0069).
+struct Seen {
+    alias: String,
+    ending: String,
+    situation: Option<Situation>,
+}
+
+/// The sentence of a situation and what to do about it, for the band of alerts.
+const fn situation_words(situation: Situation) -> (&'static str, &'static str) {
+    match situation {
+        Situation::Failed => (
+            k("failed in the engine"),
+            k("In Numbers, use Restart; if it fails again, use Pair again."),
+        ),
+        Situation::NeedsPairing => (
+            k("needs a new pairing"),
+            k("In Numbers, use Pair again, with the telephone of the number at hand."),
+        ),
+        Situation::Reconnecting => (
+            k("cannot reconnect"),
+            k(
+                "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+            ),
+        ),
+        Situation::Stopped => (
+            k("is stopped in the engine"),
+            k(
+                "The hub keeps trying by itself; if it does not come back, check the engine on the server.",
+            ),
+        ),
+        Situation::Swapped => (
+            k("was paired with another telephone"),
+            k("In Numbers, confirm the new telephone or undo the pairing."),
+        ),
+        Situation::Restricted => (
+            k("is restricted by Meta"),
+            k("See the alerts of the account in Meta's Business settings."),
+        ),
+        Situation::KeysRefused => (
+            k("had its keys refused by Meta"),
+            k("Replace them in its Actions, Replace keys."),
+        ),
+        Situation::PaymentProblem => (
+            k("has a payment problem at Meta"),
+            k("Check the payment method in mission 9 of the setup guide."),
+        ),
+        Situation::NotRegistered => (
+            k("is not registered on the Cloud API"),
+            k("Register it again in its Actions, Register again."),
+        ),
+    }
+}
+
+/// A span of time, in the words of the panel: the largest unit.
+fn span(lang: Lang, ms: i64) -> String {
+    let minutes = ms.max(0) / 60_000;
+    let (key, amount) = if minutes < 60 {
+        (k("{n} min"), minutes)
+    } else if minutes < 48 * 60 {
+        (k("{n} h"), minutes / 60)
+    } else {
+        (k("{n} d"), minutes / (24 * 60))
+    };
+    text::fill(lang, key, &[("n", &amount.to_string())])
+}
+
 /// The sentence of an alert. The name of the Hermes and the address in it are values: the
 /// page escapes the whole sentence.
-fn notice(lang: Lang, alert: &Alert, aliases: &HashMap<String, String>) -> Notice {
+fn notice(lang: Lang, alert: &Alert, numbers: &HashMap<String, Seen>) -> Notice {
     // The official alerts name the number by its row; the alias is what the admin knows it by.
-    let alias = alert
+    let seen = alert
         .details
         .get("number")
         .and_then(serde_json::Value::as_str)
-        .and_then(|id| aliases.get(id))
-        .map(String::as_str);
+        .and_then(|id| numbers.get(id));
+    let alias = seen.map(|seen| seen.alias.as_str());
+    let detail = |key: &str| alert.details.get(key).and_then(serde_json::Value::as_i64);
     let of_number = |named: &'static str, generic: &'static str| match alias {
         Some(alias) => text::fill(lang, named, &[("alias", alias)]),
         None => text::tr(lang, generic).to_owned(),
@@ -400,6 +469,83 @@ fn notice(lang: Lang, alert: &Alert, aliases: &HashMap<String, String>) -> Notic
             k("Number swapped"),
             text::tr(lang, k("the phone that paired belongs to a different number from the one given. The accesses stay stopped until you decide.")).to_owned(),
         ),
+        AlertKind::NumberDown => {
+            // What the number is now, when it is still down; else what it was when it alerted.
+            let situation = seen
+                .and_then(|seen| seen.situation)
+                .or_else(|| {
+                    alert
+                        .details
+                        .get("situation")
+                        .and_then(serde_json::Value::as_str)
+                        .and_then(Situation::parse)
+                })
+                .unwrap_or(Situation::Failed);
+            let (state, action) = situation_words(situation);
+            let since = detail("since").map_or_else(String::new, watch::minute);
+            (
+                true,
+                k("Number down"),
+                text::fill(
+                    lang,
+                    k("{alias} (…{ending}) {situation} since {time}. It receives and sends no messages. {action}"),
+                    &[
+                        ("alias", alias.unwrap_or("—")),
+                        ("ending", seen.map_or("", |seen| seen.ending.as_str())),
+                        ("situation", text::tr(lang, state)),
+                        ("time", &since),
+                        ("action", text::tr(lang, action)),
+                    ],
+                ),
+            )
+        }
+        AlertKind::NumberBack => {
+            let back_at = detail("back_at").map_or_else(String::new, watch::minute);
+            (
+                false,
+                k("Number back"),
+                text::fill(
+                    lang,
+                    k("{alias} (…{ending}) works again since {time}, after {duration} down."),
+                    &[
+                        ("alias", alias.unwrap_or("—")),
+                        ("ending", seen.map_or("", |seen| seen.ending.as_str())),
+                        ("time", &back_at),
+                        ("duration", &span(lang, detail("down_ms").unwrap_or(0))),
+                    ],
+                ),
+            )
+        }
+        AlertKind::EngineSilent => {
+            let since = detail("since").map_or_else(String::new, watch::minute);
+            (
+                true,
+                k("Engine not answering"),
+                text::fill(
+                    lang,
+                    k("The WhatsApp Web engine has not answered since {time}. Its {n} numbers receive and send no messages. Check the engine on the server."),
+                    &[
+                        ("time", &since),
+                        ("n", &detail("numbers").unwrap_or(0).to_string()),
+                    ],
+                ),
+            )
+        }
+        AlertKind::EngineBack => {
+            let back_at = detail("back_at").map_or_else(String::new, watch::minute);
+            (
+                false,
+                k("Engine back"),
+                text::fill(
+                    lang,
+                    k("The WhatsApp Web engine answers again since {time}, after {duration} down."),
+                    &[
+                        ("time", &back_at),
+                        ("duration", &span(lang, detail("down_ms").unwrap_or(0))),
+                    ],
+                ),
+            )
+        }
     };
     // Where it came from is a sentence of its own: no language has to fit it inside another.
     if let Some(address) = alert
@@ -433,10 +579,27 @@ pub(super) async fn frame(
         .filter(|installation| installation.restored_mode)
         .map(|installation| installation.restored_copy_of);
     let alerts = repo::alert::list(hub.pool(), organization, AlertFilter::Unseen, READ_MAX).await?;
-    let aliases: HashMap<String, String> = repo::number::list(hub.pool(), organization, false)
+    // Only for the four digits an alert shows: a key that does not open leaves them out.
+    let key = hub.organization_key(organization).await.ok();
+    let numbers: HashMap<String, Seen> = repo::number::list(hub.pool(), organization, false)
         .await?
         .iter()
-        .map(|number| (number.id.to_string(), number.alias.as_str().to_owned()))
+        .map(|number| {
+            let digits = key
+                .as_ref()
+                .and_then(|key| number.phone(key).ok())
+                .map(|phone| phone.digits().to_owned())
+                .unwrap_or_default();
+            (
+                number.id.to_string(),
+                Seen {
+                    alias: number.alias.as_str().to_owned(),
+                    // A word joiner keeps "(…1234)" on one line.
+                    ending: format!("\u{2060}{}", watch::ending(&digits)),
+                    situation: Situation::of(number),
+                },
+            )
+        })
         .collect();
     let unknown_devices = repo::device::unknown_listed(hub.pool(), organization, READ_MAX)
         .await?
@@ -448,7 +611,7 @@ pub(super) async fn frame(
         notices: alerts
             .iter()
             .take(NOTICES_SHOWN)
-            .map(|alert| notice(lang, alert, &aliases))
+            .map(|alert| notice(lang, alert, &numbers))
             .collect(),
         unknown_devices,
     })
@@ -930,6 +1093,15 @@ pub(super) async fn guide(
     }))
 }
 
+/// The label of a number in the lists: its state, and for a disconnection nobody asked for,
+/// that it needs a new pairing (decision 0069).
+pub(super) fn number_label(number: &repo::number::Number) -> (Tone, &'static str) {
+    if number.state == NumberState::Disconnected && !number.admin_disconnected {
+        return (Tone::Bad, k("Disconnected — needs a new pairing"));
+    }
+    number_state(number.state)
+}
+
 pub(super) fn number_state(state: NumberState) -> (Tone, &'static str) {
     match state {
         NumberState::Unpaired => (Tone::Idle, k("Not paired")),
@@ -1163,7 +1335,7 @@ fn line_actions(
         NumberState::Connected | NumberState::Reconnecting => vec![LineAction::Disconnect],
         NumberState::Disconnected => vec![LineAction::PairAgain],
         NumberState::NumberSwapped => vec![LineAction::Decide],
-        NumberState::Failed => vec![LineAction::Restart],
+        NumberState::Failed => vec![LineAction::Restart, LineAction::PairAgain],
         NumberState::Removed
         | NumberState::Restricted
         | NumberState::KeysRefused
@@ -1248,7 +1420,7 @@ pub(super) async fn numbers(
         .iter()
         .map(|number| {
             let alias = number.alias.as_str();
-            let (tone, state) = number_state(number.state);
+            let (tone, state) = number_label(number);
             let sub = seen.get(&number.id).and_then(|read| {
                 official_sub(
                     lang,

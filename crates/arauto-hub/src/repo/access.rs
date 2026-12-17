@@ -511,7 +511,7 @@ async fn target(
 ) -> Result<Result<Target, Missing>, RepoError> {
     let hermes: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM hermes WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL \
-         FOR NO KEY UPDATE",
+           AND NOT hub_line FOR NO KEY UPDATE",
     )
     .bind(organization.id())
     .bind(name.as_str())

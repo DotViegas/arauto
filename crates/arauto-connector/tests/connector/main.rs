@@ -11,6 +11,7 @@ mod support;
 mod approved;
 mod channel;
 mod enrollment;
+mod hub_alerts;
 mod leaving;
 mod local_socket;
 mod replies;
