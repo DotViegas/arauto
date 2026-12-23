@@ -35,7 +35,12 @@ use crate::channel::Hub;
 use crate::db::{self, ResolvedOrg};
 use crate::repo::engine_event::{self, EventKind, NewEvent, Source};
 use crate::repo::number::{self, Observed};
-use crate::repo::wake;
+use crate::repo::unlisted_message::{self, NewUnlisted};
+use crate::repo::{RepoError, wake};
+
+/// How long the engine has to say the other identifier of the person of a message its list
+/// leaves out: the notice of that message waits for this answer.
+const OTHER_IDENTIFIER_PATIENCE: Duration = Duration::from_secs(2);
 
 /// The header of the signature of an event.
 pub const SIGNATURE_HEADER: &str = "x-webhook-hmac";
@@ -237,7 +242,76 @@ async fn link_before_the_write(
     .await;
 }
 
-#[allow(clippy::too_many_arguments)]
+/// The pointer to keep to a message the list of the engine leaves out (decision 0070); `None` for
+/// every other message. Nothing here can fail the message.
+async fn pointer_to(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    session: &SessionName,
+    payload: &Value,
+) -> Option<NewUnlisted> {
+    if !crate::engine::waha::may_be_unlisted(payload) {
+        return None;
+    }
+    let message = crate::engine::waha::parse_message(payload, None)?;
+    let other_chat = crate::whatsapp::hermes_session::other_identifier(
+        hub,
+        organization,
+        session,
+        &message.chat,
+        OTHER_IDENTIFIER_PATIENCE,
+    )
+    .await;
+    if other_chat.is_none() && message.chat.kind() == crate::engine::ChatKind::Contact {
+        tracing::info!(
+            "the engine did not say the other identifier of the person of a message its list \
+             leaves out: a chat known only by that one does not show it"
+        );
+    }
+    Some(NewUnlisted {
+        from_me: message.author == crate::engine::Author::Me,
+        message: message.id,
+        chat: message.chat,
+        other_chat,
+        at_ms: message.at_ms,
+    })
+}
+
+/// Keeps the pointer in a savepoint of the intake: a failure is undone alone, and the message is
+/// recorded and wakes as it does without it.
+async fn keep_pointer(
+    connection: &mut sqlx::PgConnection,
+    organization: ResolvedOrg,
+    key: &crate::vault::OrganizationKey,
+    number: Uuid,
+    pointer: &NewUnlisted,
+    now: i64,
+) -> Result<(), RepoError> {
+    let mut savepoint = sqlx::Connection::begin(connection).await?;
+    match unlisted_message::record(&mut savepoint, organization, key, number, pointer, now).await {
+        Ok(()) => savepoint.commit().await?,
+        Err(error) => {
+            tracing::error!(%error, "a pointer to a message could not be kept");
+            savepoint.rollback().await?;
+        }
+    }
+    Ok(())
+}
+
+/// A message deleted for everyone: the chat, whether the number deleted it, and the identifier
+/// WhatsApp gave the deleted message. `after` is the deletion itself, in the shape of a message
+/// (`referencia/waha-fatos.md`, `message.revoked`).
+fn revocation(payload: &Value) -> Option<(EngineChatId, bool, EngineMessageId)> {
+    let after = crate::engine::waha::parse_message(payload.get("after")?, None)?;
+    let deleted = EngineMessageId::parse(payload.get("revokedMessageId")?.as_str()?).ok()?;
+    Some((
+        after.chat,
+        after.author == crate::engine::Author::Me,
+        deleted,
+    ))
+}
+
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 async fn store(
     hub: &Hub,
     organization: ResolvedOrg,
@@ -287,8 +361,10 @@ async fn store(
         envelope.timestamp
     };
     let key = hub.organization_key(organization).await.map_err(|_| ())?;
+    let mut pointer = None;
     if kind == EventKind::Message {
         link_before_the_write(hub, organization, engine, session, &key, &envelope.payload).await;
+        pointer = pointer_to(hub, organization, session, &envelope.payload).await;
     }
     let mut transaction = hub.pool().begin().await.map_err(|_| ())?;
     let Some(number) = number::by_session(&mut transaction, organization, engine, session)
@@ -337,6 +413,18 @@ async fn store(
             number::advance_messages(&mut transaction, organization, number.id, engine_at)
                 .await
                 .map_err(|_| ())?;
+            if let Some(pointer) = &pointer {
+                keep_pointer(
+                    &mut transaction,
+                    organization,
+                    &key,
+                    number.id,
+                    pointer,
+                    now,
+                )
+                .await
+                .map_err(|_| ())?;
+            }
             // The message becomes the notices of the Hermes it wakes, in this same write.
             woken = wake::on_message(
                 &mut transaction,
@@ -351,6 +439,21 @@ async fn store(
             .map_err(|_| ())?;
         } else {
             // A reaction, an edit, a deletion: recorded, and they wake nobody.
+            if kind == EventKind::Revoked
+                && let Some((chat, from_me, deleted)) = revocation(&envelope.payload)
+            {
+                unlisted_message::revoked(
+                    &mut transaction,
+                    organization,
+                    &key,
+                    number.id,
+                    &chat,
+                    from_me,
+                    deleted.whatsapp_id(),
+                )
+                .await
+                .map_err(|_| ())?;
+            }
             engine_event::handled(&mut transaction, organization, row, now)
                 .await
                 .map_err(|_| ())?;

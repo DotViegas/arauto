@@ -166,6 +166,9 @@ pub enum WhatsappField {
     /// `message_archive.meta_id_enc` and `message_archive.id_digest`: Meta's identifier of a
     /// message of an official number.
     ArchiveMessageId,
+    /// `unlisted_message.id_enc` and `unlisted_message.id_digest`: the identifier in the engine of
+    /// a message its list leaves out (decision 0070).
+    UnlistedMessageId,
 }
 
 impl WhatsappField {
@@ -184,6 +187,7 @@ impl WhatsappField {
             WhatsappField::MetaEventKey => 11,
             WhatsappField::ArchiveBody => 12,
             WhatsappField::ArchiveMessageId => 13,
+            WhatsappField::UnlistedMessageId => 14,
         }
     }
 }

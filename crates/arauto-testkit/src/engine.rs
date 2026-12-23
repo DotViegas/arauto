@@ -9,7 +9,7 @@
 //!
 //! Never shipped, never a real engine, never a real number.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -117,6 +117,10 @@ struct State {
     /// The table of hidden identifiers: `digits@lid` to the `digits@c.us` it stands for.
     lids: BTreeMap<String, String>,
     registered: BTreeMap<String, String>,
+    /// The identifiers of the messages the lists leave out: read by the identifier only.
+    unlisted: BTreeSet<String>,
+    /// The message a reading by an identifier gives instead of the one it names.
+    impostors: BTreeMap<String, String>,
     files: BTreeMap<String, (String, Vec<u8>)>,
     sent: Vec<(String, Value)>,
     /// The identifier the engine gave each of the sendings, in the same order.
@@ -216,7 +220,15 @@ impl FakeEngine {
 
     /// No failure any more.
     pub fn heal(&self) {
-        lock(&self.state).faults.clear();
+        let mut state = lock(&self.state);
+        state.faults.clear();
+        state.impostors.clear();
+    }
+
+    /// Gives the message `given` to whoever reads the message `asked` by its identifier.
+    pub fn answer_instead(&self, asked: &str, given: &str) {
+        let mut state = lock(&self.state);
+        state.impostors.insert(asked.to_owned(), given.to_owned());
     }
 
     /// Says it is another version.
@@ -325,6 +337,17 @@ impl FakeEngine {
                 .messages
                 .push(message);
         }
+    }
+
+    /// Leaves the message `id` out of the lists from now on, as the real engine does with a
+    /// message with buttons: it is still read by its identifier.
+    pub fn leave_out(&self, id: &str) {
+        lock(&self.state).unlisted.insert(id.to_owned());
+    }
+
+    /// Lists every message again, as a later version of the engine may do.
+    pub fn list_everything(&self) {
+        lock(&self.state).unlisted.clear();
     }
 
     /// Adds a group to a session.
@@ -641,6 +664,13 @@ fn query_value(query: &str, key: &str) -> Option<String> {
     })
 }
 
+/// Whether a list shows the message `m`.
+fn listed(unlisted: &BTreeSet<String>, m: &Value) -> bool {
+    m.get("id")
+        .and_then(Value::as_str)
+        .is_none_or(|id| !unlisted.contains(id))
+}
+
 fn session_view(name: &str, session: &FakeSession) -> Value {
     let me = session
         .me
@@ -890,6 +920,7 @@ fn route(
                     let last = chat
                         .messages
                         .iter()
+                        .filter(|m| listed(&state.unlisted, m))
                         .max_by_key(|m| m.get("timestamp").and_then(Value::as_i64).unwrap_or(0))
                         .cloned()
                         .unwrap_or(Value::Null);
@@ -915,6 +946,7 @@ fn route(
             let mut messages: Vec<Value> = chat
                 .messages
                 .iter()
+                .filter(|m| listed(&state.unlisted, m))
                 .filter(|m| {
                     let at = m.get("timestamp").and_then(Value::as_i64).unwrap_or(0);
                     gte.is_none_or(|gte| at >= gte) && lte.is_none_or(|lte| at <= lte)
@@ -941,10 +973,17 @@ fn route(
             let Some(found) = state.sessions.get(*session) else {
                 return not_found();
             };
-            let found = found.chats.get(*chat).and_then(|chat| {
+            // The real engine finds one chat by either identifier of the person.
+            let known_as = state.lids.get(*chat).map_or(*chat, String::as_str);
+            let chat = found.chats.get(*chat).or_else(|| found.chats.get(known_as));
+            let message = state
+                .impostors
+                .get(*message)
+                .map_or(*message, String::as_str);
+            let found = chat.and_then(|chat| {
                 chat.messages
                     .iter()
-                    .find(|m| m.get("id").and_then(Value::as_str) == Some(*message))
+                    .find(|m| m.get("id").and_then(Value::as_str) == Some(message))
             });
             match found {
                 Some(message) => {

@@ -201,6 +201,37 @@ person is listed under `@c.us`, but the field `from` of its last message ended i
 telephone. One session listed the chat of the account with itself, under its own `@c.us` identifier.
 Not tried: a hidden identifier the engine does not know; the identifier in the event of a webhook.
 
+## Messages the list leaves out (22/12/2026)
+
+[observed] WAHA 2026.10.1, engine GOWS, eight sessions of one installation, read-only: the engine's own store
+compared with its API, identifiers, sizes and counts only.
+
+The engine keeps some messages with a mark (`is_real = 0` in its store) and `GET
+/api/{s}/chats/{chat}/messages` leaves them out. Most are not messages a person sees (reactions, edits,
+deletions, notices of the protocol). These a person does see:
+
+| `_data.Message` holds | What it is | Read by its identifier |
+|---|---|---|
+| `interactiveMessage` | A text with buttons. A payment code, or a line of digits, sent through Meta's API arrives at the linked device this way, with the button `payment_request` | `body` is null; the text is in `_data.Message.interactiveMessage.body.text` (in all of 551 sent by a number) |
+| `templateButtonReplyMessage` | A tap on a button of a template | `body` is the label of the button |
+| `buttonsMessage` | A text with buttons, of an older kind | `body` is the text |
+| `audioStickerMessage` | A sticker with sound | No `body` and `hasMedia` false |
+
+`associatedChildMessage` is left out too and is **not** another message: in all 21 seen it is the copy in high
+definition (`HD_IMAGE_DUAL_UPLOAD`, `HD_VIDEO_DUAL_UPLOAD`) of a photo or a video the list shows.
+
+`GET /api/{s}/chats/{chat}/messages/{id}` gives each of them (3 to 15 ms), with the chat of the path under
+either identifier of the person. The events `message.any` of them do arrive. Their identifiers and `from`
+name the chat by `@lid` in most cases and by `@c.us` in the rest. A message deleted for everyone leaves the
+store (none of 106 was still there). The event `message.revoked` carries, in `after`, the deletion in the shape
+of a message (`from`, `fromMe`): read in the code of the engine, not seen in an event.
+
+The identifier WhatsApp gives a message may have a hyphen: 10 of the `interactiveMessage` received, from companies,
+and 3 messages the list shows. `GET /api/{s}/lids/pn/{phone}` gives the hidden identifier of a telephone (40 of 40).
+
+Not seen: a tap on a button of another kind (`buttonsResponseMessage`, `listResponseMessage`,
+`interactiveResponseMessage`); another version of the engine.
+
 ## The engine as a service of the installation (18/11/2026)
 
 **[observed]** on 18/11/2026, on the image

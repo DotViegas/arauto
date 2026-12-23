@@ -35,8 +35,9 @@ mod refusals;
 pub(crate) mod steps;
 mod token;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 
 use arauto_protocol::errors::{ErrorCode, RetryAfter};
 use arauto_protocol::limits::WHATSAPP_READ_BUDGET_BYTES;
@@ -47,6 +48,7 @@ use arauto_protocol::tools::{
     SendFileArgs, WhatsappCall, WhatsappOp, WhatsappVerb,
 };
 use data_encoding::BASE64;
+use futures_util::stream::{self, StreamExt};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -70,6 +72,11 @@ use crate::vault::OrganizationKey;
 
 /// What is kept apart, in the budget of a reading, for the fields around the list.
 const ENVELOPE_BYTES: usize = 1_024;
+
+/// How many messages a reading asks the engine for at a time, by their identifiers, and how long
+/// it waits for all of them: what does not come is shown as unreadable (decision 0070).
+const UNLISTED_AT_ONCE: usize = 8;
+const UNLISTED_PATIENCE: Duration = Duration::from_secs(8);
 
 /// Why a call is refused: the code, and when a limit comes back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1388,10 +1395,14 @@ impl<'a> Call<'a> {
             before_s: read.before,
             after_s: read.after,
         };
-        let messages = engine
+        let listed = engine
             .engine
             .client
             .messages(engine.session, &reached.engine_chat, query)
+            .await?;
+        let page_full = listed.len() >= usize::try_from(query.page.limit()).unwrap_or(usize::MAX);
+        let (messages, unreadable) = self
+            .with_the_unlisted(&engine, &reached, listed, page_full, read)
             .await?;
         // Who sent each message the number wrote: the records of what Hermes sent through
         // Arauto (decision 0054, section 7). A message with no record is `outside_arauto`.
@@ -1444,14 +1455,19 @@ impl<'a> Call<'a> {
                 kept.push((message.at_ms.div_euclid(1_000), None));
                 continue;
             }
-            let item = self.message_item(reached.chat, message, sent_by.get(&index).copied());
+            let mut item = self.message_item(reached.chat, message, sent_by.get(&index).copied());
+            if unreadable.contains(&index)
+                && let Some(object) = item.as_object_mut()
+            {
+                object.insert("unreadable".to_owned(), Value::Bool(true));
+            }
             if !budget.fits(&item)? {
                 break;
             }
             kept.push((message.at_ms.div_euclid(1_000), Some(item)));
         }
-        let more = messages.len() > kept.len()
-            || (messages.len() >= asked && read.limit.saturating_add(1) > PAGE_MAX);
+        let more =
+            messages.len() > kept.len() || (page_full && read.limit.saturating_add(1) > PAGE_MAX);
         let mut next_before = None;
         if more && let Some(&(oldest, _)) = kept.last() {
             // The second of the first message left out; unknown when the engine gave no more
@@ -1478,6 +1494,110 @@ impl<'a> Call<'a> {
             "more": more,
             "next_before": next_before,
         }))
+    }
+
+    /// The messages the engine listed, `listed`, with the ones its list leaves out (decision
+    /// 0070), the newest first. A message is one whichever way it came: one the engine lists is
+    /// never added again. Of the ones left out, those of the page are asked of the engine by
+    /// their identifiers; the positions of the ones it did not give come beside the messages.
+    ///
+    /// The time of WhatsApp is in whole seconds: inside one second, one left out goes as the
+    /// newer. A page of the engine that is full (`page_full`) says nothing of what is older than
+    /// its last second, so neither does this one: an older one here would hide that the last
+    /// second may go on in the engine.
+    async fn with_the_unlisted(
+        &self,
+        engine: &Authorized<'_>,
+        reached: &Reached,
+        listed: Vec<Message>,
+        page_full: bool,
+        read: &ReadChat,
+    ) -> Result<(Vec<Message>, HashSet<usize>), Refusal> {
+        let ids = self.engine_ids(reached.chat).await?;
+        let window = repo::unlisted_message::Window {
+            before_s: read.before,
+            after_s: read.after,
+            limit: read.limit.saturating_add(1),
+        };
+        let pointers = repo::unlisted_message::of_chat(
+            self.hub.pool(),
+            self.organization,
+            self.key,
+            self.access.number.id,
+            reached.chat,
+            &ids,
+            window,
+        )
+        .await
+        .map_err(|error| failed(&error, "the pointers to messages could not be read"))?;
+        if pointers.is_empty() {
+            return Ok((listed, HashSet::new()));
+        }
+        let second = |message: &Message| message.at_ms.div_euclid(1_000);
+        let oldest = listed.last().map(second).filter(|_| page_full);
+        let mut known: HashSet<(bool, String)> = listed.iter().map(identity).collect();
+        let mut messages: Vec<(Message, bool)> = Vec::with_capacity(listed.len());
+        for pointer in pointers {
+            let message = unread(pointer, &reached.engine_chat);
+            if oldest.is_none_or(|oldest| second(&message) >= oldest)
+                && known.insert(identity(&message))
+            {
+                messages.push((message, true));
+            }
+        }
+        messages.extend(listed.into_iter().map(|message| (message, false)));
+        // A stable order: inside one second, the ones left out stay before the listed ones.
+        messages.sort_by_key(|(message, _)| std::cmp::Reverse(second(message)));
+        let asked = usize::try_from(read.limit).unwrap_or(usize::MAX);
+        let wanted: Vec<(usize, EngineMessageId)> = messages
+            .iter()
+            .take(asked)
+            .enumerate()
+            .filter(|(_, (_, unlisted))| *unlisted)
+            .map(|(index, (message, _))| (index, message.id.clone()))
+            .collect();
+        let mut messages: Vec<Message> = messages.into_iter().map(|(message, _)| message).collect();
+        let mut unreadable: HashSet<usize> = wanted.iter().map(|(index, _)| *index).collect();
+        let until = tokio::time::Instant::now() + UNLISTED_PATIENCE;
+        let found: Vec<(usize, Option<Message>)> = stream::iter(wanted)
+            .map(|(index, id)| async move {
+                let answer = tokio::time::timeout_at(
+                    until,
+                    engine
+                        .engine
+                        .client
+                        .message(engine.session, &reached.engine_chat, &id),
+                )
+                .await;
+                (index, answer.ok().and_then(Result::ok))
+            })
+            .buffer_unordered(UNLISTED_AT_ONCE)
+            .collect()
+            .await;
+        for (index, message) in found {
+            // One that came with no text and no file still says nothing the Hermes can read.
+            let Some(message) =
+                message.filter(|found| !found.body.is_empty() || found.media.is_some())
+            else {
+                continue;
+            };
+            if let Some(place) = messages.get_mut(index) {
+                // The place in the chat is the one of the pointer, whatever the engine says now.
+                *place = Message {
+                    at_ms: place.at_ms,
+                    ..message
+                };
+                unreadable.remove(&index);
+            }
+        }
+        if !unreadable.is_empty() {
+            tracing::warn!(
+                number = %self.access.number.id,
+                count = unreadable.len(),
+                "the engine did not give messages its list leaves out"
+            );
+        }
+        Ok((messages, unreadable))
     }
 
     async fn contact(&self, chat: Uuid) -> Answer {
@@ -1632,6 +1752,33 @@ impl<'a> Call<'a> {
             object.insert("sent_by".to_owned(), Value::from(sent_by.as_str()));
         }
         item
+    }
+}
+
+/// What makes a message of a chat one, whichever form its identifier came in: who wrote it (the
+/// number or not) and the identifier WhatsApp gave it.
+fn identity(message: &Message) -> (bool, String) {
+    (
+        message.author == Author::Me,
+        message.id.whatsapp_id().to_owned(),
+    )
+}
+
+/// The message of a pointer before the engine is asked for it: who wrote it, when, and no text.
+fn unread(pointer: repo::unlisted_message::Unlisted, chat: &EngineChatId) -> Message {
+    let author = match pointer.message.full() {
+        Some(full) if full.from_me() => Author::Me,
+        Some(_) if chat.kind() == ChatKind::Contact => Author::Other(chat.clone()),
+        _ => Author::Unknown,
+    };
+    Message {
+        id: pointer.message,
+        chat: chat.clone(),
+        at_ms: pointer.at_ms,
+        author,
+        body: MessageBody::from_engine(""),
+        media: None,
+        reply_to: None,
     }
 }
 

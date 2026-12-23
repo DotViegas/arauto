@@ -1179,7 +1179,7 @@ async fn a_number_moved_from_waha_keeps_its_alias_and_accesses_and_answers_throu
 }
 
 /// Two phone number ids Meta knows for the telephone of `balcao` (`phone(1)`).
-fn moving_phones(meta: &FakeMeta) {
+pub(crate) fn moving_phones(meta: &FakeMeta) {
     meta.with(|state| {
         for id in ["900800700601", "900800700602"] {
             state.phones.push(arauto_testkit::meta::Phone {

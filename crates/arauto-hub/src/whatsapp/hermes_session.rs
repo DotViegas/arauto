@@ -234,6 +234,34 @@ pub(super) async fn ask_for_the_phone(
         .map_err(|_| ())
 }
 
+/// The other identifier the engine knows the person of `chat` by: the telephone of a hidden
+/// identifier, or the hidden identifier of a telephone. `None` for a group, and when the engine
+/// does not say it within `patience`. Nothing is recorded.
+pub(crate) async fn other_identifier(
+    hub: &Hub,
+    organization: ResolvedOrg,
+    session: &SessionName,
+    chat: &EngineChatId,
+    patience: std::time::Duration,
+) -> Option<EngineChatId> {
+    let ask = async {
+        if let Some(phone) = chat.phone() {
+            let engine = hub
+                .engines()
+                .of(hub.pool(), hub.vault(), organization)
+                .await
+                .ok()?;
+            return engine.client.lid_of_phone(session, &phone).await.ok()?;
+        }
+        if !chat.as_str().ends_with("@lid") {
+            return None;
+        }
+        let phone = ask_for_the_phone(hub, organization, session, chat).await;
+        phone.ok()?.map(|phone| phone.chat_id())
+    };
+    tokio::time::timeout(patience, ask).await.ok()?
+}
+
 /// Records the pairing of `hidden` with the chat of `phone`, when the hub has that chat and it
 /// is not the chat the hidden identifier already belongs to. A failure is logged and changes
 /// nothing: the key does not wait for the pairing.

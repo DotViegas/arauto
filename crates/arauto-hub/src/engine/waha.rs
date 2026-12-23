@@ -43,6 +43,24 @@ const RETRY_ATTEMPTS: u32 = 7;
 /// never followed: only its path, under this prefix, is asked of the engine the hub knows.
 const FILES_PREFIX: &str = "/api/files/";
 
+/// The kinds of message a person sees in WhatsApp that the list of messages of the engine leaves
+/// out (`referencia/waha-fatos.md`, 22/12/2026): a text with a payment button, which is how a
+/// payment code sent through Meta's API arrives, or with other buttons; a tap on a button; a
+/// sticker with sound. The last three are taps of the same family that were not seen on a real
+/// engine. One the engine does list is shown once all the same.
+///
+/// `associatedChildMessage` is not here on purpose: it is the copy in high definition of a photo
+/// or a video the engine lists, and it would show the same photo twice.
+const UNLISTED_KINDS: &[&str] = &[
+    "interactiveMessage",
+    "buttonsMessage",
+    "templateButtonReplyMessage",
+    "audioStickerMessage",
+    "buttonsResponseMessage",
+    "interactiveResponseMessage",
+    "listResponseMessage",
+];
+
 /// The adapter of one WAHA.
 #[derive(Debug, Clone)]
 pub struct Waha {
@@ -170,6 +188,35 @@ impl Waha {
         messages.sort_by_key(|message| std::cmp::Reverse(message.at_ms));
         messages.truncate(usize::try_from(query.page.limit()).unwrap_or(usize::MAX));
         Ok(messages)
+    }
+
+    /// `GET /api/{s}/chats/{chat}/messages/{id}`. The chat of the path is the one of the
+    /// identifier, as the engine wrote it: the same person has two.
+    async fn read_message(
+        &self,
+        session: &SessionName,
+        chat: &EngineChatId,
+        message: &EngineMessageId,
+    ) -> Result<Message, EngineError> {
+        let full = message.full();
+        let call = Call::new(
+            Method::GET,
+            format!(
+                "/api/{}/chats/{}/messages/{}",
+                session.segment(),
+                full.as_ref().map_or(chat, FullMessageId::chat).segment(),
+                message.segment()
+            ),
+            Expect::Json(JSON_ANSWER_MAX),
+        )
+        .query("downloadMedia", "false");
+        let value = self.json(call).await?;
+        parse_message(&value, Some(chat))
+            .filter(|found| {
+                found.id.whatsapp_id() == message.whatsapp_id()
+                    && full.is_none_or(|full| full.from_me() == (found.author == Author::Me))
+            })
+            .ok_or_else(EngineError::malformed)
     }
 
     async fn read_contact(
@@ -363,8 +410,8 @@ impl Waha {
             .ok_or_else(EngineError::malformed)
     }
 
-    /// `GET /api/{s}/lids/pn/{phone}` answers `{"lid", "pn"}`. Whether the engine offers it was
-    /// not checked (decision 0054, section 10): a 404 or any refusal is "not offered".
+    /// `GET /api/{s}/lids/pn/{phone}` answers `{"lid", "pn"}` (`referencia/waha-fatos.md`,
+    /// 22/12/2026). A 404 or any refusal is "not offered".
     async fn lid_for(
         &self,
         session: &SessionName,
@@ -754,6 +801,8 @@ pub(crate) fn parse_message(value: &Value, chat: Option<&EngineChatId>) -> Optio
         value
             .get("body")
             .and_then(Value::as_str)
+            .filter(|text| !text.is_empty())
+            .or_else(|| interactive_text(value))
             .unwrap_or_default(),
     );
     let media = if value
@@ -791,6 +840,29 @@ pub(crate) fn parse_message(value: &Value, chat: Option<&EngineChatId>) -> Optio
         body,
         media,
         reply_to,
+    })
+}
+
+/// The message as WhatsApp carried it, which the engine gives beside its own fields.
+fn raw_message(value: &Value) -> Option<&Value> {
+    value.get("_data")?.get("Message")
+}
+
+/// The text of a message with buttons, which the engine leaves out of `body`.
+fn interactive_text(value: &Value) -> Option<&str> {
+    raw_message(value)?
+        .get("interactiveMessage")?
+        .get("body")?
+        .get("text")?
+        .as_str()
+}
+
+/// Whether a message is of a kind the list of messages of the engine leaves out.
+pub(crate) fn may_be_unlisted(value: &Value) -> bool {
+    raw_message(value).is_some_and(|raw| {
+        UNLISTED_KINDS
+            .iter()
+            .any(|kind| raw.get(kind).is_some_and(|inside| !inside.is_null()))
     })
 }
 
@@ -1117,6 +1189,15 @@ impl WhatsappEngine for Waha {
         query: MessageQuery,
     ) -> BoxFuture<'a, Result<Vec<Message>, EngineError>> {
         Box::pin(self.read_messages(session, chat, query))
+    }
+
+    fn message<'a>(
+        &'a self,
+        session: &'a SessionName,
+        chat: &'a EngineChatId,
+        message: &'a EngineMessageId,
+    ) -> BoxFuture<'a, Result<Message, EngineError>> {
+        Box::pin(self.read_message(session, chat, message))
     }
 
     fn contact<'a>(

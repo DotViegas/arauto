@@ -495,8 +495,13 @@ pub struct FullMessageId {
 }
 redacted_debug!(FullMessageId);
 
+/// Letters and digits; a hyphen inside, as in the identifiers of some companies' messages
+/// (`referencia/waha-fatos.md`, 22/12/2026).
 fn is_whatsapp_id(text: &str) -> bool {
-    (4..=64).contains(&text.len()) && text.bytes().all(|b| b.is_ascii_alphanumeric())
+    (4..=64).contains(&text.len())
+        && text.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        && !text.starts_with('-')
+        && !text.ends_with('-')
 }
 
 impl EngineMessageId {
@@ -1292,6 +1297,8 @@ mod tests {
         );
         let plain = EngineMessageId::parse("3EB0ABCDEF").unwrap();
         assert!(plain.full().is_none());
+        let company = EngineMessageId::parse("false_5511999990000@c.us_3EB0ABCDEF-1").unwrap();
+        assert_eq!(company.whatsapp_id(), "3EB0ABCDEF-1");
         assert!(FullMessageId::parse("3EB0ABCDEF").is_err());
         for wrong in [
             "",
@@ -1304,6 +1311,8 @@ mod tests {
             "true_5511999990000@c.us_3EB0%2e",
             "true_5511999990000@c.us_3EB0_x_y",
             "3EB0/ABCDEF",
+            "-3EB0ABCDEF",
+            "3EB0ABCDEF-",
             "..",
             "%2e%2e",
             "3EB0\0ABCD",

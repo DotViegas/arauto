@@ -669,7 +669,21 @@ impl Session {
             .number_change(vault, alias_text, Trigger::Unpair, now)
             .await?;
         let engine = engine.client.log_out_and_delete(&number.session).await;
+        if engine.is_ok() {
+            self.forget_pointers(number.id).await;
+        }
         Ok(Changed { number, engine })
+    }
+
+    /// The history of `number` is gone from the engine: so are the pointers to its messages
+    /// (decision 0070). The engine is already done: a failure here is logged, and the purge takes
+    /// the rows.
+    pub(super) async fn forget_pointers(&self, number: uuid::Uuid) {
+        let forgotten =
+            repo::unlisted_message::forget_number(&self.pool, self.organization, number).await;
+        if let Err(error) = forgotten {
+            tracing::error!(%number, %error, "the pointers to erased messages stay until the purge");
+        }
     }
 
     /// `admin number remove ALIAS --keep-in-engine | --erase-engine-history`: every access to
@@ -711,7 +725,11 @@ impl Session {
             Ok(engine) => match removal {
                 Removal::KeepInEngine => engine.client.stop(&number.session).await,
                 Removal::EraseEngineHistory => {
-                    engine.client.log_out_and_delete(&number.session).await
+                    let erased = engine.client.log_out_and_delete(&number.session).await;
+                    if erased.is_ok() {
+                        self.forget_pointers(number.id).await;
+                    }
+                    erased
                 }
             },
             Err(AdminError::Engine(error)) => Err(error),

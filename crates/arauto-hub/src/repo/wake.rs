@@ -56,8 +56,12 @@ pub async fn on_message(
     now: i64,
 ) -> Result<Vec<Uuid>, RepoError> {
     let woken = match parse_message(payload, None) {
-        // The number itself wrote it, or it is not a message the hub can read.
-        Some(message) if message.author != Author::Me => {
+        // The number itself wrote it, or it is not a message the hub can read. One whose
+        // identifier has a hyphen could not be read until decision 0070: it is read now, and it
+        // still wakes nobody, because that decision changes the reading and not who is woken.
+        Some(message)
+            if message.author != Author::Me && !message.id.whatsapp_id().contains('-') =>
+        {
             let chat =
                 chat::resolve(connection, organization, key, number, &message.chat, now).await?;
             notify(

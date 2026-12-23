@@ -40,6 +40,7 @@
 //! | [`orders`] | Who gives a Hermes orders on WhatsApp, and the counterparts the hub refuses writing to. |
 //! | [`chat`] | The chats of a number, by their identifiers in the engine. |
 //! | [`sent_message`] | The messages a Hermes sent through Arauto, as digests, to label a reading. |
+//! | [`unlisted_message`] | Pointers, with no text, to the messages the list of the engine leaves out (decision 0070). |
 //! | [`media_link`] | The short-lived addresses of the files of messages, kept as digests (decision 0055). |
 //! | [`engine_event`] | The inbox of events of the engine. |
 //! | [`meta`] | The official engine (Meta's Cloud API): its ids, its sealed secrets, the progress of its guided setup and the signed events of its webhook. |
@@ -91,6 +92,7 @@ pub mod purge;
 pub mod sent_message;
 pub mod swap;
 pub mod sweep;
+pub mod unlisted_message;
 pub mod wake;
 
 /// The channel of PostgreSQL on which the admin command tells the hub that something changed.

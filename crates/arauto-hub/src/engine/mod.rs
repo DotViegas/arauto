@@ -138,6 +138,15 @@ pub trait WhatsappEngine: Send + Sync + std::fmt::Debug {
         query: MessageQuery,
     ) -> BoxFuture<'a, Result<Vec<Message>, EngineError>>;
 
+    /// One message of a chat, by its identifier: also one [`Self::messages`] leaves out. Another
+    /// message than the one asked for is a malformed answer.
+    fn message<'a>(
+        &'a self,
+        session: &'a SessionName,
+        chat: &'a EngineChatId,
+        message: &'a EngineMessageId,
+    ) -> BoxFuture<'a, Result<Message, EngineError>>;
+
     /// The public data of a person.
     fn contact<'a>(
         &'a self,

@@ -909,7 +909,10 @@ impl Session {
                     engine.client.stop(&session).await
                 };
                 match (done, erase) {
-                    (Ok(()), true) => WahaSession::Erased,
+                    (Ok(()), true) => {
+                        self.forget_pointers(moved.id).await;
+                        WahaSession::Erased
+                    }
                     (Ok(()), false) => WahaSession::Stopped,
                     (Err(_), _) => WahaSession::NotReached,
                 }

@@ -276,6 +276,12 @@ async fn no_secret_of_the_whatsapp_reaches_the_log_the_errors_the_audit_or_the_a
             .unwrap(),
         200
     );
+    // One the list of the engine leaves out (decision 0070): the hub keeps a pointer to it.
+    let mut unlisted = message(&chat, "3EB0CA0009", now_s, true, "");
+    unlisted["_data"] = json!({"Message": {"interactiveMessage": {"body": {"text": text}}}});
+    let status = world.fake.emit(&session, "message.any", unlisted).await;
+    assert_eq!(status.unwrap(), 200);
+    secrets.push(("engine message id".to_owned(), "3EB0CA0009".to_owned()));
     let forged = sign(b"not-the-secret", &body);
     let headers = [
         ("Content-Type", "application/json"),
@@ -445,6 +451,7 @@ async fn no_secret_of_the_whatsapp_reaches_the_log_the_errors_the_audit_or_the_a
         "chat_engine_id",
         "engine_event",
         "sent_message",
+        "unlisted_message",
         "notice",
     ] {
         let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -462,6 +469,11 @@ async fn no_secret_of_the_whatsapp_reaches_the_log_the_errors_the_audit_or_the_a
         .await
         .unwrap();
     assert!(events >= 4, "the events are recorded ({events})");
+    let pointers: i64 = sqlx::query_scalar("SELECT count(*) FROM unlisted_message")
+        .fetch_one(world.hub().pool())
+        .await
+        .unwrap();
+    assert_eq!(pointers, 1, "the pointer is recorded");
     let alerts: i64 = sqlx::query_scalar("SELECT count(*) FROM alert")
         .fetch_one(world.hub().pool())
         .await

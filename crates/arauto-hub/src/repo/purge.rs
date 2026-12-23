@@ -15,6 +15,7 @@
 //! | `panel_entry` | every installation code of the panel that stopped being accepted: used, cancelled, or a command code past its 10 minutes. A start code that is still unspent is never purged | `used_at`, `cancelled_at`, or the `expires_at` of a command code |
 //! | `panel_session` | every session of the panel, closed or not | its `expires_at`: past it no session is served |
 //! | `sent_message` | every record of a message a Hermes sent through Arauto (decision 0054, section 7) | its `purge_at`, written with the row: the sending plus the days of `retention` |
+//! | `unlisted_message` | every pointer to a message the list of the engine leaves out (decision 0070) | its `purge_at`, written with the row: the arrival plus the days of `retention` |
 //! | `media_link` | every short-lived address of the file of a message (decision 0055), served or not | its `expires_at`: the end of the address |
 //! | `meta_event` | every event of Meta's webhook (decision 0057): handled in the write that records it | `processed_at`; one never handled, 14 days after `received_at` |
 //! | `meta_event_key` | every digest of what made an event of Meta one | `seen_at`, the first time it was seen |
@@ -67,6 +68,9 @@ pub enum Target {
     PanelSessions,
     /// `sent_message`: the records of messages sent through Arauto, past their `purge_at`.
     SentMessages,
+    /// `unlisted_message`: the pointers to messages the list of the engine leaves out, past their
+    /// `purge_at`.
+    UnlistedMessages,
     /// `media_link`: the short-lived addresses of files, the days after their end.
     MediaLinks,
     /// `meta_event`: the events of Meta's webhook, the days after they were handled; one never
@@ -81,7 +85,7 @@ pub enum Target {
 
 impl Target {
     /// Every target, in the order of a run: the messages before the threads they leave empty.
-    pub const ALL: [Target; 14] = [
+    pub const ALL: [Target; 15] = [
         Target::PeerMessages,
         Target::EmptyThreads,
         Target::ToolCalls,
@@ -92,6 +96,7 @@ impl Target {
         Target::PanelEntries,
         Target::PanelSessions,
         Target::SentMessages,
+        Target::UnlistedMessages,
         Target::MediaLinks,
         Target::MetaEvents,
         Target::MetaEventKeys,
@@ -111,6 +116,7 @@ impl Target {
             Target::PanelEntries => "panel_entry",
             Target::PanelSessions => "panel_session",
             Target::SentMessages => "sent_message",
+            Target::UnlistedMessages => "unlisted_message",
             Target::MediaLinks => "media_link",
             Target::MetaEvents => "meta_event",
             Target::MetaEventKeys => "meta_event_key",
@@ -132,6 +138,7 @@ impl Target {
             Target::PanelEntries => "panel_entry",
             Target::PanelSessions => "panel_session",
             Target::SentMessages => "sent_message",
+            Target::UnlistedMessages => "unlisted_message",
             Target::MediaLinks => "media_link",
             Target::MetaEvents => "meta_event",
             Target::MetaEventKeys => "meta_event_key",
@@ -143,7 +150,10 @@ impl Target {
     /// retention. A message carries its own time, `purge_at`: for it, the deadline is now.
     fn deadline(self, days: i64, now: i64) -> i64 {
         match self {
-            Target::PeerMessages | Target::SentMessages | Target::MessageArchive => now,
+            Target::PeerMessages
+            | Target::SentMessages
+            | Target::UnlistedMessages
+            | Target::MessageArchive => now,
             _ => now.saturating_sub(days.saturating_mul(DAY_MS)),
         }
     }
@@ -224,6 +234,12 @@ impl Target {
             Target::SentMessages => {
                 "DELETE FROM sent_message WHERE organization_id = $1 AND id IN ( \
                      SELECT id FROM sent_message \
+                     WHERE organization_id = $1 AND purge_at <= $2 \
+                     LIMIT $3 FOR UPDATE SKIP LOCKED)"
+            }
+            Target::UnlistedMessages => {
+                "DELETE FROM unlisted_message WHERE organization_id = $1 AND id IN ( \
+                     SELECT id FROM unlisted_message \
                      WHERE organization_id = $1 AND purge_at <= $2 \
                      LIMIT $3 FOR UPDATE SKIP LOCKED)"
             }
@@ -422,6 +438,7 @@ mod tests {
                 "panel_entry",
                 "panel_session",
                 "sent_message",
+                "unlisted_message",
                 "media_link",
                 "meta_event",
                 "meta_event_key",
