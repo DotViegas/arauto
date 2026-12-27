@@ -12,7 +12,8 @@
 //! | waiting | waiting, with the lines that may be approved |
 //!
 //! Only the page that has a form has the origin of the platform in its `form-action`: a browser
-//! checks the redirect that follows a form against that list.
+//! checks every redirect that follows a form against that list, so the places Cursor is known to
+//! send the browser on to are there too.
 //!
 //! Nothing here decides what a line is: [`crate::repo::oauth::approve`] locks the line and
 //! checks its kind and its open sign-in. Like [`super::view`], this module only writes: every
@@ -111,11 +112,16 @@ fn platform_text(lang: Lang, platform: Platform) -> String {
         .map_or_else(|| tr(lang, k("the platform")).to_owned(), str::to_owned)
 }
 
-/// An answer: a page, with the origin of the platform in the `form-action` of its policy only
-/// when the page has a form that leads there.
-fn respond(status: StatusCode, html: String, form_to: Option<&str>) -> Response<Body> {
+/// An answer: a page, with the origin of the platform, and where it is known to lead next, in the
+/// `form-action` of its policy only when the page has a form that leads there.
+fn respond(status: StatusCode, html: String, form_to: Option<&RequestView>) -> Response<Body> {
     match form_to {
-        Some(origin) => http::page_with_form_action(status, html, origin),
+        Some(request) => http::page_with_form_action(
+            status,
+            html,
+            &request.redirect_origin,
+            clients::next_stops(&request.redirect_uri),
+        ),
         None => http::page(status, html),
     }
 }
@@ -383,7 +389,7 @@ fn waiting(
             .t(k("Refuse"))
             .raw("</button></div></form>");
     });
-    respond(StatusCode::OK, html, Some(&request.redirect_origin))
+    respond(StatusCode::OK, html, Some(request))
 }
 
 /// The page of a request, in the state it is in. `session` is the organization of a session

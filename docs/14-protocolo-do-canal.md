@@ -289,7 +289,7 @@ In the hub, the `leave` of a connector that is too new also receives AR-402: the
 What decides AR-401 is the version of the **protocol**. The list of versions of the program, with
 revocation, is left for after the MVP.
 
-One exception (27/12/2026): a line of kind OpenClaw gets AR-401 in any version, until its connector side exists.
+One exception (27/12/2026): in `enroll` and `channel`, a line of kind OpenClaw gets AR-401 in any version the hub speaks, until its connector side exists. Its `leave` is still served.
 
 **Version 2** (18/11/2026, decision 0051, proposal: built, covered by automatic tests against a fake engine and a fake Hermes, not tried on a real Hermes). Version 2 is version 1 with one addition: a `result` may carry the code AR-714. The hub sends AR-714 only on a connection where version 2 was agreed; on a connection of version 1 it sends AR-705 or AR-712 in its place, as before. Both programs speak versions 1 to 2, so an installed connector of version 1 keeps working with this hub. A connector of version 1 cannot read AR-714: an unknown code makes the whole `result` invalid. Not guaranteed: a newer copy of the connector that leads older copies on the same machine (section 11) passes AR-714 on, and an older copy answers AR-207 for that call.
 
@@ -612,7 +612,7 @@ A connection still in the handshake, or with the control queue full, closes with
 | AR-206 | This attempt was replaced by a newer one of the same device, before becoming a channel. | Waits from 5 to 15 seconds, drawn at random, and tries again. |
 | AR-208 | Taken for dead: it did not answer the test, and another connection of the same device took its place. | Reconnects immediately (C9). If someone took its place, that is where it shows. |
 | AR-301, AR-302, AR-303 | The request was denied or expired. | [10](10-maquinas-de-estado.md), section 6: only discards a folder with no credential. |
-| AR-401, AR-402 | Protocol version with no agreement; AR-401 also for a line of kind OpenClaw, in any version (27/12/2026). | Stops using the channel and shows the error in every tool. |
+| AR-401, AR-402 | Protocol version with no agreement; AR-401 also for a line of kind OpenClaw, in any version the hub speaks (27/12/2026, section 5.1). | Stops using the channel and shows the error in every tool. |
 | AR-501, AR-506 | Quarantine; suspended. | Stops using the channel. Erases nothing. |
 | AR-502 | Revoked. | Stops using the channel. Erases nothing. |
 | AR-503 | Replaced. | Starts using the folder of the new device, if there is one. |

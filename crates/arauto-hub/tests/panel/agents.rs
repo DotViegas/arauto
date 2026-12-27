@@ -1,6 +1,7 @@
 //! The "AI agents" tab and its windows: the chooser, the lines of other platforms, the
 //! sign-in guide, the profile, the approver, and the windows that ask for the name.
 
+use arauto_protocol::instruction::AgentKind;
 use arauto_testkit::http;
 use arauto_testkit::hub::support::{AGENTS_URL, PANEL_HOST};
 
@@ -48,7 +49,7 @@ async fn the_chooser_lists_the_six_kinds_and_each_goes_to_its_own_form() {
     let browser = Browser::of(&fixture);
     let cookie = browser.signed_in(&fixture).await;
     let page = browser.get("/hermes/connect", Some(&cookie)).await.text();
-    for kind in ["hermes", "openclaw", "dot", "grok", "duet", "openbot"] {
+    for kind in ["hermes", "dot", "grok", "duet", "openbot"] {
         assert!(
             page.contains(&format!(
                 "<input type=\"radio\" name=\"kind\" value=\"{kind}\" required>"
@@ -56,8 +57,13 @@ async fn the_chooser_lists_the_six_kinds_and_each_goes_to_its_own_form() {
             "{kind}: {page}"
         );
     }
-    assert!(!page.contains(" disabled"), "{page}");
-    // The kinds of the connector open the guide of the name; the others, their own form.
+    // No connector serves an OpenClaw line yet.
+    assert!(
+        page.contains("<input type=\"radio\" name=\"kind\" value=\"openclaw\" required disabled>"),
+        "{page}"
+    );
+    assert_eq!(page.matches(" disabled").count(), 1, "{page}");
+    // The kind of the connector opens the guide of the name; the others, their own form.
     let hermes = browser
         .get("/hermes/connect?kind=hermes", Some(&cookie))
         .await
@@ -71,7 +77,7 @@ async fn the_chooser_lists_the_six_kinds_and_each_goes_to_its_own_form() {
         .await
         .text();
     assert!(
-        open.contains("<input type=\"hidden\" name=\"kind\" value=\"openclaw\">"),
+        open.contains("Which kind of agent?") && !open.contains("type=\"hidden\" name=\"kind\""),
         "{open}"
     );
     for kind in ["dot", "grok", "duet", "openbot"] {
@@ -383,14 +389,21 @@ async fn removing_or_revoking_asks_for_the_name_and_does_nothing_with_another() 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_line_of_the_connector_keeps_its_kind_and_its_guide() {
+async fn the_panel_makes_no_openclaw_line_and_still_lists_one_that_exists() {
     let fixture = serving().await;
     let browser = Browser::of(&fixture);
     let cookie = browser.signed_in(&fixture).await;
-    let made = browser
+    // Break: let the form of the connector take the kind again.
+    let refused = browser
         .post("/hermes/connect", Some(&cookie), "kind=openclaw&name=garra")
         .await;
-    assert_eq!(made.status, 200, "{}", made.text());
+    assert_eq!(refused.status, 400, "{}", refused.text());
+    assert!(!tab(&browser, &cookie).await.contains("garra"));
+    fixture
+        .admin
+        .agent_add("garra", AgentKind::Openclaw, None, None, 1)
+        .await
+        .unwrap();
     let row = tab(&browser, &cookie).await;
     assert!(row.contains("garra"), "{row}");
     assert!(row.contains("OpenClaw"), "{row}");

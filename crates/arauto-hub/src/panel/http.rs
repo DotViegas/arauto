@@ -86,17 +86,23 @@ fn origin_ok(origin: &str) -> bool {
 /// added to `form-action`. A browser checks the redirect that follows a form against this
 /// list, so a form that ends at the platform of an OAuth sign-in needs it. Only the approval
 /// page asks for it. An origin of another shape adds nothing: the form then cannot leave.
+/// `next` are the fixed places the platform is known to send the browser on to
+/// ([`crate::agents::clients::next_stops`]).
 pub(super) fn page_with_form_action(
     status: StatusCode,
     html: String,
     origin: &str,
+    next: &[&'static str],
 ) -> Response<Body> {
     let mut response = page(status, html);
     if origin_ok(origin) {
-        let policy = CONTENT_SECURITY_POLICY.replace(
-            "form-action 'self';",
-            &format!("form-action 'self' {origin};"),
-        );
+        let mut sources = format!("form-action 'self' {origin}");
+        for stop in next {
+            sources.push(' ');
+            sources.push_str(stop);
+        }
+        sources.push(';');
+        let policy = CONTENT_SECURITY_POLICY.replace("form-action 'self';", &sources);
         if let Ok(value) = HeaderValue::from_str(&policy) {
             response
                 .headers_mut()
@@ -373,7 +379,8 @@ mod tests {
         ] {
             assert!(!origin_ok(bad), "{bad}");
         }
-        let page = page_with_form_action(StatusCode::OK, String::new(), "http://127.0.0.1:51234");
+        let page =
+            page_with_form_action(StatusCode::OK, String::new(), "http://127.0.0.1:51234", &[]);
         let policy = page.headers()[header::CONTENT_SECURITY_POLICY]
             .to_str()
             .unwrap_or_default()

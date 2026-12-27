@@ -279,7 +279,8 @@ async fn the_candidates_are_the_lines_the_platform_can_sign_in() {
     }
 }
 
-// Break: let `platform_of` look at the host, or drop the hint, or show it for both addresses.
+// Break: let `platform_of` look at the host, or drop the hint, or show it for both addresses, or
+// leave out a place Cursor sends the browser on to (a browser then blocks the approved sign-in).
 #[tokio::test(flavor = "multi_thread")]
 async fn the_addresses_of_cursor_are_grok_and_the_shared_one_says_so() {
     let scene = Scene::new().await;
@@ -291,7 +292,10 @@ async fn the_addresses_of_cursor_are_grok_and_the_shared_one_says_so() {
     let hint = "Another Cursor agent, not only Grok Bot, may use this address.";
     let bot = "https://www.cursor.com/bot/mcp/oauth/callback";
     let agents = "https://www.cursor.com/agents/mcp/oauth/callback";
-    for address in [bot, agents] {
+    for (address, next) in [
+        (bot, "https://cursor.com grokbot:"),
+        (agents, "https://cursor.com"),
+    ] {
         let answer = scene.page(&scene.ask(address, None).await).await;
         let page = answer.text();
         assert!(page.contains("Grok (Cursor)"), "{page}");
@@ -299,14 +303,22 @@ async fn the_addresses_of_cursor_are_grok_and_the_shared_one_says_so() {
         assert!(shown(&page, &grok), "{page}");
         assert!(!shown(&page, &dot) && !shown(&page, &duet), "{page}");
         assert!(
-            policy(&answer).contains("form-action 'self' https://www.cursor.com;"),
+            policy(&answer).contains(&format!(
+                "form-action 'self' https://www.cursor.com {next};"
+            )),
             "{}",
             policy(&answer)
         );
         assert_eq!(page.contains(hint), address == agents, "{page}");
     }
     let handle = scene.ask("https://www.cursor.com/other", None).await;
-    let page = scene.page(&handle).await.text();
+    let answer = scene.page(&handle).await;
+    assert!(
+        policy(&answer).contains("form-action 'self' https://www.cursor.com;"),
+        "{}",
+        policy(&answer)
+    );
+    let page = answer.text();
     assert!(page.contains("Unknown platform"), "{page}");
     assert!(!page.contains(hint), "{page}");
     for one in [&dot, &grok, &duet] {

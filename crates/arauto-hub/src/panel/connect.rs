@@ -339,17 +339,20 @@ pub(super) async fn answer(
     let path = parts.uri.path();
     match (reads, path) {
         (true, "/hermes/connect") => {
-            // No kind (or one that does not exist) asks which kind first.
+            // No kind (one that does not exist, or OpenClaw, which no connector serves yet) asks
+            // which kind first.
             let kind = http::query_field(parts.uri.query(), "kind")
                 .and_then(|kind| AgentKind::parse(kind.trim()));
             let screen = match kind {
-                Some(kind @ (AgentKind::Hermes | AgentKind::Openclaw)) => Screen::Name {
+                Some(kind @ AgentKind::Hermes) => Screen::Name {
                     typed: String::new(),
                     error: None,
                     kind,
                 },
-                Some(kind) => return agents::oauth_form(hub, organization, lang, kind).await,
-                None => return agents::chooser(hub, organization, lang).await,
+                Some(kind) if kind.is_oauth() => {
+                    return agents::oauth_form(hub, organization, lang, kind).await;
+                }
+                _ => return agents::chooser(hub, organization, lang).await,
             };
             return shown(hub, organization, lang, StatusCode::OK, &screen).await;
         }
@@ -384,11 +387,12 @@ pub(super) async fn answer(
     );
     let now = hub.now_ms();
     if path == "/hermes/connect" {
-        // A form without a kind is the one of a Hermes; only the two connector kinds come here.
+        // A form without a kind is the one of a Hermes; only that kind comes here:
+        // the others sign in by OAuth, and no connector serves an OpenClaw line yet.
         let kind = match form.field("kind") {
             None => AgentKind::Hermes,
             Some(kind) => match AgentKind::parse(kind.trim()) {
-                Some(kind @ (AgentKind::Hermes | AgentKind::Openclaw)) => kind,
+                Some(kind @ AgentKind::Hermes) => kind,
                 _ => {
                     return Ok(http::plain(
                         StatusCode::BAD_REQUEST,

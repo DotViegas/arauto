@@ -203,7 +203,8 @@ fn field(
 // The chooser.
 // ---------------------------------------------------------------------------------------------
 
-/// The chooser: five kinds, the ones of another platform off when the hub has no agents port.
+/// The chooser: six kinds. OpenClaw is off until a connector serves it, and the ones that sign in
+/// by OAuth are off when the hub has no agents port.
 #[must_use]
 pub(super) fn chooser_page(frame: &Frame, list: &HermesPage, oauth_available: bool) -> String {
     page_of(frame, list, Over::Guide { refresh: None }, |html| {
@@ -223,7 +224,8 @@ pub(super) fn chooser_page(frame: &Frame, list: &HermesPage, oauth_available: bo
             .t(k("On your server · with the connector"))
             .raw("</h4>");
         for kind in CONNECTOR_KINDS {
-            kind_option(html, kind, true);
+            // No connector serves an OpenClaw line yet: the hub refuses every one (AR-401).
+            kind_option(html, kind, kind != AgentKind::Openclaw);
         }
         html.raw("</div><div class=\"kind-group\"><h4>")
             .t(k("On another platform · with OAuth sign-in"))
@@ -1333,17 +1335,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_hub_with_no_agents_port_offers_only_the_connector_kinds() {
+    fn a_hub_with_no_agents_port_offers_only_a_hermes() {
         let page = chooser_page(&Frame::default(), &HermesPage::default(), false);
-        for kind in ["hermes", "openclaw"] {
-            assert!(
-                page.contains(&format!(
-                    "<input type=\"radio\" name=\"kind\" value=\"{kind}\" required>"
-                )),
-                "{page}"
-            );
-        }
-        for kind in ["dot", "grok", "duet", "openbot"] {
+        assert!(
+            page.contains("<input type=\"radio\" name=\"kind\" value=\"hermes\" required>"),
+            "{page}"
+        );
+        for kind in ["openclaw", "dot", "grok", "duet", "openbot"] {
             assert!(
                 page.contains(&format!(
                     "<input type=\"radio\" name=\"kind\" value=\"{kind}\" required disabled>"
@@ -1351,9 +1349,15 @@ mod tests {
                 "{page}"
             );
         }
-        assert_eq!(page.matches("Not available yet").count(), 4, "{page}");
+        assert_eq!(page.matches("Not available yet").count(), 5, "{page}");
         let open = chooser_page(&Frame::default(), &HermesPage::default(), true);
-        assert!(!open.contains(" disabled"), "{open}");
-        assert!(!open.contains("Not available yet"));
+        assert_eq!(open.matches(" disabled").count(), 1, "{open}");
+        assert!(
+            open.contains(
+                "<input type=\"radio\" name=\"kind\" value=\"openclaw\" required disabled>"
+            ),
+            "{open}"
+        );
+        assert_eq!(open.matches("Not available yet").count(), 1, "{open}");
     }
 }

@@ -171,6 +171,19 @@ pub(crate) fn redirect_matches(client_id: &str, listed: &str, asked: &str) -> bo
         )
 }
 
+/// Where a return address is known to send the browser next, as sources of a `form-action`. A
+/// browser checks every redirect that follows a form, so a form that ends at such an address is
+/// blocked without them, after the sign-in was already settled. Read on 27/12/2026: Cursor sends
+/// both of its addresses to the same path of `cursor.com`, and the one of Grok Bot from there to
+/// its application. Empty for every other address, which may lead only to its own origin.
+pub(crate) fn next_stops(uri: &str) -> &'static [&'static str] {
+    match uri {
+        CURSOR_BOT_RETURN => &["https://cursor.com", "grokbot:"],
+        CURSOR_AGENTS_RETURN => &["https://cursor.com"],
+        _ => &[],
+    }
+}
+
 /// The host and the origin of the redirect address of a sign-in of `client_id`, as the
 /// approval page shows them and as its policy lets a form go: those of [`split`], or
 /// `127.0.0.1` and `http://127.0.0.1:<port>` for a return of OpenBot to this computer.
@@ -273,7 +286,8 @@ pub(crate) fn platform_of_client(client_id: &str, uri: &str) -> Platform {
     }
 }
 
-/// The platform of a client, from the host of its redirect address. Anything else is
+/// The platform of a client, from the host of its redirect address or, for Grok Bot through
+/// Cursor, from the whole address. Anything else is
 /// [`Platform::Unknown`]: the admin decides.
 pub(crate) fn platform_of(uri: &str) -> Platform {
     if [CURSOR_BOT_RETURN, CURSOR_AGENTS_RETURN].contains(&uri) {
