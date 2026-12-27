@@ -165,6 +165,7 @@ async fn notify(
             return Ok(Vec::new());
         }
     }
+    // No connector serves an OpenClaw line yet: WhatsApp makes no notice for it.
     let woken: Vec<(Uuid, i32)> = sqlx::query_as(
         "SELECT a.hermes_id, a.wake_wait_ms FROM access a \
          JOIN hermes h ON h.organization_id = a.organization_id AND h.id = a.hermes_id \
@@ -172,7 +173,7 @@ async fn notify(
          JOIN number nm ON nm.organization_id = a.organization_id AND nm.id = a.number_id \
          LEFT JOIN access_chat c ON c.access_id = a.id AND c.chat_id = $3 \
          WHERE a.organization_id = $1 AND a.number_id = $2 \
-           AND h.deleted_at IS NULL \
+           AND h.deleted_at IS NULL AND h.kind <> 'openclaw' \
            AND (nm.role IN ('public', 'both') \
                 OR (nm.order_hermes_id = a.hermes_id AND ch.kind = 'contact')) \
            AND COALESCE(c.can_wake, a.scope = 'all' AND a.can_wake AND ch.kind = 'contact' \

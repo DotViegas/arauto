@@ -1048,6 +1048,7 @@ async fn caller_of(
         actor: Actor::Device {
             id: standing.device,
         },
+        grant: None,
     })
 }
 

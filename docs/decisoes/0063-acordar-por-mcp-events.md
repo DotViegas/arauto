@@ -43,6 +43,8 @@ None of this is a fact until the test plugin runs. Where the platform does not b
 
 **5. No scheduled task of the platform.** Without an active subscription the note waits in the queue and the agent sees it when it next calls the hub (`arauto_list_threads`). Any frequent check, if one is ever needed, runs on the hub.
 
+**Note of 27/12/2026.** `events/unsubscribe` also takes the event, the arguments and the webhook address the subscription was made with, not only its `id`. A subscription belongs to the sign-in that asked for it: it is written only while that sign-in is active, and ends with it. Built and tested against fakes, not tried on a real platform.
+
 ## What stays
 
 - The notice queue, its deadline of 24 hours, the lease, the id as idempotency key and the ceilings of [0032](0032-conversa-entre-hermes-no-mvp.md).

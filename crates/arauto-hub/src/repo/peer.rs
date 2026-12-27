@@ -1649,7 +1649,8 @@ pub const ORDER_SINCE: u32 = 5;
 /// Hermes: without the link, without its wake mark, or when either Hermes was removed, it is
 /// discarded; no switch of the Hermes is consulted (decisions 0045 and 0049). A notice of
 /// WhatsApp: without the verb "be woken" in that chat (`repo::wake`), with a number that is
-/// not connected, or with a Hermes that was removed, it is discarded. The verb alone decides
+/// not connected, with a Hermes that was removed, or for a line of kind OpenClaw, it is
+/// discarded. The verb alone decides
 /// (decision 0049); the Hermes has no switch.
 ///
 /// # Errors
@@ -1793,7 +1794,7 @@ pub async fn lease_with(
     }
     let rows: Vec<WhatsappRow> = sqlx::query_as(
         "SELECT n.id, n.count, m.alias, n.chat_id, n.number_id, n.engine_failures,
-                (h.deleted_at IS NULL AND m.state = 'connected'
+                (h.deleted_at IS NULL AND h.kind <> 'openclaw' AND m.state = 'connected'
                  AND COALESCE(c.can_wake,
                               a.scope = 'all' AND a.can_wake AND ch.kind = 'contact'
                               AND NOT (ch.hidden_id AND EXISTS (SELECT 1 FROM access_chat x

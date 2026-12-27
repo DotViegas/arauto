@@ -38,9 +38,13 @@ Today the only way into the hub is the connector: invite, verification code type
 
 Read tools carry `readOnlyHint`; the two that change something do not, so the platform is designed to ask the person to confirm them (OpenAI documentation, read 07/12/2026, same page; not tried).
 
+**Note of 27/12/2026.** Every tool now carries the four hints ([09](../09-contrato-mcp.md), section 7). `arauto_send_note` is declared not destructive and closed world, approved by the maintainer: it only adds, and reaches only agents the admin linked. So the sentence above no longer holds for it: a platform may send a note without asking the person. `arauto_set_profile` is declared destructive, because it replaces a text the hub does not keep, so for it the sentence stays. The hints authorize nothing. Tested against fakes; what a real platform does with them was not tried.
+
 **4. The fixed sentences and the descriptions of the tools are compiled into the hub**, because this agent has no connector. This changes principle 6 of `CLAUDE.md` for this kind of agent only, and it is written in [04](../04-seguranca-conexao.md) (C8 and C13), approved by the maintainer word for word on 07/12/2026. The hub still sends no free text: every field in an answer or an event has a strict format, and the only text that comes from a person is a note, a profile or a title, always as the result of a tool, labelled as written by that agent. On this platform the run that an event starts follows what the person asked when subscribing (OpenAI documentation, read 07/12/2026), so the fixed sentence of a note ([0065](0065-nota-com-instrucao.md)) goes at the head of the result of `arauto_read_thread`, before the new notes, chosen by the same two values as for a Hermes.
 
 **5. Authorization on every call** (principle 9), against the current state: the line is active, the authorization is not revoked, and there is a link to the recipient for a note. A request for a thread of another pair is refused.
+
+**Note of 27/12/2026.** Lookups of credentials the hub has not seen work recently run four at a time. They wait, and are never refused because of an address, because platforms share addresses. Built and tested against fakes, not tried on a real platform.
 
 **6. Isolation as the maintainer decided.** Arauto does not limit what the agent does with a note: it acts with all its own tools and its whole context. The consequence is stated, not hidden: **the text the agent reads, including the notes of the other agents, goes to the third-party platform's servers**, and the platform's rules apply to it, not Arauto's.
 

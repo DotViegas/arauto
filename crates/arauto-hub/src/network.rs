@@ -44,6 +44,8 @@ pub(crate) struct Caller {
     pub proto: u32,
     /// Who the audit records as the author of what the call does.
     pub actor: Actor,
+    /// The sign-in the call came with. `None` for a line of the connector.
+    pub grant: Option<Uuid>,
 }
 
 fn refused(code: ErrorCode) -> CallOutcome {
@@ -228,6 +230,7 @@ mod tests {
             actor: Actor::Agent {
                 hermes_id: Uuid::nil(),
             },
+            grant: None,
         }
     }
 

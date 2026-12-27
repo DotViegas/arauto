@@ -679,6 +679,7 @@ async fn an_alert_set_while_the_sign_in_ends_waits_for_it_and_is_refused() {
 }
 
 // Break: make `read_state` give `Renewal` for the alert of the panel.
+// Break: drop `origin = 'mcp'` in `unsubscribe`: the alert is deleted, by id and by address alike.
 #[tokio::test]
 async fn the_mcp_cannot_take_or_drop_the_alert_of_the_panel() {
     let world = World::new().await;
@@ -713,6 +714,20 @@ async fn the_mcp_cannot_take_or_drop_the_alert_of_the_panel() {
         .mcp(
             "events/unsubscribe",
             json!({"id": format!("sub_{}", alert.simple())}),
+        )
+        .await;
+    assert_eq!(json_of(&answer)["result"], json!({}));
+    assert_eq!(stop_of(&world, hermes).await, Some(None), "the alert stays");
+
+    // By the address of the routine, the same.
+    let answer = world
+        .platform
+        .mcp(
+            "events/unsubscribe",
+            json!({
+                "name": "note.received",
+                "delivery": {"mode": "webhook", "url": ROUTINE},
+            }),
         )
         .await;
     assert_eq!(json_of(&answer)["result"], json!({}));

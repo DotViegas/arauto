@@ -9,6 +9,8 @@
 //! - `answer` skips the ceiling: `the_ceiling_answers_429_with_the_jsonrpc_error`.
 //! - `dispatch` drops the `you` block of `arauto_list_threads`: `every_result_carries_you`.
 
+use std::time::Duration;
+
 use arauto_hub::repo;
 use arauto_hub::repo::oauth::{self, Approved, NewGrant, Redeemed, digest_of};
 use arauto_protocol::errors::ErrorCode;
@@ -18,7 +20,7 @@ use arauto_protocol::names::HermesName;
 use arauto_protocol::tools::PLATFORM_CATALOG;
 use arauto_testkit::device::SessionClient;
 use arauto_testkit::http::Response;
-use arauto_testkit::platform::{json_of, pkce};
+use arauto_testkit::platform::{FakePlatform, json_of, pkce};
 use serde_json::{Value, json};
 
 use crate::world::{Kind, PATIENCE, REDIRECT, World};
@@ -326,7 +328,12 @@ async fn tools_list_follows_the_catalog_in_order() {
     for (tool, spec) in tools.iter().zip(PLATFORM_CATALOG.iter()) {
         assert_eq!(tool["description"], spec.description);
         assert_eq!(tool["annotations"]["readOnlyHint"], spec.read_only);
-        assert!(tool["annotations"].get("destructiveHint").is_none());
+        // What each tool that writes declares is in the table of the unit test of the hub.
+        if spec.read_only {
+            assert_eq!(tool["annotations"]["destructiveHint"], false);
+            assert_eq!(tool["annotations"]["idempotentHint"], true);
+        }
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
         assert_eq!(tool["inputSchema"], (spec.schema)());
     }
 }
@@ -581,4 +588,149 @@ async fn the_events_methods_go_to_the_delivery_of_events() {
     let answer = world.platform.mcp("events/list", json!({})).await;
     assert_eq!(answer.status, 200, "{}", answer.text());
     assert!(json_of(&answer)["result"]["events"].is_array());
+}
+
+// ------------------------------------------------- the lookups of credentials (D3)
+
+/// A credential nobody issued, in the shape of an access credential.
+fn invented() -> String {
+    format!("arauto_oa_{}", pkce().0)
+}
+
+/// A platform of the hub with its own connection and bearer.
+fn platform_with(world: &World, bearer: &str) -> FakePlatform {
+    let platform = FakePlatform::of(world.fixture.running());
+    platform.set_bearer(Some(bearer));
+    platform
+}
+
+/// One ping as a task of its own.
+fn ping(platform: FakePlatform) -> tokio::task::JoinHandle<Response> {
+    tokio::spawn(async move { platform.mcp("ping", json!({})).await })
+}
+
+fn assert_stranger(answer: &Response) {
+    assert_eq!(answer.status, 401);
+    assert_eq!(json_of(answer), json!({"error": "unauthorized"}));
+    assert!(answer.header("www-authenticate").is_some());
+    assert!(answer.header("retry-after").is_none());
+}
+
+// Break: answer anything else to a stranger, such as 429 or `Retry-After`. This is about the
+// shape of the answers; it does not prove the wait, which the next test does.
+#[tokio::test(flavor = "multi_thread")]
+async fn strangers_get_the_same_401_and_a_valid_credential_among_them_gets_200() {
+    let (world, _) = signed_in().await;
+    let strangers: Vec<_> = (0..40)
+        .map(|_| ping(platform_with(&world, &invented())))
+        .collect();
+    let valid = world.platform.mcp("ping", json!({})).await;
+    assert_eq!(valid.status, 200, "{}", valid.text());
+    for stranger in strangers {
+        assert_stranger(&stranger.await.unwrap());
+    }
+    let again = world.platform.mcp("ping", json!({})).await;
+    assert_eq!(again.status, 200);
+}
+
+/// The lookups of a credential that wait for the lock of the table.
+async fn lookups_waiting(world: &World) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid \
+         WHERE NOT l.granted AND l.relation = 'oauth_credential'::regclass \
+           AND a.datname = current_database() \
+           AND a.query LIKE 'SELECT organization_id FROM oauth_credential%'",
+    )
+    .fetch_one(&world.fixture.pool)
+    .await
+    .unwrap()
+}
+
+async fn until_waiting(world: &World, wanted: i64) {
+    for _ in 0..200 {
+        if lookups_waiting(world).await >= wanted {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("never {wanted} lookups waiting");
+}
+
+// Breaks: no semaphore, the count passes 4; no bypass for the known, it never reaches 5; refuse
+// instead of waiting (`try_acquire`), the call of the unseen ends at once with 401.
+#[tokio::test(flavor = "multi_thread")]
+async fn strangers_share_four_lookups_and_no_valid_credential_is_refused_for_them() {
+    let world = World::new().await;
+    let signed = world.sign_in(Kind::Dot).await;
+    let answer = world.platform.mcp("ping", json!({})).await;
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let answer = world
+        .platform
+        .refresh(&signed.refresh, Some(&signed.client_id))
+        .await;
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let unseen = json_of(&answer)["access_token"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let mut lock = world.fixture.pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE oauth_credential IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    let strangers: Vec<_> = (0..12)
+        .map(|_| ping(platform_with(&world, &invented())))
+        .collect();
+    until_waiting(&world, 4).await;
+
+    let unseen = ping(platform_with(&world, &unseen));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(lookups_waiting(&world).await, 4);
+    assert!(!unseen.is_finished());
+
+    let known = ping(platform_with(&world, &signed.access));
+    until_waiting(&world, 5).await;
+    assert_eq!(lookups_waiting(&world).await, 5);
+
+    lock.commit().await.unwrap();
+    for stranger in strangers {
+        assert_stranger(&stranger.await.unwrap());
+    }
+    assert_eq!(unseen.await.unwrap().status, 200);
+    assert_eq!(known.await.unwrap().status, 200);
+}
+
+// Break: keep a credential in the memory of the known after it failed its check: the revoked one
+// skips the turns and the count reaches 5.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_credential_that_failed_its_check_waits_like_a_stranger() {
+    let world = World::new().await;
+    let signed = world.sign_in(Kind::Dot).await;
+    let answer = world.platform.mcp("ping", json!({})).await;
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    let answer = world.platform.revoke(&signed.refresh).await;
+    assert_eq!(answer.status, 200, "{}", answer.text());
+    assert_stranger(&world.platform.mcp("ping", json!({})).await);
+
+    let mut lock = world.fixture.pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE oauth_credential IN ACCESS EXCLUSIVE MODE")
+        .execute(&mut *lock)
+        .await
+        .unwrap();
+    let strangers: Vec<_> = (0..4)
+        .map(|_| ping(platform_with(&world, &invented())))
+        .collect();
+    until_waiting(&world, 4).await;
+
+    let revoked = ping(platform_with(&world, &signed.access));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(lookups_waiting(&world).await, 4);
+    assert!(!revoked.is_finished());
+
+    lock.commit().await.unwrap();
+    for stranger in strangers {
+        assert_stranger(&stranger.await.unwrap());
+    }
+    assert_stranger(&revoked.await.unwrap());
 }

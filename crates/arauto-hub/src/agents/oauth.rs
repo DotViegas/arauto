@@ -757,6 +757,7 @@ pub(crate) async fn caller_of(
         actor: Actor::Agent {
             hermes_id: found.hermes_id,
         },
+        grant: Some(found.grant_id),
     })
 }
 

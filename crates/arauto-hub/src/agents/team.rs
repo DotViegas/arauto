@@ -64,7 +64,12 @@ pub(crate) fn spec() -> Value {
             "required": ["sender_id", "agents"],
             "additionalProperties": false
         },
-        "annotations": {"readOnlyHint": false},
+        "annotations": {
+            "readOnlyHint": false,
+            "destructiveHint": true,
+            "idempotentHint": true,
+            "openWorldHint": false,
+        },
     })
 }
 
@@ -305,7 +310,16 @@ mod tests {
             spec["inputSchema"]["properties"]["agents"]["maxItems"],
             AGENTS_MAX
         );
-        assert_eq!(spec["annotations"]["readOnlyHint"], false);
+        // Break: change any value, or leave one out.
+        assert_eq!(
+            spec["annotations"],
+            json!({
+                "readOnlyHint": false,
+                "destructiveHint": true,
+                "idempotentHint": true,
+                "openWorldHint": false,
+            })
+        );
         assert!(
             spec["description"]
                 .as_str()

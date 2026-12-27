@@ -16,12 +16,17 @@
 //! as the answer of the challenge (in `echoed`: `a_wrong_challenge_fails...` fails).
 
 use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 use std::time::Duration;
 
+use arauto_hub::fetch::Refused;
+use arauto_hub::fetch::outbound::{Answered, Outbound, Outgoing};
 use arauto_hub::repo;
-use arauto_testkit::platform::{ReceiverMode, WebhookReceiver, json_of};
+use arauto_testkit::platform::{FakeOutbound, ReceiverMode, WebhookReceiver, json_of};
 use data_encoding::BASE64;
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 use uuid::Uuid;
 
 use crate::world::{Kind, World};
@@ -824,4 +829,304 @@ async fn revoking_the_sign_in_deletes_the_subscriptions_and_nothing_is_delivered
         world.network.seen_at(hook.url()).len() <= 1,
         "only the challenge went out"
     );
+}
+
+// ------------------------------------------------------------------ the sign-in that asked
+
+/// The network of the tests, holding the challenge of a subscription until it is told to go on.
+struct Held {
+    inner: FakeOutbound,
+    arrived: Arc<Notify>,
+    go: Arc<Notify>,
+}
+
+impl Outbound for Held {
+    fn send<'a>(
+        &'a self,
+        outgoing: Outgoing,
+    ) -> Pin<Box<dyn Future<Output = Result<Answered, Refused>> + Send + 'a>> {
+        Box::pin(async move {
+            if String::from_utf8_lossy(&outgoing.body).contains("verification") {
+                self.arrived.notify_one();
+                self.go.notified().await;
+            }
+            self.inner.send(outgoing).await
+        })
+    }
+}
+
+async fn audited_subscribed(world: &World) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM audit WHERE action = 'event.subscribed'")
+        .fetch_one(&world.fixture.pool)
+        .await
+        .unwrap()
+}
+
+async fn open_sign_in(world: &World, hermes: Uuid) {
+    sqlx::query("UPDATE hermes SET signin_open_at = $2 WHERE id = $1")
+        .bind(hermes)
+        .bind(world.fixture.now())
+        .execute(&world.fixture.pool)
+        .await
+        .unwrap();
+}
+
+// Break: take any active sign-in of the line (drop `AND id = $3`).
+#[tokio::test]
+async fn a_subscription_asked_by_a_sign_in_that_was_replaced_is_refused() {
+    let world = World::new().await;
+    let old = world.sign_in(Kind::Dot).await;
+    let to = line_id(&world, &old.hermes).await;
+    let hook = receiver(&world);
+    let (arrived, go) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    world.fixture.hub().set_outbound(Arc::new(Held {
+        inner: world.network.clone(),
+        arrived: Arc::clone(&arrived),
+        go: Arc::clone(&go),
+    }));
+    let (answer, ()) = tokio::join!(subscribe(&world, &hook, json!({})), async {
+        arrived.notified().await;
+        open_sign_in(&world, to).await;
+        world.sign_in_line(&old.hermes).await;
+        go.notify_one();
+    });
+    assert_eq!(error_code(&answer), -32603, "{answer}");
+    assert_eq!(subscriptions_of(&world, to).await, 0);
+    assert_eq!(audited_subscribed(&world).await, 0);
+
+    // The new sign-in subscribes the same address.
+    world
+        .fixture
+        .hub()
+        .set_outbound(Arc::new(world.network.clone()));
+    let answer = subscribe(&world, &hook, json!({})).await;
+    assert!(answer["result"]["id"].is_string(), "{answer}");
+}
+
+// Break: drop `FOR SHARE`.
+#[tokio::test]
+async fn a_subscription_asked_while_the_sign_in_ends_waits_for_it_and_is_refused() {
+    let world = World::new().await;
+    let signed = world.sign_in(Kind::Dot).await;
+    let to = line_id(&world, &signed.hermes).await;
+    let hook = receiver(&world);
+    // A revocation is in the middle of ending the sign-in, in a write of its own.
+    let mut ending = world.fixture.pool.begin().await.unwrap();
+    sqlx::query(
+        "UPDATE oauth_grant SET state = 'ended', end_reason = 'revoked', ended_at = $2 \
+         WHERE hermes_id = $1 AND state = 'active'",
+    )
+    .bind(to)
+    .bind(world.fixture.now())
+    .execute(&mut *ending)
+    .await
+    .unwrap();
+    let (answer, ()) = tokio::join!(subscribe(&world, &hook, json!({})), async {
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        ending.commit().await.unwrap();
+    });
+    assert_eq!(error_code(&answer), -32603, "{answer}");
+    assert_eq!(subscriptions_of(&world, to).await, 0);
+}
+
+/// How a sign-in ends while a subscription is being written.
+#[derive(Debug, Clone, Copy)]
+enum End {
+    AgentRevokes,
+    RefreshReused,
+    AdminRevokes,
+    LineRemoved,
+    NewApproval,
+}
+
+/// Waits until the insert of the subscription is inside its trigger, with its locks held.
+async fn inserting(world: &World) {
+    until("the subscription is being inserted", || async {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM pg_stat_activity \
+             WHERE datname = current_database() AND wait_event = 'PgSleep'",
+        )
+        .fetch_one(&world.fixture.pool)
+        .await
+        .unwrap()
+            > 0
+    })
+    .await;
+}
+
+// Break: drop `FOR SHARE`; the cases of the agent's revocation and of the reused credential
+// fail. The other three also pass without it, because they lock `hermes` first: they are here
+// to show that no end deadlocks with a subscribe.
+#[tokio::test]
+async fn a_sign_in_that_ends_while_a_subscription_is_written_takes_it_away() {
+    for end in [
+        End::AgentRevokes,
+        End::RefreshReused,
+        End::AdminRevokes,
+        End::LineRemoved,
+        End::NewApproval,
+    ] {
+        let world = World::new().await;
+        let signed = world.sign_in(Kind::Dot).await;
+        let to = line_id(&world, &signed.hermes).await;
+        let hook = receiver(&world);
+        sqlx::query(
+            "CREATE FUNCTION test_slow_insert() RETURNS trigger LANGUAGE plpgsql AS \
+             $$ BEGIN PERFORM pg_sleep(1); RETURN NEW; END $$",
+        )
+        .execute(&world.fixture.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "CREATE TRIGGER test_slow_insert BEFORE INSERT ON event_subscription \
+             FOR EACH ROW EXECUTE FUNCTION test_slow_insert()",
+        )
+        .execute(&world.fixture.pool)
+        .await
+        .unwrap();
+        if matches!(end, End::RefreshReused) {
+            // The access credential of the sign-in stays good after this.
+            let answer = world
+                .platform
+                .refresh(&signed.refresh, Some(&signed.client_id))
+                .await;
+            assert_eq!(answer.status, 200, "{}", answer.text());
+        }
+        let (answer, ()) = tokio::join!(subscribe(&world, &hook, json!({})), async {
+            inserting(&world).await;
+            let now = world.fixture.now();
+            match end {
+                End::AgentRevokes => {
+                    let answer = world.platform.revoke(&signed.refresh).await;
+                    assert_eq!(answer.status, 200, "{}", answer.text());
+                }
+                End::RefreshReused => {
+                    let answer = world
+                        .platform
+                        .refresh(&signed.refresh, Some(&signed.client_id))
+                        .await;
+                    assert_eq!(answer.status, 400, "{}", answer.text());
+                }
+                End::AdminRevokes => {
+                    world
+                        .fixture
+                        .admin
+                        .agent_revoke_signin(&signed.hermes, now)
+                        .await
+                        .unwrap();
+                }
+                End::LineRemoved => {
+                    world
+                        .fixture
+                        .admin
+                        .hermes_remove(&signed.hermes, now)
+                        .await
+                        .unwrap();
+                }
+                End::NewApproval => {
+                    open_sign_in(&world, to).await;
+                    world.sign_in_line(&signed.hermes).await;
+                }
+            }
+        });
+        // The subscribe held the sign-in first: it was written, and the end took it away.
+        assert!(answer["result"]["id"].is_string(), "{end:?}: {answer}");
+        assert_eq!(subscriptions_of(&world, to).await, 0, "{end:?}");
+    }
+}
+
+// ------------------------------------------------------- unsubscribe by event and address
+
+fn by_address(url: &str) -> Value {
+    json!({
+        "name": "note.received",
+        "arguments": {},
+        "delivery": {"mode": "webhook", "url": url},
+    })
+}
+
+async fn unsubscribe(world: &World, params: Value) -> Value {
+    json_of(&world.platform.mcp("events/unsubscribe", params).await)
+}
+
+// Break: demand `id`.
+#[tokio::test]
+async fn unsubscribe_by_event_and_address_deletes_the_subscription() {
+    let world = World::new().await;
+    let signed = world.sign_in(Kind::Dot).await;
+    let hermes = line_id(&world, &signed.hermes).await;
+    let hook = receiver(&world);
+    subscribe(&world, &hook, json!({})).await;
+    assert_eq!(subscriptions_of(&world, hermes).await, 1);
+    for _ in 0..2 {
+        let answer = unsubscribe(&world, by_address(hook.url())).await;
+        assert_eq!(answer["result"], json!({}), "{answer}");
+        assert_eq!(subscriptions_of(&world, hermes).await, 0);
+    }
+    let details: Vec<String> =
+        sqlx::query_scalar("SELECT details::text FROM audit WHERE action = 'event.unsubscribed'")
+            .fetch_all(&world.fixture.pool)
+            .await
+            .unwrap();
+    assert_eq!(details.len(), 1, "audited only when a row was deleted");
+    assert!(
+        !details[0].contains("hooks.platform.example"),
+        "{details:?}"
+    );
+}
+
+// Break: drop `hermes_id = $2`: the row of the other line goes too.
+#[tokio::test]
+async fn unsubscribe_by_address_reaches_only_the_callers_own() {
+    let world = World::new().await;
+    let signed = world.sign_in(Kind::Dot).await;
+    let hermes = line_id(&world, &signed.hermes).await;
+    let hook = receiver(&world);
+    let (other, _) = dot(&world).await;
+    let other_grant = make_grant(&world, other).await;
+    subscription(
+        &world,
+        other,
+        other_grant,
+        &hook,
+        world.fixture.now() + DAY_MS,
+    )
+    .await;
+    subscribe(&world, &hook, json!({})).await;
+    for _ in 0..2 {
+        let answer = unsubscribe(&world, by_address(hook.url())).await;
+        assert_eq!(answer["result"], json!({}), "{answer}");
+        assert_eq!(subscriptions_of(&world, hermes).await, 0);
+        assert_eq!(subscriptions_of(&world, other).await, 1);
+    }
+}
+
+// Break: accept any of these.
+#[tokio::test]
+async fn unsubscribe_by_address_refuses_what_is_not_valid() {
+    let world = World::new().await;
+    let signed = world.sign_in(Kind::Dot).await;
+    let hermes = line_id(&world, &signed.hermes).await;
+    let hook = receiver(&world);
+    subscribe(&world, &hook, json!({})).await;
+    let url = hook.url();
+    let delivery = json!({"mode": "webhook", "url": url});
+    let bad = [
+        json!({"name": "note.sent", "delivery": delivery}),
+        json!({"delivery": delivery}),
+        json!({"name": "note.received", "arguments": {"x": 1}, "delivery": delivery}),
+        json!({"name": "note.received"}),
+        json!({"name": "note.received", "delivery": {"mode": "poll", "url": url}}),
+        json!({"name": "note.received", "delivery": {"mode": "webhook"}}),
+        json!({"name": "note.received",
+               "delivery": {"mode": "webhook", "url": "http://hooks.platform.example/cb"}}),
+        json!({"name": "note.received",
+               "delivery": {"mode": "webhook", "url": format!("{url}\u{0}")}}),
+        json!({"id": null, "name": "note.received", "delivery": delivery}),
+    ];
+    for params in bad {
+        let answer = unsubscribe(&world, params.clone()).await;
+        assert_eq!(error_code(&answer), -32602, "{params}");
+    }
+    assert_eq!(subscriptions_of(&world, hermes).await, 1);
 }

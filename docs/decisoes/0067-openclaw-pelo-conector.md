@@ -61,6 +61,8 @@ text of [04](../04-seguranca-conexao.md) that says so changes again only with th
 steps of an order run for an OpenClaw agent ([0059](0059-passos-nas-conversas-de-ordens.md) applies
 only to Hermes).
 
+**Note of 27/12/2026.** Until the connector side exists, the hub refuses every connector for a line of this kind (AR-401), without raising the protocol version, and makes no WhatsApp notice for it. Built and tested against fakes.
+
 ## What stays
 
 - The connector opens no port, runs no command from the hub and shows no secret.

@@ -8,6 +8,7 @@
 //! | `oauth` | The documents, authorize, token, revoke, register and the check of the bearer. |
 //! | `clients` | The documents of the clients, the stateless client identifiers and the platform of a client. |
 //! | `ceiling` | The rate ceilings. |
+//! | `lookups` | How many lookups of credentials the hub does not know run at once. |
 //! | `mcp` | The JSON-RPC endpoint. |
 //! | `events` | The loop that delivers events, the RPC of the subscriptions, the challenge and the signing. |
 //!
@@ -20,6 +21,7 @@
 pub(crate) mod ceiling;
 pub(crate) mod clients;
 pub(crate) mod events;
+pub(crate) mod lookups;
 pub(crate) mod mcp;
 pub(crate) mod oauth;
 pub(crate) mod team;
@@ -57,6 +59,7 @@ pub(crate) struct AgentsState {
     requests: Mutex<HashMap<[u8; 32], Stored>>,
     clients: Mutex<clients::ClientCache>,
     ceilings: ceiling::Ceilings,
+    lookups: lookups::Lookups,
 }
 
 /// The table of requests is full of live ones, or the generator failed: the caller answers 429.
@@ -85,6 +88,7 @@ impl AgentsState {
             requests: Mutex::new(HashMap::new()),
             clients: Mutex::new(clients::ClientCache::default()),
             ceilings: ceiling::Ceilings::new(),
+            lookups: lookups::Lookups::new(),
         }
     }
 
@@ -96,6 +100,11 @@ impl AgentsState {
     /// The rate ceilings of the port (`mcp` is P14's).
     pub(crate) fn ceilings(&self) -> &ceiling::Ceilings {
         &self.ceilings
+    }
+
+    /// The turns of the lookups of credentials the hub does not know.
+    pub(crate) fn lookups(&self) -> &lookups::Lookups {
+        &self.lookups
     }
 
     fn requests(&self) -> MutexGuard<'_, HashMap<[u8; 32], Stored>> {

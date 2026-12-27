@@ -1,7 +1,9 @@
 //! The MCP endpoint of the port of the agents: `POST /mcp`, JSON-RPC over plain JSON (no SSE).
 //!
 //! One request is one JSON-RPC message. The order of the checks is: the bearer (401), the
-//! ceiling of the credential (429), the size of the body (413), then the message. The server
+//! ceiling of the credential (429), the size of the body (413), then the message. Before the
+//! lookup of the bearer, a credential the hub does not know waits for one of a few turns
+//! ([`crate::agents::lookups`]); it is never refused for that. The server
 //! keeps no session: `Mcp-Session-Id` is given on `initialize` and never asked for again.
 //!
 //! | Method | Answer |
@@ -20,7 +22,10 @@ use std::time::Duration;
 use arauto_protocol::errors::{ErrorCode, RetryAfter};
 use arauto_protocol::instruction::AgentKind;
 use arauto_protocol::message::CallOutcome;
-use arauto_protocol::tools::{PLATFORM_CATALOG, ToolArgError, ToolCall};
+use arauto_protocol::tools::{
+    ARAUTO_LIST_AGENTS, ARAUTO_LIST_THREADS, ARAUTO_READ_THREAD, ARAUTO_SEND_NOTE,
+    ARAUTO_SET_PROFILE, ARAUTO_WHOAMI, PLATFORM_CATALOG, ToolArgError, ToolCall,
+};
 use axum::body::Body;
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Response, StatusCode, header};
@@ -126,17 +131,40 @@ fn initialize_result(params: &Value) -> Value {
     })
 }
 
-/// The result of `tools/list`: the tools of a platform agent, in the order of the catalog, and
-/// for an OpenBot line also `arauto_set_team`, last.
+/// What a tool may do to what is kept: whether it may replace or delete something, and whether
+/// the same call again changes nothing more. It lives here and not in the catalog of the
+/// protocol, which also builds the connector: the connector has no use for it. A tool missing
+/// from this table gets the careful answer.
+fn effects(name: &str) -> (bool, bool) {
+    match name {
+        ARAUTO_WHOAMI | ARAUTO_LIST_AGENTS | ARAUTO_LIST_THREADS | ARAUTO_READ_THREAD => {
+            (false, true)
+        }
+        ARAUTO_SET_PROFILE => (true, true),
+        ARAUTO_SEND_NOTE => (false, false),
+        _ => (true, false),
+    }
+}
+
+/// The result of `tools/list`: the tools of a platform agent, in the order of the catalog, each
+/// with the four hints of MCP (they authorize nothing), and for an OpenBot line also
+/// `arauto_set_team`, last.
 fn tools_list(kind: AgentKind) -> Value {
     let mut tools: Vec<Value> = PLATFORM_CATALOG
         .iter()
         .map(|tool| {
+            let (destructive, idempotent) = effects(tool.name);
             json!({
                 "name": tool.name,
                 "description": tool.description,
                 "inputSchema": (tool.schema)(),
-                "annotations": {"readOnlyHint": tool.read_only},
+                "annotations": {
+                    "readOnlyHint": tool.read_only,
+                    "destructiveHint": destructive,
+                    "idempotentHint": idempotent,
+                    // Every tool stays inside the organization.
+                    "openWorldHint": false,
+                },
             })
         })
         .collect();
@@ -334,6 +362,28 @@ async fn read_body(
     }
 }
 
+/// The caller of the bearer, checked against the database now, with the digest of the
+/// credential. Lookups of credentials the hub does not know share a few turns.
+async fn caller_in_turn(hub: &Hub, headers: &HeaderMap) -> Option<(Caller, [u8; 32])> {
+    let agents = hub.agents()?;
+    let digest = credential_digest(headers)?;
+    let turn = agents.lookups().turn(&digest).await;
+    // Read after the wait: an expiry is judged by the time of the check.
+    let now = hub.now_ms();
+    let caller = caller_of(hub, headers, now).await;
+    drop(turn);
+    match caller {
+        Ok(caller) => {
+            agents.lookups().passed(digest, now);
+            Some((caller, digest))
+        }
+        Err(_) => {
+            agents.lookups().failed(&digest);
+            None
+        }
+    }
+}
+
 /// Answers one `POST /mcp`.
 pub(crate) async fn answer(
     hub: &Hub,
@@ -341,11 +391,11 @@ pub(crate) async fn answer(
     body: Incoming,
     _peer: SocketAddr,
 ) -> Response<Body> {
-    let now = hub.now_ms();
-    let Ok(caller) = caller_of(hub, &parts.headers, now).await else {
+    let Some((caller, digest)) = caller_in_turn(hub, &parts.headers).await else {
         return unauthorized_answer(hub);
     };
-    if let (Some(agents), Some(digest)) = (hub.agents(), credential_digest(&parts.headers))
+    let now = hub.now_ms();
+    if let Some(agents) = hub.agents()
         && let Err(wait) = agents.ceilings().mcp(&digest, now)
     {
         return rate_limited(wait.0);
@@ -443,8 +493,39 @@ mod tests {
         }
     }
 
+    // Break: change any value, or leave one out. The table is written here, not read from the
+    // spec.
     #[test]
-    fn tools_list_follows_the_catalog_with_read_only_hints() {
+    fn tools_list_follows_the_catalog_with_the_four_hints() {
+        // name, readOnly, destructive, idempotent, openWorld
+        let table = [
+            ("arauto_whoami", true, false, true, false),
+            ("arauto_list_agents", true, false, true, false),
+            ("arauto_set_profile", false, true, true, false),
+            ("arauto_list_threads", true, false, true, false),
+            ("arauto_read_thread", true, false, true, false),
+            ("arauto_send_note", false, false, false, false),
+            ("arauto_set_team", false, true, true, false),
+        ];
+        let list = tools_list(AgentKind::Openbot);
+        let tools = list["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), table.len());
+        for (tool, (name, read_only, destructive, idempotent, open_world)) in
+            tools.iter().zip(table)
+        {
+            assert_eq!(tool["name"], name);
+            assert_eq!(
+                tool["annotations"],
+                json!({
+                    "readOnlyHint": read_only,
+                    "destructiveHint": destructive,
+                    "idempotentHint": idempotent,
+                    "openWorldHint": open_world,
+                }),
+                "{name}"
+            );
+            assert!(tool["inputSchema"].is_object());
+        }
         let list = tools_list(AgentKind::Dot);
         let tools = list["tools"].as_array().unwrap();
         assert_eq!(tools.len(), PLATFORM_CATALOG.len());
@@ -452,13 +533,7 @@ mod tests {
         for (tool, spec) in tools.iter().zip(PLATFORM_CATALOG.iter()) {
             assert_eq!(tool["name"], spec.name);
             assert_eq!(tool["description"], spec.description);
-            assert_eq!(tool["annotations"]["readOnlyHint"], spec.read_only);
-            assert!(tool["annotations"].get("destructiveHint").is_none());
-            assert!(tool["inputSchema"].is_object());
         }
-        assert_eq!(tools[0]["name"], "arauto_whoami");
-        assert_eq!(tools[5]["name"], "arauto_send_note");
-        assert_eq!(tools[2]["annotations"]["readOnlyHint"], false);
     }
 
     #[test]

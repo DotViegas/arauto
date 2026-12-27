@@ -9,6 +9,7 @@ use arauto_protocol::message::{Message, NoticeAck};
 use arauto_protocol::notice::{AckOutcome, Notice, NoticeMsg};
 use arauto_testkit::KitError;
 use serde_json::json;
+use sqlx::PgPool;
 
 use crate::agent::{ALL_VERBS, Agent, PATIENCE, READ, READ_SEND, all, list, ok, verbs};
 use crate::world::{World, message, phone};
@@ -543,6 +544,105 @@ async fn a_number_that_is_coming_back_keeps_its_notices_until_it_is_connected() 
     assert_eq!(world.fake.deliver(session, &working).await.unwrap(), 200);
     let notice = next_notice(&mut agent).await;
     assert_eq!(pointer(&notice).2, 1);
+}
+
+/// Turns a line into an OpenClaw one. The kind never changes in the hub (trigger); no connector
+/// may enroll such a line, so the test makes one that has a device this way.
+async fn become_openclaw(pool: &PgPool, name: &str) {
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("ALTER TABLE hermes DISABLE TRIGGER hermes_kind_is_fixed")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE hermes SET kind = 'openclaw' WHERE name = $1")
+        .bind(name)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    sqlx::query("ALTER TABLE hermes ENABLE TRIGGER hermes_kind_is_fixed")
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+}
+
+// Break: drop the filter in `repo/wake.rs`: a second row appears.
+#[tokio::test]
+async fn an_openclaw_line_is_never_woken_by_whatsapp() {
+    let world = World::new().await;
+    let number = world.connected("balcao", &phone(1)).await;
+    let session = number.session.as_str();
+    let mut hermes = wakeable(&world).await;
+    world.grant(&hermes.name, "balcao", all(ALL_VERBS)).await;
+    at_once(&world, &hermes, "balcao").await;
+    let claw = wakeable(&world).await;
+    world.grant(&claw.name, "balcao", all(ALL_VERBS)).await;
+    at_once(&world, &claw, "balcao").await;
+    become_openclaw(world.hub().pool(), &claw.name).await;
+
+    let received = message(&chat_of(101), "3EB0AC0001", now_s(), false, "hello");
+    assert_eq!(
+        world
+            .fake
+            .emit(session, "message.any", received)
+            .await
+            .unwrap(),
+        200
+    );
+    assert_eq!(pointer(&next_notice(&mut hermes).await).2, 1);
+    let made = notices(&world).await;
+    assert_eq!(made.len(), 1, "{made:?}");
+    assert_eq!(made[0].0, hermes.name);
+}
+
+// Break: drop the filter in `repo/peer.rs`: the notice arrives.
+#[tokio::test]
+async fn a_whatsapp_notice_already_waiting_for_an_openclaw_line_is_discarded() {
+    let world = World::new().await;
+    let number = world.connected("balcao", &phone(1)).await;
+    let session = number.session.as_str();
+    let mut agent = wakeable(&world).await;
+    world.grant(&agent.name, "balcao", all(ALL_VERBS)).await;
+    at_once(&world, &agent, "balcao").await;
+    let status = |status: &str, after_ms: i64| {
+        world
+            .fake
+            .envelope_at(
+                session,
+                "session.status",
+                json!({"status": status, "statuses": []}),
+                None,
+                SystemClock.now_ms() + after_ms,
+            )
+            .unwrap()
+    };
+
+    // The number is coming back: the notice is made and waits.
+    let starting = status("STARTING", 1_000);
+    assert_eq!(world.fake.deliver(session, &starting).await.unwrap(), 200);
+    let received = message(&chat_of(101), "3EB0AC0002", now_s(), false, "hello");
+    assert_eq!(
+        world
+            .fake
+            .emit(session, "message.any", received)
+            .await
+            .unwrap(),
+        200
+    );
+    assert_eq!(notices_while_quiet(&mut agent).await, 0);
+    assert_eq!(
+        notices(&world).await,
+        [(agent.name.clone(), "pending".to_owned(), 1)]
+    );
+    become_openclaw(world.hub().pool(), &agent.name).await;
+
+    let working = status("WORKING", 2_000);
+    assert_eq!(world.fake.deliver(session, &working).await.unwrap(), 200);
+    assert_eq!(notices_while_quiet(&mut agent).await, 0);
+    assert_eq!(
+        notices(&world).await,
+        [(agent.name.clone(), "discarded".to_owned(), 1)]
+    );
 }
 
 #[tokio::test]

@@ -6,6 +6,9 @@
 //! the org chart. It never carries the text of a note. A platform that wants the text calls
 //! `arauto_read_thread`.
 //!
+//! `events/unsubscribe` names a subscription either by its `id`, or by the event, the arguments
+//! and the webhook address it was made with.
+//!
 //! A subscription is a callback address of the agent and a secret. The secret is sealed with the
 //! key of the organization, never audited and never logged; the address is never audited or
 //! logged either. Every call to the address (the challenge and each event) is signed as the
@@ -596,7 +599,9 @@ struct Subscribe {
     ttl_ms: i64,
 }
 
-fn read_subscribe(params: &Value) -> Result<Subscribe, RpcError> {
+/// What `events/subscribe` and `events/unsubscribe` both name: the event, no arguments and a
+/// webhook. Gives the `delivery` object.
+fn read_target(params: &Value) -> Result<&serde_json::Map<String, Value>, RpcError> {
     let bad = || RpcError::invalid("Invalid params");
     if params.get("name").and_then(Value::as_str) != Some(EVENT_NAME) {
         return Err(bad());
@@ -606,14 +611,45 @@ fn read_subscribe(params: &Value) -> Result<Subscribe, RpcError> {
         Some(Value::Object(arguments)) if arguments.is_empty() => {}
         Some(_) => return Err(bad()),
     }
-    if !matches!(params.get("cursor"), None | Some(Value::Null)) {
-        return Err(bad());
-    }
     let delivery = params
         .get("delivery")
         .and_then(Value::as_object)
         .ok_or_else(bad)?;
     if delivery.get("mode").and_then(Value::as_str) != Some("webhook") {
+        return Err(bad());
+    }
+    Ok(delivery)
+}
+
+/// Which subscription `events/unsubscribe` means.
+enum Which {
+    Id(Uuid),
+    Address(String),
+}
+
+/// A call with the key `id` is read by it alone; without it, by the event, the arguments and
+/// the webhook address it was made with.
+fn read_unsubscribe(params: &Value) -> Result<Which, RpcError> {
+    let bad = || RpcError::invalid("Invalid params");
+    if let Some(id) = params.get("id") {
+        return id
+            .as_str()
+            .and_then(parse_subscription)
+            .map(Which::Id)
+            .ok_or_else(bad);
+    }
+    let url = read_target(params)?
+        .get("url")
+        .and_then(Value::as_str)
+        .filter(|url| valid_url(url))
+        .ok_or_else(bad)?;
+    Ok(Which::Address(url.to_owned()))
+}
+
+fn read_subscribe(params: &Value) -> Result<Subscribe, RpcError> {
+    let bad = || RpcError::invalid("Invalid params");
+    let delivery = read_target(params)?;
+    if !matches!(params.get("cursor"), None | Some(Value::Null)) {
         return Err(bad());
     }
     let secret = delivery
@@ -770,17 +806,22 @@ async fn subscribe(
     let sealed = key
         .seal_event_secret(id, wanted.secret.bytes())
         .map_err(|e| internal(&e.into()))?;
+    // The sign-in that made this call, held until the commit (FOR SHARE): a revocation, the
+    // alarm of a reused credential or a new approval either comes first, and nothing is
+    // written, or waits and then deletes the row with the others.
     let grant: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM oauth_grant \
-         WHERE organization_id = $1 AND hermes_id = $2 AND state = 'active'",
+         WHERE organization_id = $1 AND hermes_id = $2 AND id = $3 AND state = 'active' \
+         FOR SHARE",
     )
     .bind(organization.id())
     .bind(caller.hermes)
+    .bind(caller.grant)
     .fetch_optional(&mut *tx)
     .await
     .map_err(|e| internal(&e.into()))?;
     let Some(grant) = grant else {
-        // The sign-in ended while the challenge ran.
+        // The sign-in that asked ended, or was replaced, while the challenge ran.
         return Err(internal(&RepoError::Inconsistent(
             "the sign-in of the line ended",
         )));
@@ -848,22 +889,23 @@ async fn unsubscribe(
     params: &Value,
     now: i64,
 ) -> Result<Value, RpcError> {
-    let id = params
-        .get("id")
-        .and_then(Value::as_str)
-        .and_then(parse_subscription)
-        .ok_or(RpcError::invalid("Invalid params"))?;
+    let (id, url) = match read_unsubscribe(params)? {
+        Which::Id(id) => (Some(id), None),
+        Which::Address(url) => (None, Some(url)),
+    };
     let internal =
         |error: &RepoError| RpcError::internal(error, "a subscription could not be deleted");
     let mut tx = hub.pool().begin().await.map_err(|e| internal(&e.into()))?;
     let deleted: Option<Uuid> = sqlx::query_scalar(
         "DELETE FROM event_subscription \
-         WHERE organization_id = $1 AND id = $2 AND hermes_id = $3 AND origin = 'mcp' \
+         WHERE organization_id = $1 AND hermes_id = $2 AND origin = 'mcp' \
+           AND (id = $3 OR callback_url = $4) \
          RETURNING id",
     )
     .bind(caller.organization.id())
-    .bind(id)
     .bind(caller.hermes)
+    .bind(id)
+    .bind(url)
     .fetch_optional(&mut *tx)
     .await
     .map_err(|e| internal(&e.into()))?;

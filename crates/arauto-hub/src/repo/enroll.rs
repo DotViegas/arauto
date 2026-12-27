@@ -43,7 +43,7 @@ use crate::db::ResolvedOrg;
 use crate::mark::Mark;
 
 /// The first protocol version that carries the kind of the line: `enrolled.kind` and the
-/// network tools. An OpenClaw connector needs it.
+/// network tools.
 const KIND_SINCE: u32 = 7;
 
 /// How long the admin has to type the code, counted from the first enrollment.
@@ -105,8 +105,8 @@ pub struct Accepted {
 /// An enrollment that was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Refusal {
-    /// The code of the `closing`: AR-101, AR-102, AR-104, AR-301, AR-302, AR-303 or AR-401 (an OpenClaw line with
-    /// a connector that agreed less than protocol 7).
+    /// The code of the `closing`: AR-101, AR-102, AR-104, AR-301, AR-302, AR-303 or AR-401 (an
+    /// OpenClaw line, whatever the connector).
     pub code: ErrorCode,
     /// The request this enrollment closed: the sixth enrollment denies it, and one that
     /// arrives after the deadline expires it. Its waiting connection must be told.
@@ -252,15 +252,15 @@ pub async fn enroll(
     };
 
     // The kind never changes (trigger). An OAuth line has no connector: the invite is refused as
-    // any invite that leads nowhere. An OpenClaw line needs protocol 7 or later: nothing is
-    // written, so the invite stays usable by an updated connector.
+    // any invite that leads nowhere. No connector serves an OpenClaw line yet: every one is
+    // refused, and nothing is written, so the invite stays usable.
     let kind = line_kind(write.connection(), organization, locked.hermes.id).await?;
     if kind.is_oauth() {
         write.rollback().await?;
         refusals.note(Some(organization), request.origin, ErrorCode::Ar101, now);
         return Ok(refused(ErrorCode::Ar101));
     }
-    if kind == AgentKind::Openclaw && request.proto < KIND_SINCE {
+    if kind == AgentKind::Openclaw {
         write.rollback().await?;
         return Ok(refused(ErrorCode::Ar401));
     }
