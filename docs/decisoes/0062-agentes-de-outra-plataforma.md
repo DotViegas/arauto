@@ -23,6 +23,8 @@ Today the only way into the hub is the connector: invite, verification code type
 - The admin revokes the line's authorization in the panel; it applies **on the next call**. Revoking also deletes the subscriptions of the line ([0063](0063-acordar-por-mcp-events.md)).
 - A Hermes does not change: it keeps invite, verification code and sealed credential. OAuth is no shortcut for a Hermes, and the rule "no alternative connection path that skips the invite or the verification code" of `CLAUDE.md` gets one dated exception, this one, for this kind of line only.
 
+*Note of 27/12/2026 (item 2):* a client document with a list of authentication methods is accepted when the list has `none`; the addresses the hub does not accept are dropped, in the document and in the registration, and exact match stays; the body of a registration has 5 seconds; each refusal of the sign-in is one line of the log with a fixed reason and the hosts, at most 10 a minute per address and 60 in all. Tested against the public documents of the platforms as read on 27/12/2026, not tried on a real platform.
+
 **3. The hub's MCP endpoint**, only for these agents: an HTTP endpoint with streaming, on its own public HTTPS address behind the proxy's TLS. The panel stays closed ([0028](0028-painel-fechado-por-padrao.md)). Tools (names are a draft):
 
 | Tool | What it does | `readOnlyHint` |

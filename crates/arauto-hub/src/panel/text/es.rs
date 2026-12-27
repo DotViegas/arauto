@@ -3938,6 +3938,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Aprueba solo si acabas de iniciar este inicio de sesión en OpenBot en esta computadora.",
     ),
     (
+        "Another Cursor agent, not only Grok Bot, may use this address. Approve only if you started this sign-in in Grok Bot.",
+        "Otro agente de Cursor, no solo Grok Bot, puede usar esta dirección. Aprueba solo si empezaste este inicio de sesión en Grok Bot.",
+    ),
+    (
         "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
         "Esta dirección no es de una rutina de OpenBot. Cópiala de la rutina en OpenBot.",
     ),

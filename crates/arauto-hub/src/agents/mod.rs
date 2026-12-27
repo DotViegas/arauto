@@ -223,12 +223,15 @@ pub(crate) enum RequestOutcome {
     Refused,
 }
 
-/// The platform a client is of: from its redirect address, or OpenBot from its exact client
-/// identifier ([`clients::OPENBOT_CLIENT_ID`]).
+/// The platform a client is of: from its redirect address (the host, or for Grok Bot through
+/// Cursor the whole address), or OpenBot from its exact client identifier
+/// ([`clients::OPENBOT_CLIENT_ID`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Platform {
     Chatgpt,
     Grok,
+    /// Grok Bot, which signs in through Cursor: known by the whole return address.
+    GrokCursor,
     Claude,
     Openbot,
     Unknown,
@@ -239,7 +242,7 @@ impl Platform {
     pub(crate) fn kind(self) -> Option<AgentKind> {
         match self {
             Platform::Chatgpt => Some(AgentKind::Dot),
-            Platform::Grok => Some(AgentKind::Grok),
+            Platform::Grok | Platform::GrokCursor => Some(AgentKind::Grok),
             Platform::Claude => Some(AgentKind::Duet),
             Platform::Openbot => Some(AgentKind::Openbot),
             Platform::Unknown => None,
@@ -250,7 +253,7 @@ impl Platform {
     pub(crate) fn word(self) -> &'static str {
         match self {
             Platform::Chatgpt => "chatgpt",
-            Platform::Grok => "grok",
+            Platform::Grok | Platform::GrokCursor => "grok",
             Platform::Claude => "claude",
             Platform::Openbot => "openbot",
             Platform::Unknown => "unknown",
@@ -262,6 +265,7 @@ impl Platform {
         match self {
             Platform::Chatgpt => Some("ChatGPT"),
             Platform::Grok => Some("Grok"),
+            Platform::GrokCursor => Some("Grok (Cursor)"),
             Platform::Claude => Some("Claude"),
             Platform::Openbot => Some("OpenBot"),
             Platform::Unknown => None,
@@ -459,6 +463,9 @@ mod tests {
     fn the_platform_words_and_kinds() {
         assert_eq!(Platform::Chatgpt.kind(), Some(AgentKind::Dot));
         assert_eq!(Platform::Grok.kind(), Some(AgentKind::Grok));
+        assert_eq!(Platform::GrokCursor.kind(), Some(AgentKind::Grok));
+        assert_eq!(Platform::GrokCursor.word(), "grok");
+        assert_eq!(Platform::GrokCursor.shown(), Some("Grok (Cursor)"));
         assert_eq!(Platform::Claude.kind(), Some(AgentKind::Duet));
         assert_eq!(Platform::Openbot.kind(), Some(AgentKind::Openbot));
         assert_eq!(Platform::Openbot.word(), "openbot");
@@ -471,6 +478,7 @@ mod tests {
         for platform in [
             Platform::Chatgpt,
             Platform::Grok,
+            Platform::GrokCursor,
             Platform::Claude,
             Platform::Openbot,
             Platform::Unknown,

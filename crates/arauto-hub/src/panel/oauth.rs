@@ -30,6 +30,7 @@ use super::html::{Arg, Html};
 use super::text::{Lang, k, tr};
 use super::view;
 use super::{PanelState, http, lang_of, session_of};
+use crate::agents::clients;
 use crate::agents::{Platform, RequestOutcome, RequestView};
 use crate::audit::{self, Action, Details, Event};
 use crate::channel::Hub;
@@ -357,6 +358,14 @@ fn waiting(
             html.raw("<p class=\"hint\">")
                 .t(k(
                     "Approve only if you just started this sign-in in OpenBot on this computer.",
+                ))
+                .raw("</p>");
+        }
+        // The address of `/agents/` is not only Grok Bot's.
+        if request.redirect_uri == clients::CURSOR_AGENTS_RETURN {
+            html.raw("<p class=\"hint\">")
+                .t(k(
+                    "Another Cursor agent, not only Grok Bot, may use this address. Approve only if you started this sign-in in Grok Bot.",
                 ))
                 .raw("</p>");
         }

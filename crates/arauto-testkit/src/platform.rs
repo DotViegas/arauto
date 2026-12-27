@@ -6,6 +6,7 @@
 //! | [`FakeOutbound`] | Stands in for the network of the hub ([`arauto_hub::channel::Hub::set_outbound`]): handlers by exact URL, every call recorded, any other URL is `Refused::NotPublic`. |
 //! | [`WebhookReceiver`] | The callback of a platform: answers the verification challenge, records the events, and checks every signature with **its own** Standard Webhooks code, never the hub's. |
 //! | [`cimd_document`] | The document a client id (an `https://` address) serves. |
+//! | [`live_documents`] | The client documents the real platforms publish, as copied. |
 //! | [`FakePlatform`] | The OAuth and MCP client of a platform, over the agents port of a test hub. |
 //! | [`pkce`] | A fresh verifier and its S256 challenge. |
 //!
@@ -144,6 +145,35 @@ pub fn cimd_document(url: &str, redirect: &str) -> Value {
         "response_types": ["code"],
         "token_endpoint_auth_method": "none",
     })
+}
+
+/// The client documents the real platforms publish, copied byte for byte on **27/12/2026** from the
+/// address in the `client_id` of each. No test fetches them: a change at a platform is only seen
+/// when someone downloads them again. To do it, replace the file, change this date and run the
+/// tests: the ones that fail say what the platform changed.
+pub mod live_documents {
+    use serde_json::Value;
+
+    /// ChatGPT.
+    pub const CHATGPT: &str = include_str!("../fixtures/client-documents/chatgpt.json");
+    /// Claude (the connectors of the account).
+    pub const CLAUDE: &str = include_str!("../fixtures/client-documents/claude.json");
+    /// Claude Code.
+    pub const CLAUDE_CODE: &str = include_str!("../fixtures/client-documents/claude-code.json");
+    /// Cursor, which Grok Bot signs in through.
+    pub const CURSOR: &str = include_str!("../fixtures/client-documents/cursor.json");
+    /// OpenBot.
+    pub const OPENBOT: &str = include_str!("../fixtures/client-documents/openbot.json");
+
+    /// The client identifier a document names, and the document.
+    ///
+    /// # Panics
+    /// When it is not a JSON object with a `client_id`.
+    #[must_use]
+    pub fn parsed(text: &str) -> (String, Value) {
+        let document: Value = serde_json::from_str(text).unwrap();
+        (document["client_id"].as_str().unwrap().to_owned(), document)
+    }
 }
 
 // ---------------------------------------------------------------------- WebhookReceiver

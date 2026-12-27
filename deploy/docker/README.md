@@ -71,8 +71,9 @@ docker compose --env-file arauto.env exec hub arauto-hub admin status
 
 **The log of the hub** comes out in `docker compose --env-file arauto.env logs hub`. On starting it
 says "the hub is up", with the two addresses (three, with the panel turned on). That is where the
-warnings of the WhatsApp engine, the wrong list of proxies and the restored mode appear. For more
-detail, put `RUST_LOG=debug` in the `arauto.env`.
+warnings of the WhatsApp engine, the wrong list of proxies, the restored mode and the refused
+sign-ins of agents of other platforms appear. For more detail, put `RUST_LOG=debug` in the
+`arauto.env`.
 
 ## Open the panel (optional)
 

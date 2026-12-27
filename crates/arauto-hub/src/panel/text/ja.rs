@@ -3917,6 +3917,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "このコンピューターの OpenBot で今このサインインを始めた場合にのみ承認してください。",
     ),
     (
+        "Another Cursor agent, not only Grok Bot, may use this address. Approve only if you started this sign-in in Grok Bot.",
+        "このアドレスは Grok Bot だけでなく、Cursor の別のエージェントも使う可能性があります。Grok Bot でこのサインインを始めた場合のみ承認してください。",
+    ),
+    (
         "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
         "このアドレスは OpenBot のルーティンのものではありません。OpenBot のルーティンからコピーしてください。",
     ),

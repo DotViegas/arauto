@@ -3704,6 +3704,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "只有当您刚刚在这台电脑上的 OpenBot 中发起了此次登录时才批准。",
     ),
     (
+        "Another Cursor agent, not only Grok Bot, may use this address. Approve only if you started this sign-in in Grok Bot.",
+        "除 Grok Bot 外，Cursor 的其他代理也可能使用此地址。只有在你从 Grok Bot 发起此次登录时才批准。",
+    ),
+    (
         "This address is not from an OpenBot routine. Copy it from the routine in OpenBot.",
         "此地址不是 OpenBot 例程的地址。请从 OpenBot 中的例程复制。",
     ),

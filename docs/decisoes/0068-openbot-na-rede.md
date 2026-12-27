@@ -34,6 +34,8 @@ users and fragments are refused, and so is this form for every other client; dyn
 stays `https://` only. PKCE S256 and the approval of an admin in a panel session stay. The approval
 page says that the sign-in returns to this computer.
 
+*Note of 27/12/2026 (item 2):* OpenBot registers itself first, with the loopback address; a registration whose addresses all return to this computer is refused with 403 in place of 400, because OpenBot goes on with its client document only after a 401 or a 403 (read in its source, v0.96.8; not tried). Nothing more is accepted.
+
 **3. The note alert is created in the panel.** OpenBot gets no `events/subscribe`. On an OpenBot
 line with an active sign-in, the admin pastes the address of a routine, accepted only as
 `https://signal.openbot.run/v1/webhooks/<id>`, and its signing secret, born in OpenBot. The alert has

@@ -7,7 +7,9 @@
 //! line, and the lines are few.
 //!
 //! What is not guaranteed: enough addresses together still fill the ceiling of everyone, and
-//! while they do, nobody signs in from an address that has not been counted yet.
+//! while they do, nobody signs in from an address that has not been counted yet. The same holds for
+//! the lines of the log about refused sign-ins: enough addresses together can hide a real refusal
+//! for that minute.
 
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -29,6 +31,9 @@ const REGISTER: Limits = Limits::new(10, 120);
 const REVOKE: Limits = Limits::new(60, 1_200);
 /// `POST /mcp`, per credential. There is no ceiling for everyone.
 const MCP: Limits = Limits::new(600, u32::MAX);
+/// The lines of the log about refused sign-ins. A line past it is not written; the answer to the
+/// call does not change.
+const REFUSAL_LOG: Limits = Limits::new(10, 60);
 
 /// How many seconds to wait before trying again: what is left of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,6 +142,7 @@ pub(crate) struct Ceilings {
     register: Bucket<IpAddr>,
     revoke: Bucket<IpAddr>,
     mcp: Bucket<[u8; 32]>,
+    refusal_log: Bucket<IpAddr>,
 }
 
 impl Ceilings {
@@ -147,6 +153,7 @@ impl Ceilings {
             register: Bucket::new(REGISTER),
             revoke: Bucket::new(REVOKE),
             mcp: Bucket::new(MCP),
+            refusal_log: Bucket::new(REFUSAL_LOG),
         }
     }
 
@@ -168,6 +175,11 @@ impl Ceilings {
     /// One more call of `POST /oauth/revoke` from `ip`.
     pub(crate) fn revoke(&self, ip: IpAddr, now: i64) -> Result<(), RetryAfterS> {
         self.revoke.allow(key_of(ip), now)
+    }
+
+    /// Whether one more refused call from `ip` may be written in the log.
+    pub(crate) fn refusal_log(&self, ip: IpAddr, now: i64) -> bool {
+        self.refusal_log.allow(key_of(ip), now).is_ok()
     }
 
     /// One more call of `POST /mcp` with the credential of this digest.
@@ -257,6 +269,34 @@ mod tests {
         }
         assert!(ceilings.mcp(&first, T0).is_err());
         assert!(ceilings.mcp(&[2u8; 32], T0).is_ok());
+    }
+
+    // Break: make `refusal_log` always return true.
+    #[test]
+    fn the_log_of_refusals_has_a_ceiling_per_address_and_for_everyone() {
+        let ceilings = Ceilings::new();
+        for n in 0..10 {
+            assert!(ceilings.refusal_log(ip(1), T0), "{n}");
+        }
+        assert!(!ceilings.refusal_log(ip(1), T0));
+        assert!(ceilings.refusal_log(ip(2), T0));
+        // Six addresses of ten fill the ceiling of everyone, and a seventh is stopped.
+        let ceilings = Ceilings::new();
+        for address in 1..=6 {
+            for _ in 0..10 {
+                assert!(ceilings.refusal_log(ip(address), T0), "{address}");
+            }
+        }
+        assert!(!ceilings.refusal_log(ip(7), T0));
+        assert!(ceilings.refusal_log(ip(7), T0 + MINUTE_MS));
+        // The ceiling of the calls themselves is not spent.
+        let ceilings = Ceilings::new();
+        for _ in 0..11 {
+            let _ = ceilings.refusal_log(ip(1), T0);
+        }
+        for _ in 0..10 {
+            assert!(ceilings.register(ip(1), T0).is_ok());
+        }
     }
 
     #[test]

@@ -14,8 +14,10 @@ use arauto_protocol::message::DeclaredText;
 use arauto_protocol::names::HermesName;
 use arauto_testkit::http;
 use arauto_testkit::hub::support::{AGENTS_URL, PANEL_ORIGIN};
-use arauto_testkit::platform::{json_of, pkce};
+use arauto_testkit::platform::{json_of, live_documents as live, pkce};
+use data_encoding::BASE64URL_NOPAD;
 use serde_json::{Value, json};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::world::{Kind, REDIRECT, World};
 
@@ -318,7 +320,227 @@ async fn the_eleventh_registration_in_a_minute_waits() {
     assert!((1..=60).contains(&wait));
 }
 
+// Break: remove the 403, or give it to a list that is not only returns to this computer.
+#[tokio::test]
+async fn a_registration_that_only_returns_to_this_computer_is_refused_with_403() {
+    let only_here: [&[&str]; 5] = [
+        &["http://127.0.0.1:28417/mcp-auth"],
+        &["http://localhost:8787/callback"],
+        &["http://[::1]:8787/callback"],
+        &["http://localhost/callback"],
+        &[
+            "http://127.0.0.1/a",
+            "http://localhost:2/b",
+            "http://[::1]/c",
+        ],
+    ];
+    let world = World::new().await;
+    for list in only_here {
+        let answer = world.platform.register(list, None).await;
+        assert_eq!(answer.status, 403, "{list:?}: {}", answer.text());
+        assert_eq!(answer.header("cache-control"), Some("no-store"));
+        let body = json_of(&answer);
+        assert_eq!(body["error"], "invalid_redirect_uri", "{list:?}");
+        assert!(body.get("client_id").is_none(), "{list:?}");
+    }
+    let eleven: Vec<String> = (0..11).map(|n| format!("http://localhost:1/{n}")).collect();
+    let refused_400 = [
+        json!(["http://localhost:1/a", "openbot://x"]),
+        json!(["openbot://x"]),
+        json!(["http://127.0.0.1:99999/x"]),
+        json!(["http://u@127.0.0.1:1/x"]),
+        json!(["http://127.0.0.1:1/x#f"]),
+        json!(["http://localhost.evil.example/x"]),
+        json!(["http://127.0.0.2:1/x"]),
+        json!(eleven),
+        json!([]),
+        json!(["http://localhost:1/a", 7]),
+    ];
+    let world = World::new().await;
+    for list in refused_400 {
+        let body = json!({"redirect_uris": list}).to_string();
+        let answer = post_json(&world, "/oauth/register", body.as_bytes()).await;
+        assert_eq!(answer.status, 400, "{list}: {}", answer.text());
+        assert_eq!(json_of(&answer)["error"], "invalid_redirect_uri", "{list}");
+    }
+    let world = World::new().await;
+    let absent = post_json(&world, "/oauth/register", b"{}").await;
+    assert_eq!(absent.status, 400);
+    assert_eq!(json_of(&absent)["error"], "invalid_redirect_uri");
+    let mixed = world
+        .platform
+        .register(&["http://localhost:1/a", "https://p.example/cb"], None)
+        .await;
+    assert_eq!(mixed.status, 201, "{}", mixed.text());
+    assert_eq!(
+        json_of(&mixed)["redirect_uris"],
+        json!(["https://p.example/cb"])
+    );
+}
+
+// Break: keep a dropped address in the answer or in the identifier.
+#[tokio::test]
+async fn a_registration_keeps_the_good_addresses_and_drops_the_others() {
+    let world = World::new().await;
+    let good = "https://www.cursor.com/agents/mcp/oauth/callback";
+    let dropped = [
+        "cursor://anysphere.cursor-mcp/oauth/callback",
+        "http://localhost:8787/callback",
+    ];
+    let answer = world
+        .platform
+        .register(&[dropped[0], good, dropped[1]], None)
+        .await;
+    assert_eq!(answer.status, 201, "{}", answer.text());
+    let body = json_of(&answer);
+    assert_eq!(body["redirect_uris"], json!([good]));
+    let client_id = body["client_id"].as_str().unwrap();
+    // What the identifier carries. A sign-in cannot tell: it refuses the other two on its own.
+    let (payload, _) = client_id
+        .strip_prefix("arauto_dc_")
+        .and_then(|rest| rest.rsplit_once('.'))
+        .unwrap();
+    let payload = BASE64URL_NOPAD.decode(payload.as_bytes()).unwrap();
+    let payload: Value = serde_json::from_slice(&payload).unwrap();
+    assert_eq!(payload["r"], json!([good]));
+    let (_, challenge) = pkce();
+    assert!(
+        world
+            .platform
+            .authorize(client_id, good, &challenge, None)
+            .await
+            .is_ok()
+    );
+    for address in dropped {
+        let answer = world
+            .platform
+            .authorize(client_id, address, &challenge, None)
+            .await
+            .unwrap_err();
+        assert_eq!(answer.status, 400, "{address}");
+    }
+}
+
+/// A registration that says it has 1000 bytes and sends one.
+async fn slow_registration(address: std::net::SocketAddr) -> tokio::net::TcpStream {
+    let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
+    let head = format!(
+        "POST /oauth/register HTTP/1.1\r\nHost: {AGENTS_HOST}\r\nContent-Type: application/json\r\nContent-Length: 1000\r\n\r\n{{"
+    );
+    stream.write_all(head.as_bytes()).await.unwrap();
+    stream
+}
+
+// Break: remove the deadline of the body in `register`.
+#[tokio::test]
+async fn a_registration_whose_body_does_not_arrive_is_cut() {
+    let world = World::new().await;
+    let mut stream = slow_registration(world.platform.addr()).await;
+    let mut answer = vec![0u8; 64];
+    let read = tokio::time::timeout(Duration::from_secs(8), stream.read(&mut answer))
+        .await
+        .expect("an answer within 8 seconds")
+        .unwrap();
+    assert!(
+        String::from_utf8_lossy(&answer[..read]).starts_with("HTTP/1.1 400"),
+        "{}",
+        String::from_utf8_lossy(&answer[..read])
+    );
+}
+
 // ------------------------------------------------------------------------------- authorize
+
+// Break: undo A1 or A2, or keep a dropped address.
+#[tokio::test]
+async fn the_live_documents_reach_the_approval_page() {
+    let world = World::new().await;
+    let (_, challenge) = pkce();
+    let mut ids = Vec::new();
+    for text in [live::CLAUDE, live::CHATGPT, live::CURSOR, live::CLAUDE_CODE] {
+        let (id, document) = live::parsed(text);
+        world.network.serve_json(&id, 200, &document);
+        ids.push((id, document));
+    }
+    let listed = |at: usize| ids[at].1["redirect_uris"][0].as_str().unwrap().to_owned();
+    for (client, redirect) in [
+        (0, listed(0)),
+        (1, listed(1)),
+        (
+            2,
+            "https://www.cursor.com/bot/mcp/oauth/callback".to_owned(),
+        ),
+        (
+            2,
+            "https://www.cursor.com/agents/mcp/oauth/callback".to_owned(),
+        ),
+        (
+            2,
+            "https://grok.com/connectors-oauth-exchange-code/".to_owned(),
+        ),
+    ] {
+        let handle = world
+            .platform
+            .authorize(&ids[client].0, &redirect, &challenge, None)
+            .await;
+        assert!(handle.is_ok(), "{redirect}");
+    }
+    for redirect in [
+        "http://localhost:8787/callback",
+        "http://127.0.0.1:8787/callback",
+    ] {
+        let answer = world
+            .platform
+            .authorize(&ids[2].0, redirect, &challenge, None)
+            .await
+            .unwrap_err();
+        assert_eq!(answer.status, 400, "{redirect}");
+        assert!(answer.text().contains("This sign-in request is not valid."));
+        assert!(answer.header("location").is_none(), "{redirect}");
+    }
+    let answer = world
+        .platform
+        .authorize(
+            &ids[3].0,
+            "http://localhost:51000/callback",
+            &challenge,
+            None,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(answer.status, 400);
+    assert!(
+        answer
+            .text()
+            .contains("This application is not known to this hub.")
+    );
+}
+
+// Break: do not keep the document. What the cache holds is tested in `clients.rs`: a sign-in
+// refuses a dropped address on its own.
+#[tokio::test]
+async fn a_dropped_address_stays_dropped_from_the_cache() {
+    let world = World::new().await;
+    let (_, challenge) = pkce();
+    let (id, document) = live::parsed(live::CURSOR);
+    world.network.serve_json(&id, 200, &document);
+    let good = "https://www.cursor.com/bot/mcp/oauth/callback";
+    assert!(
+        world
+            .platform
+            .authorize(&id, good, &challenge, None)
+            .await
+            .is_ok()
+    );
+    for _ in 0..2 {
+        let answer = world
+            .platform
+            .authorize(&id, "http://localhost:8787/callback", &challenge, None)
+            .await
+            .unwrap_err();
+        assert_eq!(answer.status, 400);
+    }
+    assert_eq!(world.network.seen_at(&id).len(), 1);
+}
 
 #[tokio::test]
 async fn authorize_keeps_the_request_and_sends_the_browser_to_the_panel() {

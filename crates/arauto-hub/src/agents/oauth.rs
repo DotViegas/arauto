@@ -10,6 +10,7 @@
 //! trusted after the admin approved it. Every JSON answer carries `Cache-Control: no-store`.
 
 use std::net::{IpAddr, SocketAddr};
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::request::Parts;
@@ -19,8 +20,8 @@ use hyper::body::Incoming;
 use serde_json::{Map, Value, json};
 
 use super::ceiling::RetryAfterS;
-use super::clients::{self, NAME_MAX, REDIRECTS_MAX};
-use super::{NewRequest, json_text};
+use super::clients::{self, NAME_MAX};
+use super::{AgentsState, NewRequest, json_text};
 use crate::audit::Actor;
 use crate::channel::Hub;
 use crate::channel::client_ip::client_ip;
@@ -49,6 +50,38 @@ const PAGE_NOT_VALID: &str = "This sign-in request is not valid.";
 const PAGE_UNKNOWN_APPLICATION: &str = "This application is not known to this hub.";
 /// The sentence of the page that answers 429 on authorize.
 const PAGE_TOO_MANY: &str = "Too many requests.";
+/// How long the body of a registration may take to arrive: what a form may take.
+const REGISTER_READ: Duration = Duration::from_secs(5);
+/// Too many calls: the reason in the log.
+const WHY_TOO_MANY: &str = "too many calls";
+
+// ------------------------------------------------------------------------------- the log
+
+/// Writes in the log that a step of the sign-in was refused: the step, a fixed reason and the hosts
+/// of the client and of the return ([`clients::host_for_log`]). Never an address, a query, a name, a
+/// state, a challenge, a code or a credential, nor where the call came from. A few lines a minute for
+/// each address ([`super::ceiling`]), so that a stranger cannot fill the log.
+struct Refusals<'a> {
+    state: &'a AgentsState,
+    from: IpAddr,
+    now: i64,
+    step: &'static str,
+}
+
+impl Refusals<'_> {
+    fn say(&self, why: &'static str, client: Option<&str>, returns_to: Option<&str>) {
+        if !self.state.ceilings().refusal_log(self.from, self.now) {
+            return;
+        }
+        tracing::warn!(
+            step = self.step,
+            why,
+            client = clients::host_for_log(client).as_str(),
+            returns_to = clients::host_for_log(returns_to).as_str(),
+            "a sign-in of an agent of another platform was refused"
+        );
+    }
+}
 
 // ------------------------------------------------------------------------------- helpers
 
@@ -206,34 +239,76 @@ pub(crate) async fn register(
         return error(StatusCode::NOT_FOUND, "not_found");
     };
     let now = instant(hub);
-    if let Err(wait) = state.ceilings().register(address(hub, parts, peer), now) {
+    let from = address(hub, parts, peer);
+    let refusals = Refusals {
+        state,
+        from,
+        now,
+        step: "register",
+    };
+    if let Err(wait) = state.ceilings().register(from, now) {
+        refusals.say(WHY_TOO_MANY, None, None);
         return too_many(wait);
     }
-    let invalid = |code: &str| error(StatusCode::BAD_REQUEST, code);
-    let Ok(collected) = Limited::new(body, REGISTER_BODY_MAX).collect().await else {
-        return invalid("invalid_client_metadata");
+    let refuse = |status: StatusCode, code: &str, why: &'static str, returns_to: Option<&str>| {
+        refusals.say(why, None, returns_to);
+        error(status, code)
+    };
+    let invalid = |why: &'static str| {
+        refuse(
+            StatusCode::BAD_REQUEST,
+            "invalid_client_metadata",
+            why,
+            None,
+        )
+    };
+    let read = tokio::time::timeout(
+        REGISTER_READ,
+        Limited::new(body, REGISTER_BODY_MAX).collect(),
+    )
+    .await;
+    let Ok(Ok(collected)) = read else {
+        return invalid("the body did not arrive whole, in time and in size");
     };
     let Ok(Value::Object(document)) = serde_json::from_slice::<Value>(&collected.to_bytes()) else {
-        return invalid("invalid_client_metadata");
+        return invalid("the body is not a JSON object");
     };
-    let Some(redirects) = redirects_of_document(&document) else {
-        return invalid("invalid_redirect_uri");
+    let listed = document.get("redirect_uris");
+    let first = listed
+        .and_then(|listed| listed.get(0))
+        .and_then(Value::as_str);
+    let redirects = match clients::kept_redirects(listed, clients::redirect_ok) {
+        Ok(redirects) => redirects,
+        // RFC 7591 (section 3.2.2) says 400. A desktop program that finds no way to register a
+        // return to this computer goes on with its client document only after a 401 or a 403
+        // (OpenBot). The registration is refused all the same.
+        Err(_) if clients::only_this_computer(listed) => {
+            return refuse(
+                StatusCode::FORBIDDEN,
+                "invalid_redirect_uri",
+                "every address returns to this computer",
+                first,
+            );
+        }
+        Err(why) => {
+            return refuse(StatusCode::BAD_REQUEST, "invalid_redirect_uri", why, first);
+        }
     };
     match document.get("token_endpoint_auth_method") {
         None => {}
         Some(Value::String(method)) if method == "none" => {}
-        Some(_) => return invalid("invalid_client_metadata"),
+        Some(_) => return invalid("the authentication method is not `none`"),
     }
     let name = match document.get("client_name") {
         None => None,
         Some(Value::String(name)) if (1..=NAME_MAX).contains(&name.chars().count()) => {
             Some(name.as_str())
         }
-        Some(_) => return invalid("invalid_client_metadata"),
+        Some(_) => return invalid("the name is not valid"),
     };
     let Some(client_id) = clients::dcr_mint(&hub.vault().oauth_client_key(), name, &redirects)
     else {
-        return invalid("invalid_client_metadata");
+        return invalid("the data is too long");
     };
     let mut answer = Map::new();
     answer.insert("client_id".to_owned(), json!(client_id));
@@ -249,22 +324,6 @@ pub(crate) async fn register(
     );
     answer.insert("response_types".to_owned(), json!(["code"]));
     json_text(StatusCode::CREATED, Value::Object(answer).to_string())
-}
-
-/// `redirect_uris` of a registration: one to ten strings that pass the rules.
-fn redirects_of_document(document: &Map<String, Value>) -> Option<Vec<String>> {
-    let listed = document.get("redirect_uris")?.as_array()?;
-    if listed.is_empty() || listed.len() > REDIRECTS_MAX {
-        return None;
-    }
-    listed
-        .iter()
-        .map(|item| {
-            item.as_str()
-                .filter(|uri| clients::redirect_ok(uri))
-                .map(str::to_owned)
-        })
-        .collect()
 }
 
 // ------------------------------------------------------------------------------- authorize
@@ -349,33 +408,52 @@ pub(crate) async fn authorize(
         return error(StatusCode::SERVICE_UNAVAILABLE, "temporarily_unavailable");
     };
     let now = instant(hub);
-    if let Err(wait) = state.ceilings().authorize(address(hub, parts, peer), now) {
+    let from = address(hub, parts, peer);
+    let refusals = Refusals {
+        state,
+        from,
+        now,
+        step: "authorize",
+    };
+    if let Err(wait) = state.ceilings().authorize(from, now) {
+        refusals.say(WHY_TOO_MANY, None, None);
         return with_retry(page(StatusCode::TOO_MANY_REQUESTS, PAGE_TOO_MANY), wait);
     }
-    let not_valid = || page(StatusCode::BAD_REQUEST, PAGE_NOT_VALID);
     let Some(pairs) = query_pairs(parts.uri.query().unwrap_or_default()) else {
-        return not_valid();
+        refusals.say("the query cannot be read", None, None);
+        return page(StatusCode::BAD_REQUEST, PAGE_NOT_VALID);
     };
+    // For the log only: a parameter that did not come, or came twice, is not given.
+    let (asked_client, asked_return) = (
+        once(&pairs, "client_id").unwrap_or_default(),
+        once(&pairs, "redirect_uri").unwrap_or_default(),
+    );
+    let refuse = |why: &'static str, sentence: &'static str| {
+        refusals.say(why, asked_client, asked_return);
+        page(StatusCode::BAD_REQUEST, sentence)
+    };
+    let not_valid = |why: &'static str| refuse(why, PAGE_NOT_VALID);
     // 1. The client.
     let Ok(Some(client_id)) = once(&pairs, "client_id") else {
-        return not_valid();
+        return not_valid("client_id");
     };
     if client_id.len() > CLIENT_ID_MAX {
-        return not_valid();
+        return not_valid("client_id");
     }
-    let Some(listed) = clients::redirects_of(hub, client_id, now).await else {
-        return page(StatusCode::BAD_REQUEST, PAGE_UNKNOWN_APPLICATION);
+    let listed = match clients::redirects_of(hub, client_id, now).await {
+        Ok(listed) => listed,
+        Err(why) => return refuse(why, PAGE_UNKNOWN_APPLICATION),
     };
     // 2. The redirect, exactly as the client listed it; for OpenBot only, its return to this
     // computer on any port.
     let Ok(Some(redirect_uri)) = once(&pairs, "redirect_uri") else {
-        return not_valid();
+        return not_valid("redirect_uri");
     };
     if !listed
         .iter()
         .any(|uri| clients::redirect_matches(client_id, uri, redirect_uri))
     {
-        return not_valid();
+        return not_valid("the return address is not one of the client");
     }
     // 3 to 7.
     let (Ok(response_type), Ok(method), Ok(challenge), Ok(request_state), Ok(resource)) = (
@@ -385,16 +463,19 @@ pub(crate) async fn authorize(
         once(&pairs, "state"),
         once(&pairs, "resource"),
     ) else {
-        return not_valid();
+        return not_valid("a parameter came twice");
     };
-    if response_type != Some("code") || method != Some("S256") {
-        return not_valid();
+    if response_type != Some("code") {
+        return not_valid("response_type");
+    }
+    if method != Some("S256") {
+        return not_valid("code_challenge_method");
     }
     let Some(challenge) = challenge.filter(|text| challenge_ok(text)) else {
-        return not_valid();
+        return not_valid("code_challenge");
     };
     if request_state.is_some_and(|text| !state_ok(text)) {
-        return not_valid();
+        return not_valid("state");
     }
     if let Some(resource) = resource {
         let origin = state.public().origin();
@@ -406,7 +487,7 @@ pub(crate) async fn authorize(
         .iter()
         .any(|own| own == resource)
         {
-            return not_valid();
+            return not_valid("resource");
         }
     }
     // 8. `scope` is ignored: the scope granted is always `arauto`.
@@ -420,6 +501,7 @@ pub(crate) async fn authorize(
         now,
     );
     let Ok(handle) = asked else {
+        refusals.say("too many sign-ins are waiting", asked_client, asked_return);
         return with_retry(
             page(StatusCode::TOO_MANY_REQUESTS, PAGE_TOO_MANY),
             RetryAfterS(60),
@@ -454,7 +536,15 @@ pub(crate) async fn token(
         return error(StatusCode::NOT_FOUND, "not_found");
     };
     let now = instant(hub);
-    if let Err(wait) = state.ceilings().token(address(hub, parts, peer), now) {
+    let from = address(hub, parts, peer);
+    let refusals = Refusals {
+        state,
+        from,
+        now,
+        step: "token",
+    };
+    if let Err(wait) = state.ceilings().token(from, now) {
+        refusals.say(WHY_TOO_MANY, None, None);
         return with_retry(
             token_answer(
                 StatusCode::TOO_MANY_REQUESTS,
@@ -465,7 +555,18 @@ pub(crate) async fn token(
     }
     let form = match form_up_to(&parts.headers, body, TOKEN_BODY_MAX).await {
         Ok(form) => form,
-        Err(problem) => return form_failed(problem),
+        Err(problem) => {
+            refusals.say("invalid_request", None, None);
+            return form_failed(problem);
+        }
+    };
+    let refuse = |code: &'static str| {
+        refusals.say(
+            code,
+            form.field("client_id").as_deref().map(String::as_str),
+            form.field("redirect_uri").as_deref().map(String::as_str),
+        );
+        token_error(code)
     };
     let field = |name: &str| form.field(name);
     let grant_type = field("grant_type");
@@ -477,15 +578,15 @@ pub(crate) async fn token(
                 field("code_verifier"),
                 field("client_id"),
             ) else {
-                return token_error("invalid_request");
+                return refuse("invalid_request");
             };
             if !verifier_ok(&verifier) {
-                return token_error("invalid_grant");
+                return refuse("invalid_grant");
             }
             let digest = store::digest_of(&code);
             let organization = match db::organization_of_oauth_code(hub.pool(), &digest).await {
                 Ok(Some(organization)) => organization,
-                Ok(None) => return token_error("invalid_grant"),
+                Ok(None) => return refuse("invalid_grant"),
                 Err(problem) => return database_failed(&problem),
             };
             match store::redeem_code(
@@ -503,20 +604,20 @@ pub(crate) async fn token(
                 Ok(Redeemed::Tokens(issued)) => {
                     issued_answer(issued.access.expose(), issued.refresh.expose())
                 }
-                Ok(Redeemed::Refused) => token_error("invalid_grant"),
+                Ok(Redeemed::Refused) => refuse("invalid_grant"),
                 Err(problem) => failed(&problem),
             }
         }
         Some("refresh_token") => {
             let Some(refresh_token) = field("refresh_token") else {
-                return token_error("invalid_request");
+                return refuse("invalid_request");
             };
             let client_id = field("client_id");
             let digest = store::digest_of(&refresh_token);
             let organization = match db::organization_of_oauth_credential(hub.pool(), &digest).await
             {
                 Ok(Some(organization)) => organization,
-                Ok(None) => return token_error("invalid_grant"),
+                Ok(None) => return refuse("invalid_grant"),
                 Err(problem) => return database_failed(&problem),
             };
             match store::refresh(
@@ -532,11 +633,11 @@ pub(crate) async fn token(
                 Ok(Refreshed::Tokens(issued)) => {
                     issued_answer(issued.access.expose(), issued.refresh.expose())
                 }
-                Ok(Refreshed::Refused) => token_error("invalid_grant"),
+                Ok(Refreshed::Refused) => refuse("invalid_grant"),
                 Err(problem) => failed(&problem),
             }
         }
-        _ => token_error("unsupported_grant_type"),
+        _ => refuse("unsupported_grant_type"),
     }
 }
 

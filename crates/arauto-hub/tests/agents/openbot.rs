@@ -28,7 +28,9 @@ use arauto_protocol::instruction::AgentKind;
 use arauto_protocol::message::DeclaredText;
 use arauto_protocol::names::HermesName;
 use arauto_testkit::hub::fixture;
-use arauto_testkit::platform::{ReceiverMode, WebhookReceiver, cimd_document, json_of, pkce};
+use arauto_testkit::platform::{
+    ReceiverMode, WebhookReceiver, cimd_document, json_of, live_documents, pkce,
+};
 use data_encoding::BASE64;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -40,7 +42,7 @@ const ROUTINE: &str = "https://signal.openbot.run/v1/webhooks/wh_TEST";
 /// The one client of OpenBot.
 const OPENBOT: &str = "https://openbot.run/oauth/mcp-client.json";
 /// The return of OpenBot to this computer.
-const LOOPBACK: &str = "http://127.0.0.1:28417/callback";
+const LOOPBACK: &str = "http://127.0.0.1:28417/mcp-auth";
 const DAY_MS: i64 = 86_400_000;
 /// The fixed message of a refused list.
 const REFUSED_START: &str = "The list was refused and nothing was kept.";
@@ -870,11 +872,11 @@ async fn a_chosen_agent_left_out_gives_the_notes_back_to_the_sender() {
 
 // ---------------------------------------------------------------- the return to this computer
 
-/// Puts the document of the client of OpenBot behind its address.
+/// Puts the document of the client of OpenBot, as it publishes it, behind its address.
 fn serve_openbot(world: &World) {
-    world
-        .network
-        .serve_json(OPENBOT, 200, &cimd_document(OPENBOT, LOOPBACK));
+    let (id, document) = live_documents::parsed(live_documents::OPENBOT);
+    assert_eq!(id, OPENBOT);
+    world.network.serve_json(OPENBOT, 200, &document);
 }
 
 fn query<'a>(redirect: &'a str, challenge: &'a str) -> Vec<(&'a str, &'a str)> {
@@ -902,22 +904,22 @@ async fn openbot_signs_in_with_a_return_to_this_computer_on_any_port() {
     assert!(
         world
             .platform
-            .authorize(OPENBOT, "http://127.0.0.1:51234/callback", &challenge, None)
+            .authorize(OPENBOT, "http://127.0.0.1:51234/mcp-auth", &challenge, None)
             .await
             .is_ok()
     );
     for bad in [
-        "http://localhost:28417/callback",
-        "http://[::1]:28417/callback",
-        "http://127.0.0.2:28417/callback",
-        "openbot://callback",
-        "http://127.0.0.1:0/callback",
-        "http://127.0.0.1:65536/callback",
-        "http://127.0.0.1/callback",
-        "http://user@127.0.0.1:28417/callback",
+        "http://localhost:28417/mcp-auth",
+        "http://[::1]:28417/mcp-auth",
+        "http://127.0.0.2:28417/mcp-auth",
+        "openbot://mcp-auth",
+        "http://127.0.0.1:0/mcp-auth",
+        "http://127.0.0.1:65536/mcp-auth",
+        "http://127.0.0.1/mcp-auth",
+        "http://user@127.0.0.1:28417/mcp-auth",
         "http://127.0.0.1:28417/other",
-        "http://127.0.0.1:28417/callback#x",
-        "https://127.0.0.1:28417/callback",
+        "http://127.0.0.1:28417/mcp-auth#x",
+        "https://127.0.0.1:28417/mcp-auth",
     ] {
         let answer = world.platform.authorize_with(&query(bad, &challenge)).await;
         assert_eq!(answer.status, 400, "{bad}");
@@ -960,6 +962,31 @@ async fn openbot_signs_in_with_a_return_to_this_computer_on_any_port() {
     assert_eq!(kind, "openbot");
 }
 
+// Break: answer the loopback registration with 400, or refuse the document.
+#[tokio::test]
+async fn openbot_registers_first_is_sent_away_and_signs_in_with_its_document() {
+    let world = World::new().await;
+    serve_openbot(&world);
+    world.line(Kind::Openbot).await;
+    for redirect in [LOOPBACK, "http://localhost:28417/mcp-auth"] {
+        let answer = world.platform.register(&[redirect], Some("OpenBot")).await;
+        assert_eq!(answer.status, 403, "{redirect}: {}", answer.text());
+        assert!(json_of(&answer).get("client_id").is_none());
+    }
+    let (_, challenge) = pkce();
+    let handle = world
+        .platform
+        .authorize(OPENBOT, LOOPBACK, &challenge, Some("st"))
+        .await
+        .unwrap();
+    let page = world
+        .panel_get(&format!("/oauth/approve?request={handle}"))
+        .await;
+    let text = page.text();
+    assert!(text.contains("OpenBot"), "{text}");
+    assert!(text.contains("(this computer)"), "{text}");
+}
+
 // Break: make `redirect_allowed` or `redirect_matches` take a return to this computer from any
 // client.
 #[tokio::test]
@@ -967,7 +994,7 @@ async fn another_client_may_not_return_to_this_computer() {
     let world = World::new().await;
     // By registration.
     let answer = world.platform.register(&[LOOPBACK], Some("Other")).await;
-    assert_eq!(answer.status, 400, "{}", answer.text());
+    assert_eq!(answer.status, 403, "{}", answer.text());
     // By a document of its own.
     let other = "https://other.platform.example/c.json";
     world

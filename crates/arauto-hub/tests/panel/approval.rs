@@ -279,6 +279,52 @@ async fn the_candidates_are_the_lines_the_platform_can_sign_in() {
     }
 }
 
+// Break: let `platform_of` look at the host, or drop the hint, or show it for both addresses.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_addresses_of_cursor_are_grok_and_the_shared_one_says_so() {
+    let scene = Scene::new().await;
+    let dot = scene.line("dot", true).await;
+    let grok = scene.line("grok", true).await;
+    let duet = scene.line("duet", true).await;
+    let shown =
+        |page: &str, name: &str| page.contains(&format!("name=\"hermes\" value=\"{name}\""));
+    let hint = "Another Cursor agent, not only Grok Bot, may use this address.";
+    let bot = "https://www.cursor.com/bot/mcp/oauth/callback";
+    let agents = "https://www.cursor.com/agents/mcp/oauth/callback";
+    for address in [bot, agents] {
+        let answer = scene.page(&scene.ask(address, None).await).await;
+        let page = answer.text();
+        assert!(page.contains("Grok (Cursor)"), "{page}");
+        assert!(page.contains("www.cursor.com"), "{page}");
+        assert!(shown(&page, &grok), "{page}");
+        assert!(!shown(&page, &dot) && !shown(&page, &duet), "{page}");
+        assert!(
+            policy(&answer).contains("form-action 'self' https://www.cursor.com;"),
+            "{}",
+            policy(&answer)
+        );
+        assert_eq!(page.contains(hint), address == agents, "{page}");
+    }
+    let handle = scene.ask("https://www.cursor.com/other", None).await;
+    let page = scene.page(&handle).await.text();
+    assert!(page.contains("Unknown platform"), "{page}");
+    assert!(!page.contains(hint), "{page}");
+    for one in [&dot, &grok, &duet] {
+        assert!(shown(&page, one), "{one}: {page}");
+    }
+    let refused = scene
+        .decide(&scene.ask(bot, None).await, "refuse", None)
+        .await;
+    assert_eq!(refused.status, 303, "{}", refused.text());
+    let audit = rows(&scene.fixture, "audit").await;
+    assert!(
+        audit
+            .iter()
+            .any(|row| row.contains("oauth.refused") && row.contains("\"platform\": \"grok\"")),
+        "{audit:?}"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn with_no_line_waiting_the_page_says_what_to_do_first() {
     let scene = Scene::new().await;

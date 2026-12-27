@@ -4,6 +4,7 @@
 //! A client is known in one of two ways and no other. Its identifier is an `https://` address
 //! whose document lists its redirect addresses, or it starts with `arauto_dc_` and carries its
 //! own data signed with a key of the hub, so that the hub stores nothing for it.
+//! An address of a list that is not accepted is dropped, and a list with none left makes no client.
 //!
 //! Every redirect address is `https://`, with one exception: the document of OpenBot, a desktop
 //! program known only by [`OPENBOT_CLIENT_ID`], may list `http://127.0.0.1:<port>/<path>`, and
@@ -19,14 +20,15 @@ use serde_json::Value;
 use sha2::Sha256;
 use subtle::ConstantTimeEq;
 
-use super::Platform;
+use super::{AgentsState, Platform};
 use crate::channel::Hub;
+use crate::fetch::Refused;
 use crate::fetch::outbound::{OutMethod, Outgoing};
 
 /// The longest redirect address or client identifier address, in bytes.
 const URI_MAX: usize = 2_048;
 /// How many redirect addresses a client may list.
-pub(crate) const REDIRECTS_MAX: usize = 10;
+const REDIRECTS_MAX: usize = 10;
 /// How long a document of a client is kept.
 const CACHE_LIFE_MS: i64 = 86_400_000;
 /// How many documents are kept.
@@ -48,6 +50,12 @@ pub(crate) const NAME_MAX: usize = 200;
 pub(crate) const OPENBOT_CLIENT_ID: &str = "https://openbot.run/oauth/mcp-client.json";
 /// The only start of a return to this computer: `http`, and the host `127.0.0.1` with a port.
 const LOOPBACK_PREFIX: &str = "http://127.0.0.1:";
+/// The two addresses of Cursor that Grok Bot may return to, whole: another address of that host is
+/// not known. The one of `/agents/` also serves other agents of Cursor, and the approval page says so.
+const CURSOR_BOT_RETURN: &str = "https://www.cursor.com/bot/mcp/oauth/callback";
+pub(crate) const CURSOR_AGENTS_RETURN: &str = "https://www.cursor.com/agents/mcp/oauth/callback";
+/// The longest host the log writes: a name of the DNS is shorter.
+const LOG_HOST_MAX: usize = 253;
 
 /// The host (lowercase, without the port) and the origin of an `https://` address, when it
 /// is one the hub accepts: absolute, `https`, a host, no user, no fragment, at most 2048 bytes,
@@ -177,6 +185,84 @@ pub(crate) fn redirect_parts(client_id: &str, uri: &str) -> Option<(String, Stri
     Some(("127.0.0.1".to_owned(), format!("{LOOPBACK_PREFIX}{port}")))
 }
 
+/// The redirect addresses of a list that `allowed` accepts, in their order; the others are
+/// dropped, and a dropped address opens nothing: a sign-in is compared only with what is kept.
+/// The list itself is checked before anything is dropped: one to ten items, each a text. `Err`
+/// with a fixed reason for the log when the list is not one, or when nothing is left.
+pub(crate) fn kept_redirects(
+    listed: Option<&Value>,
+    allowed: impl Fn(&str) -> bool,
+) -> Result<Vec<String>, &'static str> {
+    const NOT_A_LIST: &str = "the list of addresses is missing, empty, too long or not of texts";
+    let listed = listed
+        .and_then(Value::as_array)
+        .filter(|listed| (1..=REDIRECTS_MAX).contains(&listed.len()))
+        .ok_or(NOT_A_LIST)?;
+    let mut kept = Vec::with_capacity(listed.len());
+    for item in listed {
+        let uri = item.as_str().ok_or(NOT_A_LIST)?;
+        if allowed(uri) {
+            kept.push(uri.to_owned());
+        }
+    }
+    if kept.is_empty() {
+        return Err("no address of the list is one the hub accepts");
+    }
+    Ok(kept)
+}
+
+/// The host of a return to this computer, when `uri` is a well-formed one: `http://`, the host
+/// `127.0.0.1`, `localhost` or `[::1]`, perhaps a port of 1 to 65535, and then nothing, a path or
+/// a query; no user, no fragment, at most 2048 bytes, only visible ASCII. It accepts nothing: it
+/// only tells what was refused. What a client may use is [`redirect_allowed`].
+fn loopback_host(uri: &str) -> Option<&'static str> {
+    if uri.len() > URI_MAX
+        || !uri.bytes().all(|byte| byte.is_ascii_graphic())
+        || uri.contains(['#', '\\', '@'])
+    {
+        return None;
+    }
+    let rest = uri.strip_prefix("http://")?;
+    let authority = rest.split(['/', '?']).next().unwrap_or_default();
+    ["127.0.0.1", "localhost", "[::1]"]
+        .into_iter()
+        .find(|host| {
+            authority.strip_prefix(*host).is_some_and(|after| {
+                after.is_empty()
+                    || after.strip_prefix(':').is_some_and(|port| {
+                        port.bytes().all(|byte| byte.is_ascii_digit())
+                            && matches!(port.parse::<u16>(), Ok(1..))
+                    })
+            })
+        })
+}
+
+/// Whether a list of redirect addresses is one to ten texts and each returns to this computer.
+pub(crate) fn only_this_computer(listed: Option<&Value>) -> bool {
+    listed.and_then(Value::as_array).is_some_and(|listed| {
+        (1..=REDIRECTS_MAX).contains(&listed.len())
+            && listed
+                .iter()
+                .all(|item| item.as_str().and_then(loopback_host).is_some())
+    })
+}
+
+/// What the log says of a client identifier or a redirect address: its host and nothing more, or
+/// one of three fixed words. The host has only letters, digits and `-._:`, so it cannot end the
+/// line nor write another; the fixed words have a space, which no host has.
+pub(crate) fn host_for_log(text: Option<&str>) -> String {
+    let Some(text) = text else {
+        return "not given".to_owned();
+    };
+    if text.starts_with(DCR_PREFIX) {
+        return "a registered identifier".to_owned();
+    }
+    if let Some(host) = host_of(text).filter(|host| host.len() <= LOG_HOST_MAX) {
+        return host;
+    }
+    loopback_host(text).unwrap_or("another form").to_owned()
+}
+
 /// The platform of a sign-in: OpenBot for its exact client identifier, otherwise the platform
 /// of the redirect address ([`platform_of`]).
 pub(crate) fn platform_of_client(client_id: &str, uri: &str) -> Platform {
@@ -190,6 +276,9 @@ pub(crate) fn platform_of_client(client_id: &str, uri: &str) -> Platform {
 /// The platform of a client, from the host of its redirect address. Anything else is
 /// [`Platform::Unknown`]: the admin decides.
 pub(crate) fn platform_of(uri: &str) -> Platform {
+    if [CURSOR_BOT_RETURN, CURSOR_AGENTS_RETURN].contains(&uri) {
+        return Platform::GrokCursor;
+    }
     match host_of(uri).as_deref() {
         Some("claude.ai") => Platform::Claude,
         Some("chatgpt.com" | "chat.openai.com") => Platform::Chatgpt,
@@ -240,36 +329,41 @@ impl ClientCache {
     }
 }
 
-/// The redirect addresses a document lists, when it is a good document of `client_id`: status
-/// 200, a JSON object whose `client_id` is the address itself, one to ten redirect addresses
-/// that `client_id` may list ([`redirect_allowed`]), and no authentication method but `none`.
-pub(crate) fn document_redirects(client_id: &str, status: u16, body: &[u8]) -> Option<Vec<String>> {
+/// The redirect addresses a document keeps, when it is a good document of `client_id`: status
+/// 200, a JSON object whose `client_id` is the address itself, one to ten redirect addresses of
+/// which at least one `client_id` may list ([`redirect_allowed`]; the others are dropped), and
+/// `none` among its authentication methods. `Err` with a fixed reason for the log.
+pub(crate) fn document_redirects(
+    client_id: &str,
+    status: u16,
+    body: &[u8],
+) -> Result<Vec<String>, &'static str> {
     if status != 200 {
-        return None;
+        return Err("the client document did not answer 200");
     }
-    let document: Value = serde_json::from_slice(body).ok()?;
-    let object = document.as_object()?;
-    if object.get("client_id")?.as_str()? != client_id {
-        return None;
+    let Ok(Value::Object(document)) = serde_json::from_slice::<Value>(body) else {
+        return Err("the client document is not a JSON object");
+    };
+    if document.get("client_id").and_then(Value::as_str) != Some(client_id) {
+        return Err("the client document names another client");
     }
-    let listed = object.get("redirect_uris")?.as_array()?;
-    if listed.is_empty() || listed.len() > REDIRECTS_MAX {
-        return None;
+    let redirects = kept_redirects(document.get("redirect_uris"), |uri| {
+        redirect_allowed(client_id, uri)
+    })?;
+    // The list, when there is one, is what the client can do; the single value is then only the
+    // one it prefers. This hub speaks only `none` (a public client with PKCE).
+    let public = match document.get("token_endpoint_auth_methods_supported") {
+        Some(methods) => methods
+            .as_array()
+            .is_some_and(|methods| methods.iter().any(|method| method == "none")),
+        None => document
+            .get("token_endpoint_auth_method")
+            .is_none_or(|method| method == "none"),
+    };
+    if !public {
+        return Err("the client document has no authentication method `none`");
     }
-    let mut redirects = Vec::with_capacity(listed.len());
-    for item in listed {
-        let uri = item.as_str()?;
-        if !redirect_allowed(client_id, uri) {
-            return None;
-        }
-        redirects.push(uri.to_owned());
-    }
-    match object.get("token_endpoint_auth_method") {
-        None => {}
-        Some(Value::String(method)) if method == "none" => {}
-        Some(_) => return None,
-    }
-    Some(redirects)
+    Ok(redirects)
 }
 
 /// The data a stateless client identifier carries. The fields are in this order and the
@@ -326,20 +420,39 @@ pub(crate) fn dcr_open(key: &[u8; 32], client_id: &str) -> Option<Vec<String>> {
     Some(payload.r)
 }
 
-/// The redirect addresses a client lists, or `None` when the client is not known: a
-/// stateless identifier with a good MAC, or an `https://` address whose document is good.
+/// Reads the document just fetched for `client_id` and keeps in the cache what the hub accepts
+/// of it, never the list as the document has it.
+fn keep_document(
+    state: &AgentsState,
+    client_id: &str,
+    status: u16,
+    body: &[u8],
+    now: i64,
+) -> Result<Vec<String>, &'static str> {
+    let redirects = document_redirects(client_id, status, body)?;
+    state.keep_client(client_id, redirects.clone(), now);
+    Ok(redirects)
+}
+
+/// The redirect addresses a client keeps, or a fixed reason for the log when the client is not
+/// known: a stateless identifier with a good MAC, or an `https://` address whose document is good.
 /// A document is fetched through the outbound of the hub and kept for a day; only a good one is
 /// kept.
-pub(crate) async fn redirects_of(hub: &Hub, client_id: &str, now: i64) -> Option<Vec<String>> {
+pub(crate) async fn redirects_of(
+    hub: &Hub,
+    client_id: &str,
+    now: i64,
+) -> Result<Vec<String>, &'static str> {
     if client_id.starts_with(DCR_PREFIX) {
-        return dcr_open(&hub.vault().oauth_client_key(), client_id);
+        return dcr_open(&hub.vault().oauth_client_key(), client_id)
+            .ok_or("a registered identifier this hub did not make");
     }
     if !client_id.starts_with("https://") || !redirect_ok(client_id) {
-        return None;
+        return Err("the client is not an https address");
     }
-    let state = hub.agents()?;
+    let state = hub.agents().ok_or("no agents port")?;
     if let Some(redirects) = state.cached_client(client_id, now) {
-        return Some(redirects);
+        return Ok(redirects);
     }
     let answered = hub
         .outbound()
@@ -352,10 +465,8 @@ pub(crate) async fn redirects_of(hub: &Hub, client_id: &str, now: i64) -> Option
             deadline: DOCUMENT_DEADLINE,
         })
         .await
-        .ok()?;
-    let redirects = document_redirects(client_id, answered.status, &answered.body)?;
-    state.keep_client(client_id, redirects.clone(), now);
-    Some(redirects)
+        .map_err(Refused::as_str)?;
+    keep_document(state, client_id, answered.status, &answered.body, now)
 }
 
 #[cfg(test)]
@@ -548,13 +659,10 @@ mod tests {
                 200,
                 document(OPENBOT_CLIENT_ID).as_bytes()
             ),
-            Some(vec![OPENBOT_REDIRECT.to_owned()])
+            Ok(vec![OPENBOT_REDIRECT.to_owned()])
         );
         let other = "https://platform.example/client.json";
-        assert_eq!(
-            document_redirects(other, 200, document(other).as_bytes()),
-            None
-        );
+        assert!(document_redirects(other, 200, document(other).as_bytes()).is_err());
     }
 
     #[test]
@@ -574,7 +682,15 @@ mod tests {
         assert_eq!(of("https://x.ai/x"), Platform::Grok);
         assert_eq!(of("https://api.x.ai/x"), Platform::Grok);
         assert_eq!(of("https://claude.ai:8443/x"), Platform::Claude);
+        assert_eq!(of(CURSOR_BOT_RETURN), Platform::GrokCursor);
+        assert_eq!(of(CURSOR_AGENTS_RETURN), Platform::GrokCursor);
         for other in [
+            "https://www.cursor.com/other",
+            "https://cursor.com/bot/mcp/oauth/callback",
+            "https://WWW.cursor.com/bot/mcp/oauth/callback",
+            "https://www.cursor.com/bot/mcp/oauth/callback?x=1",
+            "https://www.cursor.com/bot/mcp/oauth/callback/",
+            "https://www.cursor.com.evil.example/bot/mcp/oauth/callback",
             "https://notclaude.ai/x",
             "https://claude.ai.evil.example/x",
             "https://evilx.ai/x",
@@ -619,13 +735,13 @@ mod tests {
         let good = document(&serde_json::json!({}));
         assert_eq!(
             document_redirects(ID, 200, &good),
-            Some(vec!["https://platform.example/cb".to_owned()])
+            Ok(vec!["https://platform.example/cb".to_owned()])
         );
-        assert!(document_redirects(ID, 404, &good).is_none());
-        assert!(document_redirects(ID, 302, &good).is_none());
-        assert!(document_redirects("https://other.example/c.json", 200, &good).is_none());
-        assert!(document_redirects(ID, 200, b"[]").is_none());
-        assert!(document_redirects(ID, 200, b"not json").is_none());
+        assert!(document_redirects(ID, 404, &good).is_err());
+        assert!(document_redirects(ID, 302, &good).is_err());
+        assert!(document_redirects("https://other.example/c.json", 200, &good).is_err());
+        assert!(document_redirects(ID, 200, b"[]").is_err());
+        assert!(document_redirects(ID, 200, b"not json").is_err());
         for bad in [
             serde_json::json!({"redirect_uris": []}),
             serde_json::json!({"redirect_uris": "https://platform.example/cb"}),
@@ -637,7 +753,7 @@ mod tests {
             serde_json::json!({"client_id": 7}),
         ] {
             assert!(
-                document_redirects(ID, 200, &document(&bad)).is_none(),
+                document_redirects(ID, 200, &document(&bad)).is_err(),
                 "{bad}"
             );
         }
@@ -647,7 +763,7 @@ mod tests {
                 200,
                 &document(&serde_json::json!({"token_endpoint_auth_method": "none"}))
             )
-            .is_some()
+            .is_ok()
         );
         let eleven: Vec<String> = (0..11).map(|n| format!("https://p.example/{n}")).collect();
         assert!(
@@ -656,7 +772,7 @@ mod tests {
                 200,
                 &document(&serde_json::json!({"redirect_uris": eleven}))
             )
-            .is_none()
+            .is_err()
         );
         let ten: Vec<String> = (0..10).map(|n| format!("https://p.example/{n}")).collect();
         assert!(
@@ -665,8 +781,161 @@ mod tests {
                 200,
                 &document(&serde_json::json!({"redirect_uris": ten}))
             )
-            .is_some()
+            .is_ok()
         );
+    }
+
+    // Break: undo A1 (read only the single method) or A2 (refuse a list with one bad address), or
+    // let a client other than OpenBot keep a return to this computer.
+    #[test]
+    fn the_live_documents_give_the_addresses_the_hub_accepts() {
+        use arauto_testkit::platform::live_documents as live;
+        let kept = |text: &str| {
+            let (id, _) = live::parsed(text);
+            document_redirects(&id, 200, text.as_bytes())
+        };
+        assert_eq!(kept(live::CHATGPT).map(|list| list.len()), Ok(1));
+        assert_eq!(kept(live::CLAUDE).map(|list| list.len()), Ok(1));
+        assert_eq!(
+            kept(live::CURSOR),
+            Ok(vec![
+                CURSOR_AGENTS_RETURN.to_owned(),
+                CURSOR_BOT_RETURN.to_owned(),
+                "https://grok.com/connectors-oauth-exchange-code/".to_owned(),
+            ])
+        );
+        assert_eq!(kept(live::OPENBOT).map(|list| list.len()), Ok(3));
+        assert!(kept(live::CLAUDE_CODE).is_err());
+    }
+
+    // Break: keep the whole list of the document in the cache.
+    #[test]
+    fn the_cache_holds_only_the_addresses_the_hub_accepts() {
+        use arauto_testkit::platform::live_documents as live;
+        let public = crate::config::PublicUrl::parse("https://agents.hub.example.com").unwrap();
+        let state = AgentsState::new(public);
+        let (id, document) = live::parsed(live::CURSOR);
+        keep_document(&state, &id, 200, document.to_string().as_bytes(), 0).unwrap();
+        assert_eq!(
+            state.cached_client(&id, 0),
+            Some(vec![
+                CURSOR_AGENTS_RETURN.to_owned(),
+                CURSOR_BOT_RETURN.to_owned(),
+                "https://grok.com/connectors-oauth-exchange-code/".to_owned(),
+            ])
+        );
+    }
+
+    // Break: ignore the list of methods, or read only the single value.
+    #[test]
+    fn the_list_of_methods_rules_over_the_single_one() {
+        let of = |extra: Value| document_redirects(ID, 200, &document(&extra)).is_ok();
+        assert!(of(serde_json::json!({
+            "token_endpoint_auth_methods_supported": ["none", "private_key_jwt"],
+            "token_endpoint_auth_method": "private_key_jwt",
+        })));
+        for refused in [
+            serde_json::json!({"token_endpoint_auth_methods_supported": ["private_key_jwt"],
+                "token_endpoint_auth_method": "none"}),
+            serde_json::json!({"token_endpoint_auth_methods_supported": ["private_key_jwt"]}),
+            serde_json::json!({"token_endpoint_auth_methods_supported": [],
+                "token_endpoint_auth_method": "none"}),
+            serde_json::json!({"token_endpoint_auth_methods_supported": "none"}),
+            serde_json::json!({"token_endpoint_auth_methods_supported": null,
+                "token_endpoint_auth_method": "none"}),
+            serde_json::json!({"token_endpoint_auth_methods_supported": {"none": true}}),
+            serde_json::json!({"token_endpoint_auth_method": "private_key_jwt"}),
+        ] {
+            assert!(!of(refused.clone()), "{refused}");
+        }
+        assert!(of(serde_json::json!({})));
+        assert!(of(
+            serde_json::json!({"token_endpoint_auth_method": "none"})
+        ));
+    }
+
+    // Break: filter before counting the list, or skip the items that are not texts.
+    #[test]
+    fn the_size_and_the_type_of_the_list_are_checked_before_anything_is_dropped() {
+        let of = |list: Value| kept_redirects(Some(&list), redirect_ok);
+        let good = "https://p.example/cb";
+        let bad = |count: usize| {
+            let mut list: Vec<String> = (0..count).map(|n| format!("cursor://a/{n}")).collect();
+            list.insert(0, good.to_owned());
+            serde_json::json!(list)
+        };
+        assert!(of(bad(10)).is_err());
+        assert_eq!(of(bad(9)), Ok(vec![good.to_owned()]));
+        assert!(of(serde_json::json!([good, 7])).is_err());
+        assert!(of(serde_json::json!([])).is_err());
+        assert!(kept_redirects(None, redirect_ok).is_err());
+        let long = format!("https://p.example/{}", "a".repeat(2_049 - 18));
+        assert_eq!(long.len(), 2_049);
+        assert_eq!(
+            of(serde_json::json!([long, good])),
+            Ok(vec![good.to_owned()])
+        );
+    }
+
+    // Break: match the prefix instead of parsing the host and the port.
+    #[test]
+    fn only_returns_to_this_computer_are_told_apart() {
+        let of = |list: &[&str]| only_this_computer(Some(&serde_json::json!(list)));
+        for yes in [
+            "http://127.0.0.1:28417/mcp-auth",
+            "http://127.0.0.1/mcp-auth",
+            "http://localhost:8787/callback",
+            "http://localhost",
+            "http://[::1]:1/x?y=1",
+            "http://[::1]/x",
+        ] {
+            assert!(of(&[yes]), "{yes}");
+        }
+        assert!(of(&["http://localhost:1/a", "http://127.0.0.1:2/a"]));
+        for no in [
+            "http://127.0.0.1:99999/x",
+            "http://127.0.0.1:0/x",
+            "http://u@127.0.0.1:1/x",
+            "http://127.0.0.1:1/x#f",
+            "http://localhost.evil.example/x",
+            "http://127.0.0.2:1/x",
+            "http://127.0.0.1:08080x/a",
+            "http://127.0.0.1:+80/a",
+            "http://127.0.0.1:/a",
+            "https://127.0.0.1:1/x",
+            "openbot://x",
+        ] {
+            assert!(!of(&[no]), "{no}");
+        }
+        assert!(!of(&["http://localhost:1/a", "openbot://x"]));
+        assert!(!of(&[]));
+        assert!(!only_this_computer(None));
+        let eleven: Vec<String> = (0..11).map(|n| format!("http://localhost:1/{n}")).collect();
+        assert!(!only_this_computer(Some(&serde_json::json!(eleven))));
+        assert!(!only_this_computer(Some(&serde_json::json!([
+            "http://localhost:1/a",
+            7
+        ]))));
+    }
+
+    // Break: return the address, or a host that was not checked.
+    #[test]
+    fn the_log_gets_a_host_or_a_fixed_word() {
+        let of = |text: &str| host_for_log(Some(text));
+        assert_eq!(of("https://User.Example:8443/secret?x=1"), "user.example");
+        assert_eq!(of("http://localhost:8787/callback"), "localhost");
+        assert_eq!(of("arauto_dc_x.y"), "a registered identifier");
+        assert_eq!(host_for_log(None), "not given");
+        let long = format!("https://{}/x", "a".repeat(254));
+        for other in [
+            "https://u:p@h.example/",
+            "cursor://a/b",
+            "https://h.example\nWARN x/",
+            &long,
+            "arauto_oa_AAAA",
+        ] {
+            assert_eq!(of(other), "another form", "{other}");
+        }
     }
 
     #[test]
