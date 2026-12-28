@@ -72,8 +72,8 @@ impl Folder {
     }
 }
 
-/// The program with `arguments`, its folder, and no `ARAUTO_HOME` from the environment of the
-/// test.
+/// The program with `arguments`, its folder, no `ARAUTO_HOME` from the environment of the test,
+/// and no Hermes ([`without_hermes`]). A test that wants one uses the fake of the test kit.
 pub fn command(home: &Path, arguments: &[&str]) -> Command {
     let mut command = Command::new(PROGRAM);
     command
@@ -81,12 +81,28 @@ pub fn command(home: &Path, arguments: &[&str]) -> Command {
         .arg("--home")
         .arg(home)
         .env_remove("ARAUTO_HOME")
-        .env_remove("ARAUTO_HERMES_BIN")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    without_hermes(&mut command, &home.with_file_name("no-hermes-here"));
     command
+}
+
+/// Hides from the program that `command` starts every Hermes installed on this machine: a
+/// `leave` or a `join` of a test must never change the real one (`tests/isolation.rs`).
+/// `nowhere` is an absolute path where nothing exists.
+///
+/// - `ARAUTO_HERMES_BIN` names a program that is not there, and a named program is the only one
+///   tried. Nothing else hides the fixed places of Unix (`/opt/hermes`).
+/// - The `PATH` and the folders of the user, where the connector looks when no program is named,
+///   lead nowhere too. The `PATH` is set and not removed: without one, Unix searches its default.
+pub fn without_hermes(command: &mut Command, nowhere: &Path) {
+    assert!(nowhere.is_absolute() && !nowhere.exists(), "{nowhere:?}");
+    command.env("ARAUTO_HERMES_BIN", nowhere.join("hermes"));
+    for name in ["PATH", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"] {
+        command.env(name, nowhere);
+    }
 }
 
 /// Runs a command to its end.

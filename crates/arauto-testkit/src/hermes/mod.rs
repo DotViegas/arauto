@@ -65,13 +65,13 @@ const USER_FOLDER_VARIABLES: &[&str] = &["HOME"];
 #[cfg(windows)]
 const USER_FOLDER_VARIABLES: &[&str] = &["USERPROFILE", "APPDATA", "LOCALAPPDATA"];
 
-/// What a server of tools keeps of the environment of Hermes: the path of the programs, the
-/// temporary folders, and on Windows what any program needs to start.
+/// What a server of tools keeps of the environment of Hermes: the temporary folders, and on
+/// Windows what any program needs to start. The path of the programs is not the one of the
+/// machine ([`FakeHermes::environment`]).
 #[cfg(unix)]
-const KEPT_VARIABLES: &[&str] = &["PATH", "TMPDIR", "LANG", "USER", "LOGNAME"];
+const KEPT_VARIABLES: &[&str] = &["TMPDIR", "LANG", "USER", "LOGNAME"];
 #[cfg(windows)]
 const KEPT_VARIABLES: &[&str] = &[
-    "PATH",
     "PATHEXT",
     "TEMP",
     "TMP",
@@ -391,13 +391,15 @@ impl FakeHermes {
         }
     }
 
-    /// The environment a server of tools started by this Hermes receives.
+    /// The environment a server of tools started by this Hermes receives. Its `PATH` has only the
+    /// folder of this Hermes: a real one installed on the machine is never found through it.
     #[must_use]
     pub fn environment(&self) -> Vec<(OsString, OsString)> {
         let mut environment: Vec<(OsString, OsString)> = KEPT_VARIABLES
             .iter()
             .filter_map(|name| std::env::var_os(name).map(|value| (OsString::from(name), value)))
             .collect();
+        environment.push((OsString::from("PATH"), self.folder().into()));
         for name in USER_FOLDER_VARIABLES {
             environment.push((OsString::from(name), self.user_folder().into_os_string()));
         }
