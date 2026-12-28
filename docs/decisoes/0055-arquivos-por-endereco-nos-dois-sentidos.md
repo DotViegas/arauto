@@ -28,7 +28,7 @@ This builds the sending by address of decision [0024](0024-envio-de-arquivo-por-
 - `whatsapp_send_file` accepts `url` instead of `data`: one of the two, never both. `url` is `https://` only, at most 2,048 characters.
 - **Who downloads is the hub, and only from a public address.** The hub resolves the name with the system's resolver and refuses the address if any resolved IP is not public: loopback, private (10/8, 172.16/12, 192.168/16), link-local, shared (100.64/10), unique local (fc00::/7), multicast, unspecified, `0.0.0.0/8`, broadcast, the documentation ranges, and IPv4 written inside IPv6. It connects to the IP it checked (the name is not resolved again), with the name in TLS and in `Host`, and checks the certificate.
 - **Redirects.** At most 3, each one `https://` and checked again as above.
-- **Limits.** 10 MB, read in a stream and cut there; 20 seconds for the whole download. The media type is the one the server answers, unless `mimetype` is given.
+- **Limits** (changed on 27/12/2026, section 6). 10 MB, read in a stream and cut there; 20 seconds for the whole download. The media type is the one the server answers, unless `mimetype` is given.
 - Then the hub sends the file by content, as today. The send limit of the number (20 a minute) counts it once.
 - **A voice message.** With `kind` "voice", a file that is not `audio/ogg` is converted by the engine into a voice message (`convert` on; today it is off, so an `audio/mpeg` file did not become a voice message). A voice message still takes no caption: WhatsApp has none.
 - A refusal is a new code of the catalog, AR-715: "The file at that address could not be fetched: it is not a public https address, it is too large, or it did not answer in time." No part of the address is ever logged.
@@ -48,6 +48,27 @@ This builds the sending by address of decision [0024](0024-envio-de-arquivo-por-
 
 A tool that takes a file must accept an address and download it itself; a tool that makes a file must answer an address of its own, public, short-lived. Arauto does not see those tools and does not check what they do with the file.
 
+### 5. A video (added on 27/12/2026)
+
+Asked by the maintainer on 27/12/2026; the design and the wording are the assistant's.
+
+- `whatsapp_send_file` takes `kind` "video": the file plays inside the chat, with an optional `caption`. The sources are the same, `data` or `url`.
+- On the engine it is `POST /api/sendVideo`, with `asNote` off (a common video, not the round one). A file that is not `video/mp4` is converted by the engine, as a voice message is.
+- On an official number it goes as Meta's `video`. The hub does not convert it: Meta refuses a type it does not take.
+- The protocol does not change (version 6). A connector before 0.5.3 keeps working and does not list "video"; the hub accepts it from any connector.
+- The description F2 now starts: "Sends an image, a document, a voice message or a video by content".
+
+### 6. The size and the time of a sending (added on 27/12/2026)
+
+On 27/12/2026 the maintainer asked for no size limit of Arauto's own on what it sends, and for a time that follows the size of the file. The numbers are the assistant's.
+
+- **37 MB for a file sent by `url`,** of any kind, instead of 10 MB. It is the most the engine takes: WAHA refuses a request above 50 MB (`express.json` with `limit: '50mb'`, read in the image `2026.10.1` on 27/12/2026), and a file in base64 is a third larger. An open end is not possible: an address that never ends would fill the memory of the hub.
+- **The download gets 20 seconds plus 2 for each MB,** of the declared size or, without one, of what came so far. **The sending to the engine or to Meta gets 15 seconds plus 4 for each MB.** The engine answers only after it uploads the file, and a call cut before that is a doubtful sending, which invites a second one. The largest file takes at most 257 seconds, below the 300 a Hermes waits for a tool.
+- **At most 8 files by address are sent at one time,** in the whole hub; one more gets AR-710. Each one takes several times its size in memory.
+- What does not change: `data` stays at 3 MB, because the bytes pass through the model; a received file stays at 10 MB (`whatsapp_media_link`) and 7 MB (`whatsapp_download_media`); the image of a template header stays at 5 MB. WhatsApp and Meta have limits of their own for each kind, which Arauto does not repeat.
+- The text F2 says 37 MB.
+- The sentence of [docs/04](../04-seguranca-conexao.md) with these limits was approved by the maintainer, word for word, on 27/12/2026.
+
 ## Security
 
 - **Principle 6.** The address is a value of strict format, not free text; the descriptions are fixed in the connector.
@@ -65,7 +86,7 @@ A tool that takes a file must accept an address and download it itself; a tool t
 
 - A leaked address gives the file to anyone for up to 10 minutes.
 - The checks trust the system's resolver and the moment of the check; a server that answers differently on the next connection is not reached, because the hub connects to the IP it checked.
-- A file larger than 10 MB cannot be sent or linked.
+- A file larger than 37 MB cannot be sent, and one larger than 10 MB cannot be linked.
 - What a tool of another system does with the file.
 - Nothing here was tried on a real Hermes or a real engine.
 

@@ -40,6 +40,9 @@ use crate::repo::meta_template::{self, Header, ParameterFormat, Template};
 /// Meta's 24-hour customer service window, in milliseconds.
 const WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
 
+/// The largest image of a template header.
+const HEADER_IMAGE_MAX_BYTES: usize = 5 * 1024 * 1024;
+
 /// What a call needs of the official engine: its key and the ids of the number.
 struct Meta {
     engine: Uuid,
@@ -723,11 +726,13 @@ impl Call<'_> {
             return Err(ErrorCode::Ar711.into());
         }
         // Only after every check of the access: nothing is downloaded for a call refused.
+        let _slot = self.file_slot(send)?;
         let content = self.file_of(send).await?;
         let (kind, archived_kind) = match send.file.kind {
             ArgFileKind::Image => (MediaKind::Image, Kind::Image),
             ArgFileKind::Document => (MediaKind::Document, Kind::Document),
             ArgFileKind::Voice => (MediaKind::Audio, Kind::Audio),
+            ArgFileKind::Video => (MediaKind::Video, Kind::Video),
         };
         let filename = content
             .filename
@@ -1007,23 +1012,23 @@ impl Call<'_> {
         let fetched = self
             .hub
             .fetcher()
-            .fetch(url.expose())
+            .fetch_at_most(url.expose(), HEADER_IMAGE_MAX_BYTES)
             .await
             .map_err(|why| {
                 tracing::info!(
                     why = why.as_str(),
                     "the image of a template header was not fetched"
                 );
-                Refusal::from(self.fetch_refusal_code())
+                Refusal::from(match why {
+                    crate::fetch::Refused::TooLarge => ErrorCode::Ar709,
+                    _ => self.fetch_refusal_code(),
+                })
             })?;
         let mime = match fetched.mimetype.as_deref() {
             Some("image/jpeg") => "image/jpeg",
             Some("image/png") => "image/png",
             _ => return Err(ErrorCode::Ar711.into()),
         };
-        if fetched.data.len() > crate::meta::graph::UPLOAD_MAX_BYTES {
-            return Err(ErrorCode::Ar709.into());
-        }
         let uploaded = cloud::upload(
             &*self.hub.graph(),
             &meta.key,

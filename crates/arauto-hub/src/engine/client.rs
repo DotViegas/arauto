@@ -45,6 +45,8 @@ pub(crate) struct Call {
     /// A body in JSON.
     pub(crate) body: Option<Vec<u8>>,
     pub(crate) expect: Expect,
+    /// The time this call gets beyond the deadline of the client.
+    pub(crate) extra: Duration,
 }
 
 impl Call {
@@ -55,7 +57,14 @@ impl Call {
             query: Vec::new(),
             body: None,
             expect,
+            extra: Duration::ZERO,
         }
+    }
+
+    /// Gives the call `time` more, for one that carries a file.
+    pub(crate) fn extra(mut self, time: Duration) -> Self {
+        self.extra = time;
+        self
     }
 
     pub(crate) fn query(mut self, key: &'static str, value: impl Into<String>) -> Self {
@@ -138,7 +147,8 @@ impl HttpClient {
     /// Sends `call` and returns the status and the body, within the deadlines and the ceiling.
     /// A 5xx is an error here; every other status goes back to the adapter.
     pub(crate) async fn send(&self, call: Call) -> Result<Answer, EngineError> {
-        match tokio::time::timeout(self.deadlines.call, self.exchange(call)).await {
+        let deadline = self.deadlines.call.saturating_add(call.extra);
+        match tokio::time::timeout(deadline, self.exchange(call)).await {
             Ok(answer) => answer,
             // The whole call ran out of time: the request may have left.
             Err(_) => Err(EngineError::Unavailable(Cause::NoAnswer)),

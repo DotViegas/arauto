@@ -77,9 +77,9 @@ const VALUE_MAX_LEN: usize = super::ids::ACCESS_KEY_MAX_LEN;
 /// The longest value of a form: a message, as JSON, with a text of up to 4,096 characters.
 const FORM_VALUE_MAX_LEN: usize = 64 * 1024;
 
-/// The largest file uploaded to Meta in one call: an image of 5 MB, a document of up to 3 MB
-/// given by content.
-pub const UPLOAD_MAX_BYTES: usize = 5 * 1024 * 1024;
+/// The largest file uploaded to Meta in one call: the largest one the hub sends. Meta has its
+/// own limit for each kind and refuses what is above it.
+pub const UPLOAD_MAX_BYTES: usize = arauto_protocol::limits::WHATSAPP_SEND_BY_ADDRESS_MAX_BYTES;
 
 /// A file the hub uploads to Meta (`POST /{phone number id}/media`), sent as a multipart form.
 pub struct Upload {
@@ -711,7 +711,14 @@ impl GraphTransport for HttpsGraph {
             let deadline = if request.media.is_some() {
                 MEDIA_DEADLINE
             } else {
-                DEADLINE
+                // The size of a file adds to the time of its upload, as on the engine.
+                let bytes = request.upload.as_ref().map_or(0, |file| file.bytes.len());
+                DEADLINE.saturating_add(crate::fetch::time_for(
+                    bytes,
+                    Duration::from_millis(
+                        arauto_protocol::limits::WHATSAPP_SEND_PER_MB_MS.unsigned_abs(),
+                    ),
+                ))
             };
             tokio::time::timeout(deadline, self.once(request))
                 .await

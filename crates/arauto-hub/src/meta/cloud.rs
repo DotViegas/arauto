@@ -211,6 +211,8 @@ pub enum MediaKind {
     Document,
     /// An audio: no caption.
     Audio,
+    /// A video, with an optional caption.
+    Video,
 }
 
 impl MediaKind {
@@ -219,6 +221,7 @@ impl MediaKind {
             MediaKind::Image => "image",
             MediaKind::Document => "document",
             MediaKind::Audio => "audio",
+            MediaKind::Video => "video",
         }
     }
 }
@@ -305,7 +308,9 @@ impl Outgoing {
                 reply_to,
             } => {
                 let mut object = media.json();
-                if let (Some(caption), MediaKind::Image | MediaKind::Document) = (caption, kind) {
+                if let (Some(caption), MediaKind::Image | MediaKind::Document | MediaKind::Video) =
+                    (caption, kind)
+                {
                     object["caption"] = json!(caption);
                 }
                 if let (Some(filename), MediaKind::Document) = (filename, kind) {
@@ -317,6 +322,7 @@ impl Outgoing {
                         MediaKind::Image => "image",
                         MediaKind::Document => "document",
                         MediaKind::Audio => "audio",
+                        MediaKind::Video => "video",
                     },
                     object.to_string(),
                 ));

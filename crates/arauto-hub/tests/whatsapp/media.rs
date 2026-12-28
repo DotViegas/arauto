@@ -428,3 +428,27 @@ async fn a_voice_message_that_is_not_ogg_is_converted() {
         assert_eq!(body["convert"], json!(convert), "{mimetype}");
     }
 }
+
+/// A video goes to the engine as a video of the chat, with its caption: one in `video/mp4` as
+/// it is, another one converted (decision 0055, note of 27/12/2026).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_video_goes_as_a_video_with_its_caption() {
+    let (world, mut agent, chat, _) = with_a_file().await;
+    world.grant(&agent.name, "balcao", all(READ_SEND)).await;
+    world.fake.forget_received();
+    for (mimetype, convert) in [("video/mp4", false), ("video/quicktime", true)] {
+        ok(agent
+            .call(
+                "whatsapp_send_file",
+                json!({"to": chat, "kind": "video", "mimetype": mimetype, "caption": "How it works",
+                       "data": data_encoding::BASE64.encode(b"the bytes of a video")}),
+            )
+            .await);
+        let (action, body) = world.fake.sent().last().cloned().unwrap();
+        assert_eq!(action, "sendVideo");
+        assert_eq!(body["convert"], json!(convert), "{mimetype}");
+        assert_eq!(body["asNote"], json!(false));
+        assert_eq!(body["caption"], json!("How it works"));
+        assert_eq!(body["file"]["mimetype"], json!(mimetype));
+    }
+}

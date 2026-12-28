@@ -226,6 +226,8 @@ pub struct Hub {
     media_served: Semaphore,
     /// The HTTPS client of the files `whatsapp_send_file` names by address (decision 0055).
     fetcher: crate::fetch::Fetcher,
+    /// How many files given by address are sent at one time (decision 0055, section 6).
+    files_sent: Semaphore,
     /// How many calls of Meta's webhook are served at one time (decision 0057).
     meta_calls: Semaphore,
     /// How many bodies of Meta's webhook are read at one time, apart from the calls served.
@@ -354,6 +356,10 @@ impl Hub {
 
     pub(crate) fn fetcher(&self) -> &crate::fetch::Fetcher {
         &self.fetcher
+    }
+
+    pub(crate) fn files_sent(&self) -> &Semaphore {
+        &self.files_sent
     }
 
     pub(crate) fn meta_calls(&self) -> &Semaphore {
@@ -893,6 +899,7 @@ pub async fn start<P: Purposes>(
         public_url: config.public_url.clone(),
         media_served: Semaphore::new(crate::media::MEDIA_SERVED_MAX),
         fetcher: crate::fetch::Fetcher::system(),
+        files_sent: Semaphore::new(crate::whatsapp::FILES_SENT_MAX),
         meta_calls: Semaphore::new(crate::meta::webhook::CALLS_MAX),
         meta_reads: Semaphore::new(crate::meta::webhook::READS_MAX),
         webhook_url: config.webhook.as_ref().map(|webhook| webhook.url.clone()),

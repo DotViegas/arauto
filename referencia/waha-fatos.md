@@ -153,6 +153,8 @@ an **[observed]** fact.
 | `GET /api/contacts/check-exists?phone&session` → `{"numberExists", "chatId", "pn"}` | [documentation] The page says that Brazilian numbers from before 2012 do not have the ninth digit and tells to check before writing: the hub tries both forms. |
 | `POST /api/sendText`: `session`, `chatId`, `text`, `reply_to`, `mentions`, `linkPreview` | [documentation] The mention also needs to be in the text (`@number`): that stays with whoever writes. The response (the identifier of the sent message) is not on the page: to check; without an identifier, the hub returns "sent" without it. |
 | `POST /api/sendImage`, `/api/sendFile`, `/api/sendVoice`: `file` (`mimetype`, `filename`, `data` in base64), `caption`; voice with `convert` | [documentation] Only by content in the MVP; the hub never sends `file.url`. |
+| `POST /api/sendVideo`: `file` (as above), `caption`, `convert`, `asNote` | [code] of `2026.10.1`, GOWS, read in the image on 27/12/2026: `asNote` true sends the round video, false a common one; `convert` true passes the file through the converter of the engine. |
+| Largest request: 50 MB | [code] of `2026.10.1`, `main.js`, read in the image on 27/12/2026: `express.json({ limit: '50mb' })`. In base64 it is a file of about 37 MB. |
 | `POST /api/sendSeen`: `session`, `chatId`; without `messageIds`, it marks all the unread ones | [documentation] |
 | `POST /api/startTyping`, `POST /api/stopTyping` | [documentation] The body is not on the page: to check. The hub sends `session` and `chatId`. |
 | `PUT /api/reaction`: `session`, `messageId`, `reaction` | [documentation] "Reaction API uses PUT, not POST"; the table on the same page says POST. The hub uses PUT. |

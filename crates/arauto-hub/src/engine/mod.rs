@@ -213,7 +213,7 @@ pub trait WhatsappEngine: Send + Sync + std::fmt::Debug {
         text: &'a SendText,
     ) -> BoxFuture<'a, Result<Sent, EngineError>>;
 
-    /// Sends a file: up to 3 MB given by content, up to 10 MB downloaded by the hub from an
+    /// Sends a file: up to 3 MB given by content, up to 37 MB downloaded by the hub from an
     /// address (decision 0055).
     fn send_file<'a>(
         &'a self,

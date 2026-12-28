@@ -3,3 +3,4 @@
 # does not: raise the version, then add the line the test prints (docs/11-conector.md).
 0.5.1 7a3b6d4f8f907bcb0ea519260e3f187b5795116932acd92b1c8799c20c80d746
 0.5.2 16d4b575189d7f0c7da72af99439f863d19fd55a0e41aa03fa088d4d1402bc92
+0.5.3 4564f4bb7450c725f9d4e60db1184298bfabe44bd827b639cc4dc79c3d32b984

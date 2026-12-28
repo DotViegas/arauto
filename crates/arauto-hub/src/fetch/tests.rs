@@ -1,6 +1,6 @@
 //! The rules of the download by address (decision 0055), each with a test that fails when the
 //! rule is taken away: the ranges that are not public, `http://`, a name that resolves to a
-//! private IP (refused before any connection), a redirect to a private IP, the 10 MB cut, the
+//! private IP (refused before any connection), a redirect to a private IP, the 37 MB cut, the
 //! time of the whole download, and one download that goes through, with the name in TLS and in
 //! `Host`, by the allowance that only a test build has.
 
@@ -223,7 +223,7 @@ async fn answer<S: AsyncReadExt + AsyncWriteExt + Unpin>(
                 .await?;
         }
         "/declared-too-large" => {
-            let above = WHATSAPP_FILE_BY_ADDRESS_MAX_BYTES + 1;
+            let above = WHATSAPP_SEND_BY_ADDRESS_MAX_BYTES + 1;
             stream
                 .write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {above}\r\n\r\n").as_bytes())
                 .await?;
@@ -247,6 +247,13 @@ async fn answer<S: AsyncReadExt + AsyncWriteExt + Unpin>(
                 .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n")
                 .await?;
             tokio::time::sleep(Duration::from_secs(10)).await;
+            stream.write_all(b"abc").await?;
+        }
+        "/late" => {
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n")
+                .await?;
+            tokio::time::sleep(Duration::from_secs(2)).await;
             stream.write_all(b"abc").await?;
         }
         "/missing" => {
@@ -634,11 +641,11 @@ fn the_forms_of_a_redirect() {
 
 // ---------------------------------------------------------------------------- the limits
 
-/// 10 MB, read in a stream and cut there: a declared size above it is refused before reading,
+/// 37 MB, read in a stream and cut there: a declared size above it is refused before reading,
 /// and an answer without a size is cut while it streams.
 #[tokio::test]
-async fn a_file_above_10_mb_is_cut() {
-    assert_eq!(Limits::DECIDED.max_bytes, 10 * 1024 * 1024);
+async fn a_file_above_37_mb_is_cut() {
+    assert_eq!(Limits::DECIDED.max_bytes, 37 * 1024 * 1024);
     let server = Server::start().await;
     let (fetcher, _) = allowed_client(Limits::DECIDED);
     assert_eq!(
@@ -660,6 +667,53 @@ async fn a_file_above_10_mb_is_cut() {
     assert_eq!(
         small.fetch(&server.url("/file.pdf")).await.unwrap_err(),
         Refused::TooLarge
+    );
+    // One call may ask for less than the limit, never for more.
+    assert_eq!(
+        fetcher
+            .fetch_at_most(&server.url("/file.pdf"), 10)
+            .await
+            .unwrap_err(),
+        Refused::TooLarge
+    );
+    assert_eq!(
+        small
+            .fetch_at_most(&server.url("/file.pdf"), usize::MAX)
+            .await
+            .unwrap_err(),
+        Refused::TooLarge
+    );
+}
+
+/// The size of the file adds to the time of its download: 2 seconds for each MB.
+#[tokio::test]
+async fn a_larger_file_has_more_time_to_come() {
+    assert_eq!(Limits::DECIDED.per_mb, Duration::from_secs(2));
+    let mb = 1024 * 1024;
+    assert_eq!(
+        time_for(37 * mb, Limits::DECIDED.per_mb),
+        Duration::from_secs(74)
+    );
+    assert_eq!(time_for(0, Limits::DECIDED.per_mb), Duration::ZERO);
+    // The same slow answer of 3 bytes: refused without the time of its size, taken with it.
+    let server = Server::start().await;
+    let limits = Limits {
+        deadline: Duration::from_millis(1_000),
+        per_mb: Duration::ZERO,
+        ..Limits::DECIDED
+    };
+    let (short, _) = allowed_client(limits);
+    assert_eq!(
+        short.fetch(&server.url("/late")).await.unwrap_err(),
+        Refused::Timeout
+    );
+    let (longer, _) = allowed_client(Limits {
+        per_mb: Duration::from_secs(5 * 1024 * 1024),
+        ..limits
+    });
+    assert_eq!(
+        longer.fetch(&server.url("/late")).await.unwrap().data,
+        b"abc"
     );
 }
 

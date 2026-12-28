@@ -15,8 +15,9 @@
 //!   in TLS (SNI) and in `Host`, and the certificate is checked against the public roots the
 //!   connector also uses (`webpki-roots`), with the provider `ring` of `rustls`.
 //! - **At most 3 redirects**, each one `https://` and checked again as above.
-//! - **10 MB**, read in a stream and cut there; a declared size above it is refused before
-//!   reading. **20 seconds** for the whole download, redirects included.
+//! - **37 MB**, read in a stream and cut there; a declared size above it is refused before
+//!   reading. **20 seconds** for the download, redirects included, and **2 more for each MB**:
+//!   of the declared size, or of what came so far when none was declared.
 //!
 //! Every refusal is one value of [`Refused`], a fixed word for the log; the address, the name,
 //! the IP and what the server answered never go into an error or a log. The hub answers every
@@ -33,12 +34,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use arauto_protocol::limits::{
-    WHATSAPP_FETCH_DEADLINE_MS, WHATSAPP_FETCH_REDIRECTS_MAX, WHATSAPP_FILE_BY_ADDRESS_MAX_BYTES,
-    WHATSAPP_FILE_URL_MAX_LEN,
+    WHATSAPP_FETCH_DEADLINE_MS, WHATSAPP_FETCH_PER_MB_MS, WHATSAPP_FETCH_REDIRECTS_MAX,
+    WHATSAPP_FILE_URL_MAX_LEN, WHATSAPP_SEND_BY_ADDRESS_MAX_BYTES,
 };
 use bytes::Bytes;
 use futures_util::future::BoxFuture;
-use http_body_util::{BodyExt, Full, Limited};
+use http_body_util::{BodyExt, Full};
 use hyper::header::{
     ACCEPT, ACCEPT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE, HOST, LOCATION, USER_AGENT,
 };
@@ -46,6 +47,7 @@ use hyper::{Request, StatusCode};
 use hyper_util::rt::TokioIo;
 use rustls::pki_types::ServerName;
 use tokio::net::TcpStream;
+use tokio::time::{Instant, timeout_at};
 use tokio_rustls::TlsConnector;
 
 pub mod outbound;
@@ -85,7 +87,7 @@ pub enum Refused {
     Tls,
     /// The server answered something other than the file, or the answer broke off.
     Status,
-    /// Above 10 MB.
+    /// Above the largest file.
     TooLarge,
     /// The whole download took longer than its time.
     Timeout,
@@ -122,7 +124,7 @@ impl fmt::Display for Refused {
 pub struct Fetched {
     /// The media type the server answered, when it gave one in the format.
     pub mimetype: Option<String>,
-    /// The bytes, at most 10 MB.
+    /// The bytes, at most the largest file asked for.
     pub data: Vec<u8>,
 }
 
@@ -159,19 +161,29 @@ impl Resolve for SystemResolver {
 pub struct Limits {
     /// The largest file.
     pub max_bytes: usize,
-    /// The whole download, redirects included.
+    /// The download, redirects included, before the time its size adds.
     pub deadline: Duration,
+    /// The time each MB of the file adds.
+    pub per_mb: Duration,
     /// The most redirects followed.
     pub redirects: usize,
 }
 
 impl Limits {
-    /// The limits of decision 0055: 10 MB, 20 seconds, 3 redirects.
+    /// The limits of decision 0055: 37 MB, 20 seconds and 2 more for each MB, 3
+    /// redirects.
     pub const DECIDED: Limits = Limits {
-        max_bytes: WHATSAPP_FILE_BY_ADDRESS_MAX_BYTES,
+        max_bytes: WHATSAPP_SEND_BY_ADDRESS_MAX_BYTES,
         deadline: Duration::from_millis(WHATSAPP_FETCH_DEADLINE_MS.unsigned_abs()),
+        per_mb: Duration::from_millis(WHATSAPP_FETCH_PER_MB_MS.unsigned_abs()),
         redirects: WHATSAPP_FETCH_REDIRECTS_MAX,
     };
+}
+
+/// The time `bytes` add to a transfer, at `per_mb` for each MB.
+pub(crate) fn time_for(bytes: usize, per_mb: Duration) -> Duration {
+    let bytes = u32::try_from(bytes).unwrap_or(u32::MAX);
+    per_mb.saturating_mul(bytes) / (1024 * 1024)
 }
 
 /// The HTTPS client of the hub, for the files of `whatsapp_send_file` with `url`.
@@ -243,17 +255,24 @@ impl Fetcher {
     /// # Errors
     /// [`Refused`]: the address, the network, the server or the limits.
     pub async fn fetch(&self, url: &str) -> Result<Fetched, Refused> {
-        tokio::time::timeout(self.limits.deadline, self.follow(url))
-            .await
-            .map_err(|_| Refused::Timeout)?
+        self.fetch_at_most(url, self.limits.max_bytes).await
     }
 
-    async fn follow(&self, url: &str) -> Result<Fetched, Refused> {
+    /// [`Fetcher::fetch`], of a file of at most `max` bytes. Never above the limits.
+    ///
+    /// # Errors
+    /// As [`Fetcher::fetch`].
+    pub async fn fetch_at_most(&self, url: &str, max: usize) -> Result<Fetched, Refused> {
+        let max = max.min(self.limits.max_bytes);
+        let end = Instant::now() + self.limits.deadline;
         let mut target = Target::parse(url)?;
         let mut redirects = 0usize;
         loop {
-            match self.once(&target).await? {
-                Step::File(file) => return Ok(file),
+            let step = timeout_at(end, self.once(&target, max))
+                .await
+                .map_err(|_| Refused::Timeout)??;
+            match step {
+                Step::File(answer) => return self.read(answer, max, end).await,
                 Step::Redirect(location) => {
                     redirects = redirects.saturating_add(1);
                     if redirects > self.limits.redirects {
@@ -324,7 +343,8 @@ impl Fetcher {
     }
 
     /// One request: the checks, the connection to a checked IP, TLS, the answer.
-    async fn once(&self, target: &Target) -> Result<Step, Refused> {
+    /// The bytes of the file are left to [`Fetcher::read`].
+    async fn once(&self, target: &Target, max: usize) -> Result<Step, Refused> {
         let (mut sender, driver) = self.connect(target).await?;
         let request = Request::builder()
             .method(hyper::Method::GET)
@@ -360,7 +380,6 @@ impl Fetcher {
         if status != StatusCode::OK {
             return Err(Refused::Status);
         }
-        let max = self.limits.max_bytes;
         // Before reading: a declared size above the limit is refused at once.
         let declared = response
             .headers()
@@ -377,33 +396,60 @@ impl Fetcher {
             .map(str::trim)
             .filter(|text| !text.is_empty() && text.len() <= MIMETYPE_MAX_LEN)
             .map(str::to_owned);
-        // Read in a stream and cut at the limit.
-        let data = Limited::new(response.into_body(), max)
-            .collect()
-            .await
-            .map_err(|error| {
-                if error.is::<http_body_util::LengthLimitError>() {
-                    Refused::TooLarge
-                } else {
-                    Refused::Status
+        Ok(Step::File(Opened {
+            mimetype,
+            declared: declared
+                .and_then(|size| usize::try_from(size).ok())
+                .unwrap_or(0),
+            body: response.into_body(),
+            _driver: driver,
+        }))
+    }
+
+    /// The bytes of the file, read in a stream and cut at `max`. `end` is the time without the
+    /// size of the file, which adds to it: the declared size, or what came so far.
+    async fn read(&self, mut file: Opened, max: usize, end: Instant) -> Result<Fetched, Refused> {
+        let mut data = Vec::new();
+        loop {
+            let size = file.declared.max(data.len());
+            let end = end + time_for(size, self.limits.per_mb);
+            let Some(frame) = timeout_at(end, file.body.frame())
+                .await
+                .map_err(|_| Refused::Timeout)?
+            else {
+                break;
+            };
+            let frame = frame.map_err(|_| Refused::Status)?;
+            if let Some(bytes) = frame.data_ref() {
+                if bytes.len() > max.saturating_sub(data.len()) {
+                    return Err(Refused::TooLarge);
                 }
-            })?
-            .to_bytes();
-        drop(driver);
+                data.extend_from_slice(bytes);
+            }
+        }
         if data.is_empty() {
             return Err(Refused::Status);
         }
-        Ok(Step::File(Fetched {
-            mimetype,
-            data: data.to_vec(),
-        }))
+        Ok(Fetched {
+            mimetype: file.mimetype,
+            data,
+        })
     }
 }
 
 /// What one request gave.
 enum Step {
-    File(Fetched),
+    File(Opened),
     Redirect(String),
+}
+
+/// An answer that is the file, its bytes not read yet. The connection ends with it.
+struct Opened {
+    mimetype: Option<String>,
+    /// The declared size; 0 when none was.
+    declared: usize,
+    body: hyper::body::Incoming,
+    _driver: AbortOnDrop,
 }
 
 struct AbortOnDrop(tokio::task::JoinHandle<()>);

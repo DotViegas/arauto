@@ -8,7 +8,9 @@
 //! answer goes into an error or a log.
 
 use std::collections::BTreeSet;
+use std::time::Duration;
 
+use arauto_protocol::limits::WHATSAPP_SEND_PER_MB_MS;
 use data_encoding::BASE64;
 use futures_util::future::BoxFuture;
 use hyper::{Method, StatusCode};
@@ -435,10 +437,22 @@ impl Waha {
     }
 
     async fn post_sent(&self, path: &str, body: &Value) -> Result<Sent, EngineError> {
+        self.post_sent_within(path, body, Duration::ZERO).await
+    }
+
+    /// [`Self::post_sent`], with `time` more for the call.
+    async fn post_sent_within(
+        &self,
+        path: &str,
+        body: &Value,
+        time: Duration,
+    ) -> Result<Sent, EngineError> {
         let answer = self
             .http
             .send(
-                Call::new(Method::POST, path.to_owned(), Expect::Json(JSON_ANSWER_MAX)).json(body),
+                Call::new(Method::POST, path.to_owned(), Expect::Json(JSON_ANSWER_MAX))
+                    .json(body)
+                    .extra(time),
             )
             .await?;
         let answer = check(answer)?;
@@ -948,11 +962,30 @@ fn is_ogg(mimetype: &MimeType) -> bool {
         .is_some_and(|essence| essence.trim().eq_ignore_ascii_case("audio/ogg"))
 }
 
+/// Whether the media type is `video/mp4`, which WhatsApp plays as it is.
+fn is_mp4(mimetype: &MimeType) -> bool {
+    mimetype
+        .as_str()
+        .split(';')
+        .next()
+        .is_some_and(|essence| essence.trim().eq_ignore_ascii_case("video/mp4"))
+}
+
+/// The time the size of a file adds to its sending. The engine answers only after it uploaded
+/// the file to WhatsApp; a call cut before that is a doubtful sending, which invites a second
+/// one.
+fn time_of(bytes: usize) -> Duration {
+    crate::fetch::time_for(
+        bytes,
+        Duration::from_millis(WHATSAPP_SEND_PER_MB_MS.unsigned_abs()),
+    )
+}
+
 /// The path and the body of a sending of a file. A file sent by content is at most 3 MB (the
-/// protocol checks it); one the hub downloaded from an address is at most 10 MB (decision
+/// protocol checks it); one the hub downloaded from an address is at most 37 MB (decision
 /// 0055): this is the ceiling of both.
 fn file_body(session: &SessionName, file: &SendFile) -> Result<(&'static str, Value), EngineError> {
-    if file.file.data.is_empty() || file.file.data.len() > FILE_BY_ADDRESS_MAX_BYTES {
+    if file.file.data.is_empty() || file.file.data.len() > SEND_BY_ADDRESS_MAX_BYTES {
         return Err(EngineError::Invalid("file size"));
     }
     let filename = file
@@ -977,6 +1010,13 @@ fn file_body(session: &SessionName, file: &SendFile) -> Result<(&'static str, Va
         FileKind::Voice => {
             body["convert"] = Value::Bool(!is_ogg(&file.file.mimetype));
             "/api/sendVoice"
+        }
+        // The same for a video that is not `video/mp4`. `asNote` off: a common video, not the
+        // round one.
+        FileKind::Video => {
+            body["convert"] = Value::Bool(!is_mp4(&file.file.mimetype));
+            body["asNote"] = Value::Bool(false);
+            "/api/sendVideo"
         }
     };
     if let Some(caption) = &file.caption {
@@ -1319,7 +1359,8 @@ impl WhatsappEngine for Waha {
     ) -> BoxFuture<'a, Result<Sent, EngineError>> {
         Box::pin(async move {
             let (path, body) = file_body(session, file)?;
-            self.post_sent(path, &body).await
+            self.post_sent_within(path, &body, time_of(file.file.data.len()))
+                .await
         })
     }
 
@@ -1580,10 +1621,18 @@ mod tests {
     }
 
     fn voice(mimetype: &str, caption: Option<&str>) -> Result<(&'static str, Value), EngineError> {
+        body_of(FileKind::Voice, mimetype, caption)
+    }
+
+    fn body_of(
+        kind: FileKind,
+        mimetype: &str,
+        caption: Option<&str>,
+    ) -> Result<(&'static str, Value), EngineError> {
         let session = SessionName::draw().unwrap();
         let file = SendFile {
             chat: EngineChatId::parse("5511999990000@c.us").unwrap(),
-            kind: FileKind::Voice,
+            kind,
             file: FileContent {
                 mimetype: MimeType::parse(mimetype).unwrap(),
                 filename: None,
@@ -1625,9 +1674,37 @@ mod tests {
         );
     }
 
-    /// The ceiling of a file sent is the largest file of the hub, 10 MB: above it, nothing goes.
+    /// A video goes as a video of the chat, with its caption; only one that is not `video/mp4`
+    /// is converted by the engine.
     #[test]
-    fn a_file_above_10_mb_never_reaches_the_engine() {
+    fn a_video_is_converted_unless_it_is_mp4_and_takes_a_caption() {
+        for (mimetype, convert) in [
+            ("video/mp4", false),
+            ("VIDEO/MP4", false),
+            ("video/quicktime", true),
+            ("application/octet-stream", true),
+        ] {
+            let (path, body) = body_of(FileKind::Video, mimetype, Some("hi")).unwrap();
+            assert_eq!(path, "/api/sendVideo");
+            assert_eq!(body["convert"], json!(convert), "{mimetype}");
+            assert_eq!(body["asNote"], json!(false));
+            assert_eq!(body["caption"], json!("hi"));
+        }
+    }
+
+    /// The time of a sending follows the size of the file.
+    #[test]
+    fn a_larger_file_gets_more_time() {
+        assert_eq!(time_of(0), Duration::ZERO);
+        assert_eq!(time_of(1024 * 1024), Duration::from_secs(4));
+        assert_eq!(time_of(9 * 1024 * 1024), Duration::from_secs(36));
+        assert_eq!(time_of(SEND_BY_ADDRESS_MAX_BYTES), Duration::from_secs(148));
+    }
+
+    /// The ceiling of a file sent is what the engine takes, 37 MB: above it, nothing
+    /// goes; at it, with the longest caption, the request fits the 50 MB of the engine.
+    #[test]
+    fn a_file_above_37_mb_never_reaches_the_engine() {
         let session = SessionName::draw().unwrap();
         let mut file = SendFile {
             chat: EngineChatId::parse("5511999990000@c.us").unwrap(),
@@ -1635,11 +1712,12 @@ mod tests {
             file: FileContent {
                 mimetype: MimeType::parse("application/pdf").unwrap(),
                 filename: None,
-                data: vec![0u8; FILE_BY_ADDRESS_MAX_BYTES],
+                data: vec![0u8; SEND_BY_ADDRESS_MAX_BYTES],
             },
-            caption: None,
+            caption: Some(MessageBody::to_send(&"\u{1}".repeat(4_096)).unwrap()),
         };
-        assert!(file_body(&session, &file).is_ok());
+        let (_, body) = file_body(&session, &file).unwrap();
+        assert!(body.to_string().len() <= 50 * 1024 * 1024);
         file.file.data.push(0);
         assert_eq!(
             file_body(&session, &file),

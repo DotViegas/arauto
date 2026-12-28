@@ -1113,7 +1113,8 @@ fn route(
         }
         [
             "api",
-            action @ ("sendText" | "sendImage" | "sendFile" | "sendVoice" | "forwardMessage"),
+            action @ ("sendText" | "sendImage" | "sendFile" | "sendVoice" | "sendVideo"
+            | "forwardMessage"),
         ] if post => {
             let session = body
                 .get("session")

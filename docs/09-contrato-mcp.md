@@ -106,7 +106,7 @@ After the first version, with the message archive (Phase 6):
 |---|---|
 | `whatsapp_check_number` | Asks whether a telephone has WhatsApp and returns the exact identifier. It writes to nobody. |
 | `whatsapp_send_text` | Sends text. It accepts replying to a message and mentioning people in a group. |
-| `whatsapp_send_file` | Sends an image, document or audio, by content in `data` (base64, up to 3 MB) or, since 24/11/2026, by public https address in `url` (at most 2,048 characters, up to 10 MB): one of the two, never both. The hub downloads the address ([decision 0055](decisoes/0055-arquivos-por-endereco-nos-dois-sentidos.md), proposal, being built). With `kind` "voice" and a file that is not `audio/ogg`, the engine converts it; a voice message still takes no caption. |
+| `whatsapp_send_file` | Sends an image, document, audio or, since 27/12/2026, video (`kind` "video", played in the chat, with an optional caption), by content in `data` (base64, up to 3 MB) or, since 24/11/2026, by public https address in `url` (at most 2,048 characters, up to 37 MB since 27/12/2026, with a time that follows the size): one of the two, never both. The hub downloads the address ([decision 0055](decisoes/0055-arquivos-por-endereco-nos-dois-sentidos.md), proposal, being built). With `kind` "voice" and a file that is not `audio/ogg`, the engine converts it; a voice message still takes no caption. A video that is not `video/mp4` is converted too. |
 | `whatsapp_mark_read` | Marks the chat as read. |
 | `whatsapp_set_typing` | Turns "typing" on or off. |
 | `whatsapp_react` | Reacts to a message. |
@@ -175,7 +175,7 @@ They come from the experience of the source service:
 Changed at the maintainer's request of 24/11/2026 ("Começe implementando tudo. Você pode decidir como implementar para que tudo funcione."); wording by his assistant, not reviewed word for word by him. Not tried on a real Hermes.
 
 - **`whatsapp_media_link`**: in the table above. Its description is the text F1 of the decision, fixed in the connector. The address it gives is a short-lived secret: it appears once, in the answer, and is not logged or audited in the clear ([04](04-seguranca-conexao.md), C12).
-- **`whatsapp_send_file` by `url`**: its description gains, after "by content", the text F2: "or by a public https address in `url` instead of `data`: the hub downloads it, up to 10 MB." The send limit of the number counts the file once.
+- **`whatsapp_send_file` by `url`**: its description gains, after "by content", the text F2: "or by a public https address in `url` instead of `data`: the hub downloads it, up to 37 MB." The send limit of the number counts the file once.
 - **AR-715** (protocol version 3 and later): "The file at that address could not be fetched: it is not a public https address, it is too large, or it did not answer in time." Every refusal of the address answers it, whatever the reason, and says no more. On a connection of protocol version 2 or less the hub answers AR-711 in its place, since the catalog of that connector has no `url` at all ([14](14-protocolo-do-canal.md), section 5.1; built 24/11/2026, proposal).
 - What another system does with an address, or what address it gives back, is outside Arauto.
 

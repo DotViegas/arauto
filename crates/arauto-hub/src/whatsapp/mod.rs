@@ -111,6 +111,10 @@ fn after_sending(error: EngineError) -> Refusal {
     }
 }
 
+/// How many files given by address are sent at one time, in the whole hub. Above it: AR-710.
+/// Each holds up to 37 MB, and its base64 twice, while it goes to the engine.
+pub(crate) const FILES_SENT_MAX: usize = 8;
+
 /// A failure of the hub itself, logged without any value of the call: AR-205.
 fn failed(error: &RepoError, what: &'static str) -> Refusal {
     tracing::error!(%error, "{what}");
@@ -533,6 +537,23 @@ impl<'a> Call<'a> {
             ErrorCode::Ar715
         } else {
             ErrorCode::Ar711
+        }
+    }
+
+    /// A place among the files by address sent at one time, held until the file left: each one
+    /// takes several times its size in memory. None for a file given by content.
+    fn file_slot(
+        &self,
+        send: &SendFileArgs,
+    ) -> Result<Option<tokio::sync::SemaphorePermit<'_>>, Refusal> {
+        match &send.file.source {
+            FileSource::Content(_) => Ok(None),
+            FileSource::Address(_) => self
+                .hub
+                .files_sent()
+                .try_acquire()
+                .map(Some)
+                .map_err(|_| ErrorCode::Ar710.into()),
         }
     }
 
@@ -1051,6 +1072,7 @@ impl<'a> Call<'a> {
                 }
                 // Only after every check of the access: the hub downloads nothing for a call
                 // it would refuse.
+                let _slot = self.file_slot(send)?;
                 let content = self.file_of(send).await?;
                 let file = SendFile {
                     chat: destination.engine_chat.clone(),
@@ -1058,6 +1080,7 @@ impl<'a> Call<'a> {
                         ArgFileKind::Image => FileKind::Image,
                         ArgFileKind::Document => FileKind::Document,
                         ArgFileKind::Voice => FileKind::Voice,
+                        ArgFileKind::Video => FileKind::Video,
                     },
                     file: content,
                     caption: send

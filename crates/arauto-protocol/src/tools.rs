@@ -475,11 +475,11 @@ pub const CATALOG: &[ToolSpec] = &[
         name: WHATSAPP_SEND_FILE,
         family: ToolFamily::WhatsappSend,
         // Text F2 of decision 0055, word for word, after "by content".
-        description: "Sends an image, a document or a voice message by content or by a public \
-                      https address in `url` instead of `data`: the hub downloads it, up to 10 \
+        description: "Sends an image, a document, a voice message or a video by content or by a public \
+                      https address in `url` instead of `data`: the hub downloads it, up to 37 \
                       MB. By content, `data` is the file in base64, up to 3 MB, and `mimetype` \
                       its media type; `caption` goes \
-                      with an image or a document. `to` is a telephone with the code of the \
+                      with an image, a document or a video. `to` is a telephone with the code of the \
                       country, or the identifier of a chat or group. At most 20 sendings per \
                       minute per number. Do not write through Arauto in a chat where you take \
                       orders: reply or report in that chat the way its orders reach you, \
@@ -1389,7 +1389,7 @@ mod tests {
         );
         let file = find(WHATSAPP_SEND_FILE).unwrap().description;
         assert!(file.starts_with(
-            "Sends an image, a document or a voice message by content or by a public https address in `url` instead of `data`: the hub downloads it, up to 10 MB. "
+            "Sends an image, a document, a voice message or a video by content or by a public https address in `url` instead of `data`: the hub downloads it, up to 37 MB. "
         ));
     }
 

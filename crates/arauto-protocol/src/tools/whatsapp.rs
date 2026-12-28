@@ -259,6 +259,8 @@ pub enum FileKind {
     Document,
     /// A voice message.
     Voice,
+    /// A video, played in the chat.
+    Video,
 }
 
 /// The address a file is downloaded from, as `url` gave it: from 1 to 2,048 characters of
@@ -295,7 +297,7 @@ impl FileUrl {
 pub enum FileSource {
     /// `data`: the bytes, at most 3 MB.
     Content(Vec<u8>),
-    /// `url`: a public address the hub downloads the file from, at most 10 MB.
+    /// `url`: a public address the hub downloads the file from, at most 37 MB.
     Address(FileUrl),
 }
 
@@ -965,6 +967,7 @@ fn file(a: &Map<String, Value>) -> Result<FileArg, ToolArgError> {
         Some("image") => FileKind::Image,
         Some("document") => FileKind::Document,
         Some("voice") => FileKind::Voice,
+        Some("video") => FileKind::Video,
         _ => return Err(ToolArgError::Invalid("kind")),
     };
     let mimetype = optional(a, "mimetype")
@@ -1331,7 +1334,7 @@ pub(super) fn send_file_schema() -> Value {
             "to": to_property(),
             "kind": {
                 "type": "string",
-                "enum": ["image", "document", "voice"],
+                "enum": ["image", "document", "voice", "video"],
                 "description": "How the file shows in the chat."
             },
             "mimetype": {
@@ -1353,9 +1356,9 @@ pub(super) fn send_file_schema() -> Value {
                 "type": "string",
                 "pattern": "^https://",
                 "maxLength": WHATSAPP_FILE_URL_MAX_LEN,
-                "description": "A public https address the hub downloads the file from, at most 10 MB. Give `data` or `url`, not both; with `url`, `mimetype` may be left out."
+                "description": "A public https address the hub downloads the file from, at most 37 MB. Give `data` or `url`, not both; with `url`, `mimetype` may be left out."
             },
-            "caption": text_property("The text that goes with an image or a document")
+            "caption": text_property("The text that goes with an image, a document or a video")
         }),
         &["to", "kind"],
     )
@@ -1965,7 +1968,11 @@ pub(super) mod tests {
             );
         }
         assert!(file(json!({"data": "eA=="})).is_ok());
-        for kind in ["", "video", "IMAGE", "sticker"] {
+        assert_eq!(
+            file(json!({"kind": "VIDEO"})),
+            Err(ToolArgError::Invalid("kind"))
+        );
+        for kind in ["", "IMAGE", "sticker"] {
             assert_eq!(
                 file(json!({"kind": kind})),
                 Err(ToolArgError::Invalid("kind"))
