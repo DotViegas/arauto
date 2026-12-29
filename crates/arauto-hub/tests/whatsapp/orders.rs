@@ -1252,7 +1252,7 @@ async fn the_telephone_of_the_bridge_cannot_also_give_it_orders() {
 /// Test 13: the record in the repository.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_record_is_audited_with_counts_and_its_rules_hold() {
-    let r = ready(true).await;
+    let mut r = ready(true).await;
     let other = r.world.agent().await;
     // A list without the telephone of the bridge; more than 16 telephones.
     let edit = OrdersEdit {
@@ -1373,7 +1373,9 @@ async fn the_record_is_audited_with_counts_and_its_rules_hold() {
             .await,
         Err(AdminError::OrdersTelephoneTaken(_))
     ));
-    // A restored database gets nothing.
+    // A restored database gets nothing. The hub is down: running, its sweep would turn the
+    // restored mode on, and the record would be accepted.
+    r.world.fixture.stop().await;
     r.world.fixture.restore_an_older_copy().await;
     let restored = record(&r.world, &r.h.name, None, &[], false).await;
     assert!(

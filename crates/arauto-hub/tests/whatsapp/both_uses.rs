@@ -20,7 +20,7 @@ use arauto_testkit::device::Faults;
 use arauto_testkit::engine::Fault;
 use serde_json::json;
 
-use crate::agent::{ALL_VERBS, Agent, READ, all, refused, verbs};
+use crate::agent::{ALL_VERBS, Agent, PATIENCE, READ, all, refused, verbs};
 use crate::official::{OFFICIAL, official_world};
 use crate::wake::{at_once, chat_of, next_notice, notices_while_quiet, now_s};
 use crate::world::{World, message, phone};
@@ -479,7 +479,7 @@ async fn state(world: &World) -> (String, Option<String>, i64) {
                 (SELECT count(*) FROM number_order_phone p WHERE p.number_id = n.id) \
          FROM number n LEFT JOIN hermes h ON h.id = n.order_hermes_id WHERE n.alias = 'line-2'",
     )
-    .fetch_one(world.hub().pool())
+    .fetch_one(&world.fixture.pool)
     .await
     .unwrap()
 }
@@ -1105,8 +1105,11 @@ async fn an_order_put_back_after_a_newer_session_started_leaves_at_once() {
 
 #[tokio::test]
 async fn a_restored_hub_takes_no_change_of_the_role_or_of_the_steps() {
-    let world = World::new().await;
+    let mut world = World::new().await;
     let agent = both(&world, NumberRole::Both, &[101]).await;
+    // The hub is down: running, its sweep would turn the restored mode on in the middle of
+    // these writes, and from then on they are accepted (the next test).
+    world.fixture.stop().await;
     world.fixture.restore_an_older_copy().await;
     for role in [NumberRole::Orders, NumberRole::Both, NumberRole::Public] {
         let chosen = (role != NumberRole::Public).then_some(agent.name.as_str());
@@ -1131,6 +1134,46 @@ async fn a_restored_hub_takes_no_change_of_the_role_or_of_the_steps() {
         state(&world).await,
         ("both".to_owned(), Some(agent.name.clone()), 1)
     );
+}
+
+/// C11 with the hub running: a change of the role is refused until the hub turns the restored
+/// mode on. The one that is accepted comes after that event, with every device suspended.
+#[tokio::test]
+async fn a_change_of_the_role_waits_for_the_running_hub_to_turn_the_restored_mode_on() {
+    let world = World::new().await;
+    let _agent = both(&world, NumberRole::Both, &[101]).await;
+    world.fixture.restore_an_older_copy().await;
+    let deadline = tokio::time::Instant::now() + PATIENCE;
+    loop {
+        match set(&world, "line-2", NumberRole::Public, None, &[]).await {
+            Ok(outcome) => {
+                assert!(outcome.written);
+                break;
+            }
+            Err(AdminError::Restored(_)) => {
+                assert!(tokio::time::Instant::now() < deadline, "still refused");
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            Err(other) => panic!("{other:?}"),
+        }
+    }
+    let (entered, changed): (Option<i64>, Option<i64>) = sqlx::query_as(
+        "SELECT max(seq) FILTER (WHERE action = 'restored_mode.entered'), \
+                max(seq) FILTER (WHERE action = 'number.role_changed') FROM audit",
+    )
+    .fetch_one(&world.fixture.pool)
+    .await
+    .unwrap();
+    assert!(
+        entered.is_some() && entered < changed,
+        "the mode at {entered:?}, the role at {changed:?}"
+    );
+    assert!(world.fixture.restored_mode().await);
+    let active: i64 = sqlx::query_scalar("SELECT count(*) FROM device WHERE state = 'active'")
+        .fetch_one(&world.fixture.pool)
+        .await
+        .unwrap();
+    assert_eq!(active, 0, "every device is suspended");
 }
 
 /// The lines the events of both uses write: never a telephone, never the text of a message.
