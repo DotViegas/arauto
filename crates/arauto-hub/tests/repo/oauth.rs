@@ -226,6 +226,52 @@ async fn a_sign_in_is_approved_only_for_a_waiting_line_of_an_allowed_kind() {
     assert_eq!(grant_row(&world, ready.grant_id).await.0, "coded");
 }
 
+// The sign-in of a line closes 30 minutes after it is opened (docs/04, C13).
+// Break: let `approve` look only at whether `signin_open_at` is set, or change the 30 minutes.
+#[tokio::test]
+async fn a_sign_in_opened_thirty_minutes_ago_is_closed_until_it_is_opened_again() {
+    const HALF_HOUR: i64 = 1_800_000;
+    let world = World::shared().await;
+
+    let (in_time, _) = line(&world, "dot", true).await;
+    assert!(
+        approve_at(&world, &in_time, NOW + HALF_HOUR - 1)
+            .await
+            .is_some()
+    );
+
+    let (late, late_id) = line(&world, "dot", true).await;
+    let rows = world.audit_rows().await;
+    for at in [NOW + HALF_HOUR, NOW + 1_000 * HALF_HOUR] {
+        assert!(approve_at(&world, &late, at).await.is_none(), "{at}");
+    }
+    let grants: i64 = sqlx::query_scalar("SELECT count(*) FROM oauth_grant WHERE hermes_id = $1")
+        .bind(late_id)
+        .fetch_one(world.pool())
+        .await
+        .unwrap();
+    assert_eq!(grants, 0, "nothing is written after the time");
+    assert_eq!(world.audit_rows().await, rows);
+
+    let again = NOW + 2 * HALF_HOUR;
+    arauto_hub::repo::hermes::reopen_signin(
+        world.pool(),
+        &world.home.mark,
+        world.org,
+        &world.admin,
+        &late,
+        again,
+    )
+    .await
+    .unwrap();
+    assert!(
+        approve_at(&world, &late, again + HALF_HOUR - 1)
+            .await
+            .is_some(),
+        "opened again, it waits another 30 minutes"
+    );
+}
+
 // An OpenClaw line comes through the connector only (decision 0062): it never signs in by OAuth.
 // Break: let `approve` skip the kind and the open sign-in, or drop `hermes_signin_only_oauth`.
 #[tokio::test]

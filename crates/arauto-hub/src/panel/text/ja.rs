@@ -3527,6 +3527,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {who}", "{who} を接続"),
     ("Waiting for sign-in", "サインイン待ち"),
     ("Sign-in revoked", "サインイン取り消し済み"),
+    ("Sign-in closed", "サインイン受付終了"),
     (
         "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
         "{name} は新しいノートを購読していません。ハブを呼び出すまでノートは待機します。{platform} で {name} に購読を依頼してください。",
@@ -3604,8 +3605,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Create the line", "行を作成"),
     ("Open the org chart", "組織図を開く"),
     (
-        "{name} stays waiting for its sign-in. Continue from its line.",
-        "{name} はサインイン待ちのままです。その行から続けてください。",
+        "The sign-in of {name} closes 30 minutes after it was opened. Continue from its line.",
+        "{name} のサインイン受付は、開いてから 30 分で終了します。その行から続けてください。",
     ),
     ("{name} is connected.", "{name} が接続されました。"),
     (
@@ -3782,8 +3783,12 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "サインイン待ちのエージェントはありません",
     ),
     (
+        "The sign-in of {name} closed: it stays open for 30 minutes. In the AI agents tab, on its line, \"Actions\", then \"Sign in again\". Then start the sign-in on {platform} again. For another agent, create its line first.",
+        "{name} のサインイン受付は終了しました。受付は 30 分間です。AIエージェントタブのその行で「操作」を選び、次に「もう一度サインイン」。その後、{platform} でサインインをやり直してください。別のエージェントの場合は、先にそのラインを作成してください。",
+    ),
+    (
         "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
-        "先にラインを作成してください：AI エージェントタブで「エージェントを接続」を選び、次に {kind}。その後、{platform} でサインインをやり直してください。",
+        "先にラインを作成してください：AIエージェントタブで「エージェントを接続」を選び、次に {kind}。その後、{platform} でサインインをやり直してください。",
     ),
     ("Open the panel", "パネルを開く"),
     (
@@ -3883,8 +3888,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Name of the line", "ラインの名前"),
     (
-        "The line stays waiting for its sign-in. Continue from its row.",
-        "このラインはサインイン待ちのままです。その行から続けてください。",
+        "The sign-in closes 30 minutes after it was opened. Continue from its row.",
+        "サインインの受付は、開いてから 30 分で終了します。その行から続けてください。",
     ),
     (
         "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",

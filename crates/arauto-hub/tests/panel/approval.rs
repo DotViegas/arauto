@@ -468,6 +468,108 @@ async fn a_line_that_stopped_waiting_is_said_and_the_request_stays_open() {
     assert!(page.text().contains("No agent is waiting for a sign-in"));
 }
 
+// Break: let `candidates`, `oauth_standing` or `approve` look only at whether the sign-in was
+// opened, and not at when.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sign_in_left_open_for_thirty_minutes_closes_and_the_panel_opens_it_again() {
+    let scene = Scene::new().await;
+    let line = scene.line("duet", true).await;
+    let handle = scene.ask(CLAUDE, None).await;
+    let choice = format!("name=\"hermes\" value=\"{line}\"");
+    let opened = |minutes: i64| {
+        sqlx::query("UPDATE hermes SET signin_open_at = $2 WHERE name = $1")
+            .bind(line.clone())
+            .bind(scene.fixture.now() - minutes * 60_000)
+            .execute(&scene.fixture.pool)
+    };
+    let guide = format!("/hermes/signin?name={line}");
+
+    opened(28).await.unwrap();
+    let page = scene.page(&handle).await.text();
+    assert!(page.contains(&choice), "{page}");
+
+    opened(31).await.unwrap();
+    let page = scene.page(&handle).await.text();
+    assert!(!page.contains(&choice), "{page}");
+    assert!(page.contains("No agent is waiting for a sign-in"), "{page}");
+    assert!(
+        page.contains(&format!(
+            "The sign-in of {line} closed: it stays open for 30 minutes."
+        )),
+        "{page}"
+    );
+    assert!(!page.contains("Create the line first"), "{page}");
+    // A page that was open since before cannot approve it either.
+    let late = scene.decide(&handle, "approve", Some(&line)).await;
+    assert_eq!(late.status, 200, "{}", late.text());
+    assert!(late.header("location").is_none());
+    assert!(
+        late.text()
+            .contains("That agent is no longer waiting for a sign-in.")
+    );
+    assert!(rows(&scene.fixture, "oauth_grant").await.is_empty());
+
+    // The list and the guide say it closed, and the Actions window opens it again.
+    let cookie = Some(scene.cookie.as_str());
+    let list = scene.browser.get("/", cookie).await.text();
+    assert!(list.contains("Sign-in closed"), "{list}");
+    assert!(!list.contains("Continue sign-in"), "{list}");
+    let actions = format!("/hermes/actions?name={line}");
+    let sent = scene.browser.get(&guide, cookie).await;
+    assert_eq!(sent.header("location"), Some(actions.as_str()));
+    let window = scene.browser.get(&actions, cookie).await.text();
+    assert!(window.contains("Sign in again"), "{window}");
+    let again = scene
+        .browser
+        .post("/hermes/signin", cookie, &format!("name={line}"))
+        .await;
+    assert_eq!(again.header("location"), Some(guide.as_str()));
+    let approved = scene.decide(&handle, "approve", Some(&line)).await;
+    assert_eq!(approved.status, 303, "{}", approved.text());
+}
+
+// Break: choose the only open line although another one closed, name the closed lines of another
+// platform or the ones that are signed in, or leave the note out when some line is still open.
+#[tokio::test(flavor = "multi_thread")]
+async fn beside_a_line_that_closed_the_other_one_is_not_chosen_for_the_admin() {
+    let scene = Scene::new().await;
+    let open = scene.line("duet", true).await;
+    let page = scene.page(&scene.ask(CLAUDE, None).await).await.text();
+    assert!(page.contains(" checked>"), "alone, it is chosen: {page}");
+
+    let closed = scene.line("duet", true).await;
+    let other = scene.line("grok", true).await;
+    let age = async |name: &str| {
+        sqlx::query("UPDATE hermes SET signin_open_at = $2 WHERE name = $1")
+            .bind(name.to_owned())
+            .bind(scene.fixture.now() - 1_800_000)
+            .execute(&scene.fixture.pool)
+            .await
+            .unwrap();
+    };
+    age(&closed).await;
+    age(&other).await;
+    let handle = scene.ask(CLAUDE, None).await;
+    let page = scene.page(&handle).await.text();
+    let note = |name: &str| format!("The sign-in of {name} closed:");
+    assert!(
+        page.contains(&format!("name=\"hermes\" value=\"{open}\"")),
+        "{page}"
+    );
+    assert!(!page.contains(&format!("value=\"{closed}\"")), "{page}");
+    assert!(!page.contains(" checked>"), "{page}");
+    assert!(page.contains(&note(&closed)), "{page}");
+    assert!(!page.contains(&other), "{page}");
+
+    // Signed in, with its sign-in opened again and left: there is nothing to open again.
+    let done = scene.decide(&handle, "approve", Some(&open)).await;
+    assert_eq!(done.status, 303, "{}", done.text());
+    age(&open).await;
+    let page = scene.page(&scene.ask(CLAUDE, None).await).await.text();
+    assert!(page.contains(&note(&closed)), "{page}");
+    assert!(!page.contains(&open), "{page}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn an_answer_without_the_origin_of_the_panel_is_refused_and_writes_nothing() {
     let scene = Scene::new().await;

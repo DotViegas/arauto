@@ -3587,6 +3587,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {who}", "Connecter un {who}"),
     ("Waiting for sign-in", "En attente de connexion"),
     ("Sign-in revoked", "Connexion révoquée"),
+    ("Sign-in closed", "Connexion fermée"),
     (
         "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
         "{name} n'a aucun abonnement aux nouvelles notes : une note pour lui attend qu'il appelle le hub. Sur {platform}, demandez à {name} de s'abonner.",
@@ -3664,8 +3665,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Create the line", "Créer la ligne"),
     ("Open the org chart", "Ouvrir l'organigramme"),
     (
-        "{name} stays waiting for its sign-in. Continue from its line.",
-        "{name} reste en attente de sa connexion. Continuez depuis sa ligne.",
+        "The sign-in of {name} closes 30 minutes after it was opened. Continue from its line.",
+        "La connexion de {name} se ferme 30 minutes après son ouverture. Continuez depuis sa ligne.",
     ),
     ("{name} is connected.", "{name} est connecté."),
     (
@@ -3845,6 +3846,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Aucun agent n'attend de connexion",
     ),
     (
+        "The sign-in of {name} closed: it stays open for 30 minutes. In the AI agents tab, on its line, \"Actions\", then \"Sign in again\". Then start the sign-in on {platform} again. For another agent, create its line first.",
+        "La connexion de {name} s'est fermée : elle reste ouverte 30 minutes. Dans l'onglet Agents IA, sur sa ligne, \"Actions\", puis \"Se reconnecter\". Relancez ensuite la connexion sur {platform}. Pour un autre agent, créez d'abord sa ligne.",
+    ),
+    (
         "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
         "Créez d'abord la ligne : dans l'onglet Agents IA, \"Connecter un agent\", puis {kind}. Relancez ensuite la connexion sur {platform}.",
     ),
@@ -3946,8 +3951,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Name of the line", "Nom de la ligne"),
     (
-        "The line stays waiting for its sign-in. Continue from its row.",
-        "La ligne reste en attente de sa connexion. Reprenez depuis sa ligne.",
+        "The sign-in closes 30 minutes after it was opened. Continue from its row.",
+        "La connexion se ferme 30 minutes après son ouverture. Reprenez depuis sa ligne.",
     ),
     (
         "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",

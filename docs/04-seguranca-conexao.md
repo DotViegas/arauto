@@ -531,7 +531,8 @@ What is not guaranteed is in section 6, item 22, and in [05](05-modelo-de-ameaca
 
 ### C13. Agents of other platforms (07/12/2026, decision 0062, proposal)
 
-*Approved word for word by the maintainer on 07/12/2026.*
+*Approved word for word by the maintainer on 07/12/2026; the sentence about the 30 minutes, on
+28/12/2026.*
 
 **Proposal, not built, not tried on a real platform.** An agent that a person uses on another
 platform, such as an agent on ChatGPT, joins as a line like a Hermes. It has no connector, so this
@@ -542,7 +543,8 @@ kind of line.
   authorization page of the hub; the admin, with a passkey, chooses the line and approves. That
   approval plays the role of the code the admin types in C4. The flow is the authorization code
   with PKCE S256, for a public client, known by a Client ID Metadata Document or by dynamic
-  registration. There is one active authorization per line.
+  registration. There is one active authorization per line. The sign-in of a new agent stays open for
+  30 minutes; after that, it has to be opened again in the panel.
 - **The credentials are kept as digests.** The hub draws an OAuth access credential (1 hour) and an
   OAuth refresh credential from the system's generator and keeps only the SHA-256 digest of each.
   The refresh credential is rotated on every use, and a reuse revokes the whole family and alerts

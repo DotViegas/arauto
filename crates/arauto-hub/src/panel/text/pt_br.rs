@@ -3545,6 +3545,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {who}", "Conectar {who}"),
     ("Waiting for sign-in", "Aguardando login"),
     ("Sign-in revoked", "Login revogado"),
+    ("Sign-in closed", "Login fechado"),
     (
         "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
         "{name} não tem inscrição em notas novas: uma nota espera até ele chamar o hub. No {platform}, peça a {name} que se inscreva.",
@@ -3622,8 +3623,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Create the line", "Criar a linha"),
     ("Open the org chart", "Abrir o organograma"),
     (
-        "{name} stays waiting for its sign-in. Continue from its line.",
-        "{name} fica aguardando o login. Continue pela linha do agente.",
+        "The sign-in of {name} closes 30 minutes after it was opened. Continue from its line.",
+        "O login de {name} fecha 30 minutos depois de aberto. Continue pela linha do agente.",
     ),
     ("{name} is connected.", "O agente {name} está conectado."),
     (
@@ -3800,6 +3801,10 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Nenhum agente aguarda login",
     ),
     (
+        "The sign-in of {name} closed: it stays open for 30 minutes. In the AI agents tab, on its line, \"Actions\", then \"Sign in again\". Then start the sign-in on {platform} again. For another agent, create its line first.",
+        "O login de {name} fechou: ele fica aberto por 30 minutos. Na aba Agentes de IA, na linha dele, \"Ações\" e depois \"Entrar de novo\". Depois comece de novo o login no {platform}. Para outro agente, crie antes a linha dele.",
+    ),
+    (
         "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
         "Crie a linha antes: na aba Agentes de IA, \"Conectar um agente\" e depois {kind}. Depois comece de novo o login no {platform}.",
     ),
@@ -3901,8 +3906,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Name of the line", "Nome da linha"),
     (
-        "The line stays waiting for its sign-in. Continue from its row.",
-        "A linha fica aguardando o login. Continue pela linha dela.",
+        "The sign-in closes 30 minutes after it was opened. Continue from its row.",
+        "O login fecha 30 minutos depois de aberto. Continue pela linha do agente.",
     ),
     (
         "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",

@@ -541,7 +541,7 @@ pub(super) fn signin_page(frame: &Frame, list: &HermesPage, sign: &SignIn<'_>) -
                 .t(k("Close"))
                 .raw("</a><span>")
                 .t(k(
-                    "The line stays waiting for its sign-in. Continue from its row.",
+                    "The sign-in closes 30 minutes after it was opened. Continue from its row.",
                 ))
                 .raw("</span>");
         } else {
@@ -549,7 +549,7 @@ pub(super) fn signin_page(frame: &Frame, list: &HermesPage, sign: &SignIn<'_>) -
                 .t(k("Close"))
                 .raw("</a><span>")
                 .fill(
-                    k("{name} stays waiting for its sign-in. Continue from its line."),
+                    k("The sign-in of {name} closes 30 minutes after it was opened. Continue from its line."),
                     &[("name", Arg::Text(&row.name))],
                 )
                 .raw("</span>");

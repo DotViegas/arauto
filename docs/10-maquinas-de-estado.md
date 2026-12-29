@@ -342,7 +342,7 @@ the message archive.
 
 **Proposal, built, covered by tests against fakes, not tried on a real platform agent** ([decision 0062](decisoes/0062-agentes-de-outra-plataforma.md)). The live tests of 08/12/2026 ran against a throwaway test plugin, not this code. Times use the clock of the hub.
 
-**The line.** Besides the labels of section 3, a line of kind Dot, Grok Bot or Claude Duet has these, shown in the list ([07](07-telas.md), T11): "Waiting for sign-in" (no live grant; `signin_open_at` says the admin opened it), "Connected" (an active grant) and "Sign-in revoked" (the last grant ended by revoke). It has no device and no channel session, so none of the sections 1, 2 and 6 apply to it.
+**The line.** Besides the labels of section 3, a line of kind Dot, Grok Bot or Claude Duet has these, shown in the list ([07](07-telas.md), T11): "Waiting for sign-in" (no live grant; the admin opened the sign-in, `signin_open_at`, less than 30 minutes ago), "Sign-in closed" (the 30 minutes ended with nobody signed in), "Connected" (an active grant) and "Sign-in revoked" (the last grant ended by revoke). It has no device and no channel session, so none of the sections 1, 2 and 6 apply to it.
 
 **The sign-in request** is the authorization request of the platform. It lives only in the memory of the hub, so a restart forgets it and the platform starts again.
 
@@ -365,7 +365,7 @@ A request is single use: a second answer to the same request does nothing.
 | active | **active** | A refresh credential is used once: it becomes `used`, and a new access and refresh pair is made. |
 | active | **ended** | `revoked` (the admin, or `POST /oauth/revoke`); `removed` (the line is removed); `refresh_expired` (30 days); `refresh_reused` (a refresh credential already used comes again: no grace; a security event and the alert `oauth_refresh_reused`). |
 
-An ended grant ends its credentials (`revoked`) and its event subscriptions at once. `end_reason` is set exactly when the state is `ended`. The admin can start over from "Sign-in revoked" with "Sign in again".
+An ended grant ends its credentials (`revoked`) and its event subscriptions at once. `end_reason` is set exactly when the state is `ended`. The admin can start over from "Sign-in revoked" or "Sign-in closed" with "Sign in again".
 
 **The credential** (`oauth_credential`): `live` -> `used` (refresh only) | `revoked`; an access credential also stops at its hour. Only digests are stored.
 

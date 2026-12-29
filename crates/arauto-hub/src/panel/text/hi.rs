@@ -3407,6 +3407,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {who}", "{who} कनेक्ट करें"),
     ("Waiting for sign-in", "साइन-इन की प्रतीक्षा"),
     ("Sign-in revoked", "साइन-इन रद्द"),
+    ("Sign-in closed", "साइन-इन बंद"),
     (
         "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
         "{name} की नई नोट्स की कोई सदस्यता नहीं है: उसके लिए नोट तब तक रुकी रहती है जब तक वह हब को कॉल न करे। {platform} पर {name} से सदस्यता लेने को कहें।",
@@ -3484,8 +3485,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Create the line", "पंक्ति बनाएँ"),
     ("Open the org chart", "संगठन चार्ट खोलें"),
     (
-        "{name} stays waiting for its sign-in. Continue from its line.",
-        "{name} अपने साइन-इन की प्रतीक्षा में रहता है। उसकी पंक्ति से जारी रखें।",
+        "The sign-in of {name} closes 30 minutes after it was opened. Continue from its line.",
+        "{name} का साइन-इन खुलने के 30 मिनट बाद बंद हो जाता है। उसकी पंक्ति से जारी रखें।",
     ),
     ("{name} is connected.", "{name} जुड़ गया है।"),
     (
@@ -3650,8 +3651,12 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "कोई एजेंट साइन-इन की प्रतीक्षा में नहीं है",
     ),
     (
+        "The sign-in of {name} closed: it stays open for 30 minutes. In the AI agents tab, on its line, \"Actions\", then \"Sign in again\". Then start the sign-in on {platform} again. For another agent, create its line first.",
+        "{name} का साइन-इन बंद हो गया: यह 30 मिनट तक खुला रहता है। एआई एजेंट टैब में, उसकी पंक्ति पर \"कार्रवाइयाँ\", फिर \"फिर से साइन इन करें\"। फिर {platform} पर साइन-इन दोबारा शुरू करें। किसी दूसरे एजेंट के लिए पहले उसकी लाइन बनाएँ।",
+    ),
+    (
         "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
-        "पहले लाइन बनाएँ: AI एजेंट टैब में \"एजेंट जोड़ें\", फिर {kind}। फिर {platform} पर साइन-इन दोबारा शुरू करें।",
+        "पहले लाइन बनाएँ: एआई एजेंट टैब में \"एजेंट जोड़ें\", फिर {kind}। फिर {platform} पर साइन-इन दोबारा शुरू करें।",
     ),
     ("Open the panel", "पैनल खोलें"),
     (
@@ -3748,8 +3753,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Name of the line", "लाइन का नाम"),
     (
-        "The line stays waiting for its sign-in. Continue from its row.",
-        "लाइन अपने साइन-इन की प्रतीक्षा में रहती है। उसकी पंक्ति से आगे बढ़ें।",
+        "The sign-in closes 30 minutes after it was opened. Continue from its row.",
+        "साइन-इन खुलने के 30 मिनट बाद बंद हो जाता है। उसकी पंक्ति से आगे बढ़ें।",
     ),
     (
         "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",

@@ -252,10 +252,17 @@ fn settled(lang: Lang, request: &RequestView) -> Response<Body> {
     )
 }
 
-/// The lines that wait for a sign-in and that this platform may sign in: those of its kind, or
-/// of any of the three kinds when the platform is not known.
-fn candidates(lines: Vec<AgentLine>, platform: Platform) -> Vec<AgentLine> {
-    lines
+/// The lines whose sign-in somebody opened and that this platform may sign in: those of its
+/// kind, or of any of the three kinds when the platform is not known.
+struct Candidates {
+    /// The ones that still wait: only these can be chosen.
+    open: Vec<AgentLine>,
+    /// The names of the ones whose time ended with nobody signed in.
+    closed: Vec<String>,
+}
+
+fn candidates(lines: Vec<AgentLine>, platform: Platform, now: i64) -> Candidates {
+    let (open, closed): (Vec<AgentLine>, Vec<AgentLine>) = lines
         .into_iter()
         .filter(|line| {
             line.signin_open_at.is_some()
@@ -263,7 +270,14 @@ fn candidates(lines: Vec<AgentLine>, platform: Platform) -> Vec<AgentLine> {
                     .kind()
                     .map_or_else(|| OAUTH_KINDS.contains(&line.kind), |own| own == line.kind)
         })
-        .collect()
+        .partition(|line| repo::oauth::signin_is_open(line.signin_open_at, now));
+    // A line that is signed in has nothing to open again.
+    let closed = closed
+        .into_iter()
+        .filter(|line| line.grant.is_none())
+        .map(|line| line.name.as_str().to_owned())
+        .collect();
+    Candidates { open, closed }
 }
 
 /// The name of the kinds a platform signs in: one, or the three joined by a slash.
@@ -285,14 +299,28 @@ fn form_start(html: &mut Html, handle: &str) {
         .raw("\">");
 }
 
+/// What to do about the lines whose sign-in closed because its time ended.
+fn closed_note(html: &mut Html, names: &[String], platform: &str) {
+    html.raw("<p class=\"error\" role=\"alert\">")
+        .fill(
+            k("The sign-in of {name} closed: it stays open for 30 minutes. In the AI agents tab, on its line, \"Actions\", then \"Sign in again\". Then start the sign-in on {platform} again. For another agent, create its line first."),
+            &[
+                ("name", Arg::Text(&names.join(", "))),
+                ("platform", Arg::Text(platform)),
+            ],
+        )
+        .raw("</p>");
+}
+
 /// The page of a request that waits: the lines to choose from, or the state with none.
 fn waiting(
     lang: Lang,
     request: &RequestView,
     handle: &str,
-    lines: &[AgentLine],
+    candidates: &Candidates,
     said: Option<&'static str>,
 ) -> Response<Body> {
+    let lines = &candidates.open;
     let platform = platform_text(lang, request.platform);
     let html = shell(lang, |html| {
         if lines.is_empty() {
@@ -305,14 +333,18 @@ fn waiting(
                     .t(said)
                     .raw("</p>");
             }
-            html.raw("<p class=\"error\" role=\"alert\">").fill(
-                k("Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again."),
-                &[
-                    ("kind", Arg::Text(&kinds_text(request.platform))),
-                    ("platform", Arg::Text(&platform)),
-                ],
-            );
-            html.raw("</p>");
+            if candidates.closed.is_empty() {
+                html.raw("<p class=\"error\" role=\"alert\">").fill(
+                    k("Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again."),
+                    &[
+                        ("kind", Arg::Text(&kinds_text(request.platform))),
+                        ("platform", Arg::Text(&platform)),
+                    ],
+                );
+                html.raw("</p>");
+            } else {
+                closed_note(html, &candidates.closed, &platform);
+            }
             form_start(html, handle);
             html.raw("<div class=\"actions\"><a class=\"button\" href=\"/\">")
                 .t(k("Open the panel"))
@@ -341,8 +373,9 @@ fn waiting(
             html.raw("<label class=\"kind-opt\"><input type=\"radio\" name=\"hermes\" value=\"")
                 .text(line.name.as_str())
                 .raw("\" required");
-            // With one line the choice is made; with several, the admin makes it.
-            if lines.len() == 1 {
+            // With one line the choice is made; with several, the admin makes it. A line that
+            // closed counts: the one that is left may not be the one the admin wants.
+            if lines.len() == 1 && candidates.closed.is_empty() {
                 html.raw(" checked");
             }
             html.raw(">");
@@ -360,6 +393,9 @@ fn waiting(
                 .raw("</span></span></label>");
         }
         html.raw("</fieldset>");
+        if !candidates.closed.is_empty() {
+            closed_note(html, &candidates.closed, &platform);
+        }
         if request.platform == Platform::Openbot {
             html.raw("<p class=\"hint\">")
                 .t(k(
@@ -400,6 +436,7 @@ async fn render(
     request: &RequestView,
     handle: &str,
     session: Option<ResolvedOrg>,
+    now: i64,
     said: Option<&'static str>,
 ) -> Result<Response<Body>, RepoError> {
     let Some(organization) = session else {
@@ -411,6 +448,7 @@ async fn render(
     let lines = candidates(
         repo::network::agent_lines(hub.pool(), organization).await?,
         request.platform,
+        now,
     );
     Ok(waiting(lang, request, handle, &lines, said))
 }
@@ -423,7 +461,6 @@ pub(super) async fn answer(
     body: Incoming,
 ) -> Result<Response<Body>, RepoError> {
     let lang = lang_of(&parts.headers);
-    let now = hub.now_ms();
     let Some(agents) = hub.agents() else {
         return Ok(gone(lang));
     };
@@ -436,6 +473,8 @@ pub(super) async fn answer(
     } else {
         None
     };
+    // After the form arrived: a slow one cannot approve a sign-in that closed meanwhile.
+    let now = hub.now_ms();
     let handle = match &form {
         Some(form) => form.field("request").map(|text| text.to_string()),
         None => http::query_field(parts.uri.query(), "request").map(|text| text.to_string()),
@@ -450,17 +489,17 @@ pub(super) async fn answer(
     // A look at the page, or a form of someone who is not signed in, or of a request that was
     // settled already: the page only shows where things stand.
     let (Some(form), Some((organization, session))) = (form, session) else {
-        return render(hub, lang, &request, &handle, organization, None).await;
+        return render(hub, lang, &request, &handle, organization, now, None).await;
     };
     if request.outcome != RequestOutcome::Waiting {
-        return render(hub, lang, &request, &handle, Some(organization), None).await;
+        return render(hub, lang, &request, &handle, Some(organization), now, None).await;
     }
     let choice = form.field("choice").map(|text| text.to_string());
     match choice.as_deref() {
         Some("refuse") => {
             if !agents.settle(&handle, RequestOutcome::Refused, now) {
                 let request = agents.request(&handle, now).unwrap_or(request);
-                return render(hub, lang, &request, &handle, Some(organization), None).await;
+                return render(hub, lang, &request, &handle, Some(organization), now, None).await;
             }
             let admin = Admin {
                 id: session.admin,
@@ -487,7 +526,7 @@ pub(super) async fn answer(
                 .field("hermes")
                 .and_then(|text| HermesName::parse(text.trim()).ok());
             let Some(chosen) = chosen else {
-                return render(hub, lang, &request, &handle, Some(organization), None).await;
+                return render(hub, lang, &request, &handle, Some(organization), now, None).await;
             };
             let allowed = request
                 .platform
@@ -521,6 +560,7 @@ pub(super) async fn answer(
                         &request,
                         &handle,
                         Some(organization),
+                        now,
                         Some(NOT_WAITING),
                     )
                     .await
@@ -530,7 +570,7 @@ pub(super) async fn answer(
                     // hears. The code of the other is never shown and dies in a minute.
                     if !agents.settle(&handle, RequestOutcome::Approved { name: chosen }, now) {
                         let request = agents.request(&handle, now).unwrap_or(request);
-                        return render(hub, lang, &request, &handle, Some(organization), None)
+                        return render(hub, lang, &request, &handle, Some(organization), now, None)
                             .await;
                     }
                     let mut pairs = vec![("code", code.expose())];
@@ -543,7 +583,7 @@ pub(super) async fn answer(
                 }
             }
         }
-        _ => render(hub, lang, &request, &handle, Some(organization), None).await,
+        _ => render(hub, lang, &request, &handle, Some(organization), now, None).await,
     }
 }
 

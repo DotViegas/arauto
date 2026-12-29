@@ -643,7 +643,7 @@ pub(super) async fn hermes(
             .as_ref()
             .is_some_and(|device| sessions.contains_key(&device.id));
         let (tone, state) = match agent_line {
-            Some(agent) if kind.is_oauth() => oauth_standing(agent),
+            Some(agent) if kind.is_oauth() => oauth_standing(agent, now),
             _ => standing(line, in_session),
         };
         // An OpenBot line that is connected also says where its note alert stands: a stopped
@@ -698,7 +698,7 @@ pub(super) async fn hermes(
         });
         let (explain, explain_tone) = match explain {
             _ if kind.is_oauth() => (
-                agent_line.and_then(|agent| no_subscription(lang, agent)),
+                agent_line.and_then(|agent| no_subscription(lang, agent, now)),
                 Tone::Wait,
             ),
             Some(explain) => (Some(explain), Tone::Bad),
@@ -840,16 +840,19 @@ fn openbot_info(line: &repo::openbot::OpenbotLine) -> OpenbotInfo {
 }
 
 /// The state of a line that signs in by OAuth: connected when the sign-in is approved, waiting
-/// while the admin has it open, revoked otherwise.
-fn oauth_standing(agent: &AgentLine) -> (Tone, &'static str) {
+/// while the admin has it open, closed when its time ended with nobody signed in, revoked
+/// otherwise.
+fn oauth_standing(agent: &AgentLine, now: i64) -> (Tone, &'static str) {
     if agent
         .grant
         .as_ref()
         .is_some_and(|(state, _)| state == "active")
     {
         (Tone::Ok, k("Connected"))
-    } else if agent.signin_open_at.is_some() {
+    } else if repo::oauth::signin_is_open(agent.signin_open_at, now) {
         (Tone::Wait, k("Waiting for sign-in"))
+    } else if agent.signin_open_at.is_some() {
+        (Tone::Idle, k("Sign-in closed"))
     } else {
         (Tone::Idle, k("Sign-in revoked"))
     }
@@ -857,8 +860,8 @@ fn oauth_standing(agent: &AgentLine) -> (Tone, &'static str) {
 
 /// What a connected Dot says when it holds no subscription to new notes: a note to it waits
 /// until it calls the hub.
-fn no_subscription(lang: Lang, agent: &AgentLine) -> Option<String> {
-    let connected = oauth_standing(agent).0 == Tone::Ok;
+fn no_subscription(lang: Lang, agent: &AgentLine, now: i64) -> Option<String> {
+    let connected = oauth_standing(agent, now).0 == Tone::Ok;
     if agent.kind != AgentKind::Dot || !connected || agent.live_subscriptions != 0 {
         return None;
     }

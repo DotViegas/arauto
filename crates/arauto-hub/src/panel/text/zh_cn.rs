@@ -3335,6 +3335,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {who}", "连接 {who}"),
     ("Waiting for sign-in", "等待登录"),
     ("Sign-in revoked", "登录已撤销"),
+    ("Sign-in closed", "登录已关闭"),
     (
         "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
         "{name} 没有订阅新笔记：发给它的笔记会等到它调用中心。请在 {platform} 上让 {name} 订阅。",
@@ -3412,8 +3413,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Create the line", "创建此行"),
     ("Open the org chart", "打开组织架构图"),
     (
-        "{name} stays waiting for its sign-in. Continue from its line.",
-        "{name} 仍在等待登录。请从它所在的行继续。",
+        "The sign-in of {name} closes 30 minutes after it was opened. Continue from its line.",
+        "{name} 的登录在打开 30 分钟后关闭。请从它所在的行继续。",
     ),
     ("{name} is connected.", "{name} 已连接。"),
     (
@@ -3572,8 +3573,12 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("No agent is waiting for a sign-in", "没有代理在等待登录"),
     (
+        "The sign-in of {name} closed: it stays open for 30 minutes. In the AI agents tab, on its line, \"Actions\", then \"Sign in again\". Then start the sign-in on {platform} again. For another agent, create its line first.",
+        "{name} 的登录已关闭：登录只开放 30 分钟。请在 AI 智能体标签页中它所在的行点击“操作”，然后选择“重新登录”。之后再到 {platform} 重新发起登录。如果是另一个智能体，请先创建它的行。",
+    ),
+    (
         "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
-        "请先创建该行：在 AI 代理标签页点击“连接代理”，然后选择 {kind}。之后再到 {platform} 重新发起登录。",
+        "请先创建该行：在 AI 智能体标签页点击“连接智能体”，然后选择 {kind}。之后再到 {platform} 重新发起登录。",
     ),
     ("Open the panel", "打开面板"),
     (
@@ -3670,8 +3675,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Name of the line", "线路名称"),
     (
-        "The line stays waiting for its sign-in. Continue from its row.",
-        "该线路仍在等待登录。请从它所在的行继续。",
+        "The sign-in closes 30 minutes after it was opened. Continue from its row.",
+        "登录在打开 30 分钟后关闭。请从它所在的行继续。",
     ),
     (
         "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",

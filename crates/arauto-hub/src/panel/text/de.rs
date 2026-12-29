@@ -3596,6 +3596,7 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Connect {who}", "{who} verbinden"),
     ("Waiting for sign-in", "Warten auf Anmeldung"),
     ("Sign-in revoked", "Anmeldung widerrufen"),
+    ("Sign-in closed", "Anmeldung geschlossen"),
     (
         "{name} has no subscription to new notes: a note to it waits until it calls the hub. On {platform}, ask {name} to subscribe.",
         "{name} hat kein Abonnement für neue Notizen: Eine Notiz an ihn wartet, bis er den Hub aufruft. Bitten Sie {name} auf {platform}, sich anzumelden.",
@@ -3673,8 +3674,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ("Create the line", "Zeile anlegen"),
     ("Open the org chart", "Organigramm öffnen"),
     (
-        "{name} stays waiting for its sign-in. Continue from its line.",
-        "{name} wartet weiter auf seine Anmeldung. Machen Sie in seiner Zeile weiter.",
+        "The sign-in of {name} closes 30 minutes after it was opened. Continue from its line.",
+        "Die Anmeldung von {name} schließt 30 Minuten nach dem Öffnen. Machen Sie in seiner Zeile weiter.",
     ),
     ("{name} is connected.", "{name} ist verbunden."),
     (
@@ -3857,8 +3858,12 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
         "Kein Agent wartet auf eine Anmeldung",
     ),
     (
+        "The sign-in of {name} closed: it stays open for 30 minutes. In the AI agents tab, on its line, \"Actions\", then \"Sign in again\". Then start the sign-in on {platform} again. For another agent, create its line first.",
+        "Die Anmeldung von {name} ist geschlossen: Sie bleibt 30 Minuten offen. Im Tab KI-Agenten in der Zeile \"Aktionen\", dann \"Erneut anmelden\". Starte danach die Anmeldung bei {platform} neu. Für einen anderen Agenten lege zuerst seine Zeile an.",
+    ),
+    (
         "Create the line first: in the AI agents tab, \"Connect an agent\", then {kind}. Then start the sign-in on {platform} again.",
-        "Lege zuerst die Zeile an: im Tab KI-Agenten \"Einen Agenten verbinden\", dann {kind}. Starte danach die Anmeldung bei {platform} neu.",
+        "Lege zuerst die Zeile an: im Tab KI-Agenten \"Agent verbinden\", dann {kind}. Starte danach die Anmeldung bei {platform} neu.",
     ),
     ("Open the panel", "Panel öffnen"),
     (
@@ -3958,8 +3963,8 @@ pub(super) const PAIRS: &[(&str, &str)] = &[
     ),
     ("Name of the line", "Name der Linie"),
     (
-        "The line stays waiting for its sign-in. Continue from its row.",
-        "Die Linie wartet weiter auf ihre Anmeldung. Mach in ihrer Zeile weiter.",
+        "The sign-in closes 30 minutes after it was opened. Continue from its row.",
+        "Die Anmeldung schließt 30 Minuten nach dem Öffnen. Mach in ihrer Zeile weiter.",
     ),
     (
         "Next, set up note alerts, so a new note reaches OpenBot. OpenBot sends the list of its agents after signing in: you choose there which one receives the notes.",

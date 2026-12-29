@@ -582,7 +582,8 @@ pub struct AgentLine {
     pub profile_set_at: Option<i64>,
     /// The approver, only when it is valid.
     pub approver: Option<HermesName>,
-    /// When the admin opened the sign-in of an OAuth line that is waiting for it.
+    /// When the admin opened the sign-in of an OAuth line that nobody completed. It may have
+    /// closed since: [`super::oauth::signin_is_open`] says.
     pub signin_open_at: Option<i64>,
     /// The sign-in in course or active (the one live grant of the line), if any.
     pub grant: Option<GrantView>,

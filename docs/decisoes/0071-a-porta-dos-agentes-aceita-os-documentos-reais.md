@@ -1,6 +1,6 @@
 # 0071 — The door of the agents takes the documents the platforms really publish
 
-**Status:** proposal, built · **Date:** 27/12/2026. The maintainer asked for the study and for this
+**Status:** proposal, built · **Date:** 27/12/2026; item 9 on 28/12/2026. The maintainer asked for the study and for this
 batch of fixes on 27/12/2026; the choices inside it and the wording are the assistant's. Built and
 tested against fakes and copies of the public documents read on 27/12/2026; not tried on a real
 platform.
@@ -52,6 +52,12 @@ replace something the hub does not keep. The hints authorize nothing.
 for a line of this kind, without spending the invite, WhatsApp makes no notice for it, and the panel shows
 the kind as "Not available yet". The protocol version does not change.
 
+**9. A sign-in left open closes after 30 minutes** (28/12/2026; the maintainer approved the sentence of
+[04](../04-seguranca-conexao.md), C13). The time counts from the creation of the line or from "Sign in
+again". After it the approval page does not offer the line, an approval is refused and writes nothing, and
+the list says "Sign-in closed". The hub compares the time on every approval; no job closes it. An approval given in time still has the
+minute of its code to be completed.
+
 ## Consequences
 
 - Nothing here says that a platform works with Arauto. That is known only after a trial with a real account.
@@ -61,6 +67,5 @@ the kind as "Not available yet". The protocol version does not change.
   the return again, and the person has to sign in again after an update of the hub.
 - Enough addresses together can hide a real refusal in the log for a minute, and enough connections together
   delay the first call of a credential the hub has not seen. The port has no ceiling of connections.
-- The sign-in of a new line stays open until somebody uses it or closes it. A deadline for it would change
-  [04](../04-seguranca-conexao.md), and is not part of this.
+- The 30 minutes use the clock of the hub: a clock set back keeps a sign-in open for longer.
 - An OpenClaw line that already exists stays in the list, and an invite issued for it leads nowhere.

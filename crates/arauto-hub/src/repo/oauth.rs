@@ -25,6 +25,9 @@ use crate::audit::{self, Action, Actor, Details, Event, SecurityWrite, TargetKin
 use crate::db::ResolvedOrg;
 use crate::mark::Mark;
 
+/// How long the sign-in of a line stays open after the admin opens it, in milliseconds
+/// (30 minutes, docs/04, C13).
+pub const SIGNIN_WINDOW_MS: i64 = 30 * 60 * 1000;
 /// How long a code lives, in milliseconds.
 pub const CODE_LIFE_MS: i64 = 60_000;
 /// How long an access credential lives, in milliseconds.
@@ -39,6 +42,16 @@ const SWEEP_BATCH: i64 = 200;
 const CODE_PREFIX: &str = "arauto_oc_";
 const ACCESS_PREFIX: &str = "arauto_oa_";
 const REFRESH_PREFIX: &str = "arauto_or_";
+
+/// Whether a sign-in opened at `opened_at` is still open at `now`. Nothing clears the column when
+/// the time ends: whoever reads it asks here.
+#[must_use]
+pub const fn signin_is_open(opened_at: Option<i64>, now: i64) -> bool {
+    match opened_at {
+        Some(at) => now.saturating_sub(at) < SIGNIN_WINDOW_MS,
+        None => false,
+    }
+}
 
 /// The SHA-256 of the whole text of a code or a credential: what the database keeps and finds
 /// it by.
@@ -279,7 +292,8 @@ pub async fn end_for_hermes(
 /// line end (`replaced`), a code is drawn, and the sign-in stops waiting.
 ///
 /// The Hermes row is locked first, and the line must be of one of the `allowed` kinds and have
-/// a sign-in open; otherwise nothing is written ([`Approved::NotWaiting`]).
+/// a sign-in open, by [`signin_is_open`]; otherwise nothing is written
+/// ([`Approved::NotWaiting`]).
 ///
 /// # Errors
 /// [`RepoError::Restored`] when the database is behind the audit mark: nothing is written.
@@ -295,21 +309,21 @@ pub async fn approve(
     now: i64,
 ) -> Result<Approved, RepoError> {
     let mut write = audit::begin_security(pool, mark).await?;
-    let line: Option<(Uuid, String, bool)> = sqlx::query_as(
-        "SELECT id, kind, signin_open_at IS NOT NULL FROM hermes \
+    let line: Option<(Uuid, String, Option<i64>)> = sqlx::query_as(
+        "SELECT id, kind, signin_open_at FROM hermes \
          WHERE organization_id = $1 AND name = $2 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(organization.id())
     .bind(hermes.as_str())
     .fetch_optional(write.connection())
     .await?;
-    let Some((hermes_id, kind, open)) = line else {
+    let Some((hermes_id, kind, opened_at)) = line else {
         write.rollback().await?;
         return Ok(Approved::NotWaiting);
     };
     let kind = AgentKind::parse(&kind)
         .ok_or(RepoError::Inconsistent("the kind of a line is not known"))?;
-    if !open || !allowed.contains(&kind) {
+    if !signin_is_open(opened_at, now) || !allowed.contains(&kind) {
         write.rollback().await?;
         return Ok(Approved::NotWaiting);
     }

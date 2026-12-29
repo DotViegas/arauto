@@ -330,7 +330,7 @@ The program's checks are the authority; the `CHECK`s repeat them as a second lin
 | `title`, `specialty` | Optional short texts, one line each: 1 to 60 and 1 to 120 characters. Written by the admin when the line is created; no screen edits them afterwards. |
 | `profile`, `profile_set_at` | The text the agent wrote about itself, 1 to 2,000 characters, one line, and when. Both set or both empty. Plain text, not sealed: every agent of the organization can read it ([0064](decisoes/0064-diretorio-e-perfil-do-agente.md)). The admin can delete it. |
 | `approver_hermes_id` | The Hermes that asks a person for the agent. Only an OAuth kind may have one, never itself, in the same organization (foreign key). It counts only while the named line is a Hermes, is not removed and has a link with the agent in each direction; otherwise the hub treats it as none. |
-| `signin_open_at` | Set while the line waits for a sign-in; only an OAuth kind. Cleared by the approval. |
+| `signin_open_at` | When the admin opened the sign-in of the line; only an OAuth kind. Cleared by the approval, by a revoke and by the removal of the line. The sign-in counts as open for 30 minutes from this time; nothing clears the column when they end. |
 
 The three texts refuse control characters, line and paragraph separators, direction marks and tag characters (the class of the role text of the org chart, section 11). The program's checks are the authority; the `CHECK`s repeat them.
 
